@@ -1,0 +1,7 @@
+# OS / tooling noise
+.DS_Store
+__pycache__/
+*.pyc
+
+# Local-only secret: per-run pseudonymization salt (never commit)
+.per_run_salt.txt

@@ -1,0 +1,194 @@
+{
+  "id": "{{journey-slug}}",
+  "version": "{{discovery-draft-YYYY-MM-DD-<topic>}}",
+  "activate": false,
+  "approval": null,
+  "scope": {
+    "project": "{{gcp_project_id}}",
+    "location": "{{bq_location}}",
+    "product": "{{product_filter_value}}",
+    "journey_key": "{{journey_key_column}}",
+    "attempt_key": "{{project.dataset.fact_table.id}}"
+  },
+  "warehouse_bindings": {
+    "{{role_primary}}": "{{project.dataset.primary_snapshot_table}}",
+    "{{role_fact}}": "{{project.dataset.fact_table}}",
+    "{{role_corroboration_ledger}}": "{{project.dataset.ledger_table}}",
+    "{{role_compensation}}": "{{project.dataset.compensation_table}}"
+  },
+  "production_bindings": {
+    "{{primary_source_catalog_url}}": null,
+    "{{primary_native_database_schema_table}}": null,
+    "{{fact_source_catalog_url}}": null,
+    "{{fact_native_database_schema_table}}": null,
+    "{{fulfilment_status_probe}}": null,
+    "{{compensation_status_probe}}": null,
+    "{{approved_primary_read_probe}}": null,
+    "{{approved_fact_read_probe}}": null
+  },
+  "states": [
+    {
+      "id": "{{s1_state}}",
+      "kind": "start",
+      "evidence": "{{primary column or JSON path that records S1}}",
+      "owner_recommendation": "{{owner_queue}}"
+    },
+    {
+      "id": "{{attempt_state}}",
+      "kind": "intermediate",
+      "evidence": "{{fact.status = initiated; created_on is only a creation-time proxy}}",
+      "owner_recommendation": "{{owner_queue}}"
+    },
+    {
+      "id": "{{attempt_failure_state}}",
+      "kind": "attempt_exception",
+      "evidence": "{{fact.status = failure}}",
+      "owner_recommendation": "{{owner_queue}}"
+    },
+    {
+      "id": "{{value_captured_state}}",
+      "kind": "intermediate",
+      "evidence": "{{fact.status = success and success timestamp column available}}",
+      "owner_recommendation": "{{owner_queue}}"
+    },
+    {
+      "id": "{{branch_state}}",
+      "kind": "conditional",
+      "evidence": "{{primary status/history; config- or version-dependent branch}}",
+      "owner_recommendation": "{{branch_owner_queue}}"
+    },
+    {
+      "id": "{{branch_exception_state}}",
+      "kind": "conditional_exception",
+      "evidence": "{{primary status/history; branch source still unresolved}}",
+      "owner_recommendation": "{{branch_owner_queue}}"
+    },
+    {
+      "id": "{{compensation_ready_state}}",
+      "kind": "conditional_exception",
+      "evidence": "{{primary status/history}}",
+      "owner_recommendation": "{{compensation_owner_queue}}"
+    },
+    {
+      "id": "{{compensation_initiated_state}}",
+      "kind": "compensation_initiated_in_primary",
+      "evidence": "{{primary status only; compensation evidence record (success status + full amount) required for promise closure; settlement unverified}}",
+      "owner_recommendation": "{{compensation_owner_queue}}"
+    },
+    {
+      "id": "{{ready_state}}",
+      "kind": "intermediate",
+      "evidence": "{{primary timeline entry for the ready state}}",
+      "owner_recommendation": "{{owner_queue}}"
+    },
+    {
+      "id": "{{s0_state}}",
+      "kind": "fulfilled",
+      "evidence": "{{primary timeline terminal entry + corroboration in the authoritative ledger; closes the fulfilment arm}}",
+      "owner_recommendation": "{{owner_queue}}"
+    },
+    {
+      "id": "{{terminal_exception_state}}",
+      "kind": "exception",
+      "evidence": "{{primary status/timeline; disposition and financial state need independent verification}}",
+      "owner_recommendation": "Human specialist"
+    },
+    {
+      "id": "{{compensation_verified_state}}",
+      "kind": "fulfilled_via_compensation",
+      "evidence": "{{compensation evidence record for the successful attempt: success status and amount covering the full captured value; settlement evidence binding still required}}",
+      "owner_recommendation": "{{compensation_owner_queue}}"
+    }
+  ],
+  "correlation": [
+    {
+      "from": "{{primary.journey_key}}",
+      "to": "{{fact.join_column}}",
+      "status": "{{validated_for_sample_not_universal OR candidate level; state the actual validation level}}"
+    },
+    {
+      "from": "{{primary.corroboration_value}}",
+      "to": "{{ledger.corroboration_value}}",
+      "status": "{{validated_for_sample OR candidate level}}"
+    },
+    {
+      "from": "{{fact.id}}",
+      "to": "{{compensation.fact_id}}",
+      "status": "{{validated_for_sample_N_in_cutoff_records_join_by_attempt_id; operational lineage unverified OR the true level}}"
+    },
+    {
+      "from": "{{fact.external_token}}",
+      "to": "{{external.reference}}",
+      "status": "{{source_code_mapper_candidate_deployment_unverified OR the true level}}"
+    }
+  ],
+  "sla": {
+    "customer_sla_seconds": null,
+    "step_deadlines": null,
+    "recovery_task_sla_seconds": null,
+    "status": "not_approved",
+    "percentiles": [50, 80, 90, 95, 99],
+    "statistics_file": "step_sla_results.json",
+    "per_case_file": "all_case_timings.json",
+    "compensation_arm_statistics_file": "promise_outcomes_results.json",
+    "compensation_arm_deadline": null,
+    "compensation_record_age_file": "{{arm}}_record_age_results.json",
+    "workflow_edge_statistic": "p50 headline with p95 and valid-pair count n per edge; mean not used due to heavy tails; n=0 means no timestamp evidence, not zero duration",
+    "end_to_end": {
+      "{{fulfilment_arm_s1_to_s0}}": {
+        "p50": null,
+        "p95": null,
+        "n": null
+      },
+      "{{compensation_arm_s1_to_verified}}": {
+        "p50": null,
+        "p95": null,
+        "n": null,
+        "note": "{{warehouse proxy; settlement unverified; percentile source}}"
+      }
+    }
+  },
+  "safety": {
+    "execute_write_operations": false,
+    "verify_probe_side_effects": true,
+    "verify_event_contract_and_deployment": true,
+    "manager_approval_required": true,
+    "missing_evidence_is_not_failure": true,
+    "attempt_failure_is_not_journey_terminal": true,
+    "compensation_is_alternative_promise_arm": true,
+    "primary_compensation_status_is_not_settlement_proof": true
+  },
+  "guardrails": {
+    "enforcement_status": "proposed_not_deployed",
+    "default_policy": "deny unless explicitly registered and authorized",
+    "passive_status_read": "requires verified deployed side-effect-free operation and approved scoped principal",
+    "dangerous_gets": [
+      "{{GET routes that reconcile, mutate rows, recalculate state or emit callbacks, pinned to commits}}"
+    ],
+    "restricted_operations": [
+      "{{webhook or callback replay}}",
+      "{{compensation creation or update}}",
+      "{{fulfilment execution or re-execution}}",
+      "{{state-refresh or reconciliation writes}}"
+    ],
+    "financial_and_policy_writes": "disabled until separately authorized, capability-approved, idempotency verified and human review required by policy",
+    "data_controls": "least privilege, minimum necessary, no credentials or raw PII in artifacts, maximum billed bytes",
+    "policy_details": "{{Journey document file name}} section 6"
+  },
+  "promise": {
+    "definition": "{{after value capture, the promise is met by a corroborated fulfilment OR a successfully processed compensation of the captured value; if no value was captured, no compensation obligation arises, subject to the no-recorded-capture caveat}}",
+    "{{fulfilment}}_arm": "{{S0 definition with authoritative corroboration}}",
+    "{{compensation}}_arm": "{{compensation evidence record definition: latest status success and amount covering the full captured value; settlement evidence still unbound}}",
+    "closure_requires_settlement_evidence": true,
+    "no_recorded_capture_caveat": "{{absence of recorded value capture is not proof that no value moved; check compensation evidence before treating a journey as obligation-free}}",
+    "breach_condition": "{{captured value with a confirmed no-fulfilment disposition and compensation failed, stuck, partial or absent}}",
+    "monitoring_classes_zero_in_sample": [
+      "{{compensation_initiated_not_successful_by_cutoff}}",
+      "{{compensation_success_partial_amount_review}}",
+      "{{primary_says_compensated_no_evidence_record}}",
+      "{{value_captured_no_fulfilment_no_compensation_evidence}}"
+    ],
+    "statistics_file": "promise_outcomes_results.json",
+    "per_case_file": "promise_case_classification.json"
+  }
+}
