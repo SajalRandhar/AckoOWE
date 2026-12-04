@@ -1,0 +1,61 @@
+{
+  "cohort": "health payin attempts 2026-11-19 10:00-12:00 IST anchored journeys, scoped 112",
+  "cutoff": "2026-12-04 10:00:00+05:30",
+  "promise_denominator": 56,
+  "promise_outcomes": {
+    "no_capture_all_attempts_failed_no_refund_obligation": 16,
+    "no_capture_promise_open_or_abandoned_no_refund_obligation": 26,
+    "no_snapshot_unclassified_linkage_gap": 1,
+    "payin_success_no_issuance_no_refund_evidence": 5,
+    "payment_on_already_issued_policy_renewal_instalment": 55,
+    "promise_met_policy_issued": 4,
+    "promise_refund_warehouse_evidence_settlement_unverified": 5
+  },
+  "refund_arm_intervals_seconds": {
+    "s1_to_first_refund_created_s": {
+      "n": 5,
+      "min": 34,
+      "p50": 210542,
+      "p80": 324547,
+      "p90": 429581,
+      "p95": 482098,
+      "max": 534615
+    },
+    "payin_to_first_refund_created_s": {
+      "n": 5,
+      "min": 0,
+      "p50": 0,
+      "p80": 0,
+      "p90": 0,
+      "p95": 0,
+      "max": 0
+    },
+    "first_refund_created_to_last_refunded_updated_s": {
+      "n": 5,
+      "min": 130479,
+      "p50": 175099,
+      "p80": 175381,
+      "p90": 175520,
+      "p95": 175590,
+      "max": 175659
+    },
+    "s1_to_refund_arm_completion_s": {
+      "n": 5,
+      "min": 175137,
+      "p50": 385274,
+      "p80": 491171,
+      "p90": 578133,
+      "p95": 621614,
+      "max": 665095
+    }
+  },
+  "notes": [
+    "exact percentiles computed locally; n=5 refund-arm cases is descriptive only, not an SLA",
+    "refund evidence is payinservice refund records with status refunded covering the captured amount; bank settlement unverified",
+    "5 fresh journeys carry full-amount refunded records (promise met via compensation, settlement unverified)",
+    "1 policy-issued journey also has a refunded record of a smaller amount: partial post-issuance refund, outside the refund arm",
+    "6 fresh journeys with refund records show first_refund_created_at at or just before the successful capture timestamp (label 11 negative_order=6, payin_to_first_refund_created_s=0 at second precision): the refund record is created in the same second as the capture, so ordering below 1s is unobservable",
+    "55 journeys are payments on already-issued policies (renewal/instalment): reported, outside the fresh-issuance promise denominator",
+    "1 journey has no proposal snapshot linkage (no proposalnumber): unclassifiable promise state"
+  ]
+}
