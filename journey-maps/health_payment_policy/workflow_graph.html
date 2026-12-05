@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Health payment &rarr; policy issued: workflow graph (review draft)</title>
+<style>
+  body { font-family: -apple-system, 'Segoe UI', sans-serif; margin: 24px auto; max-width: 1280px; color: #1a1a2e; background: #fafafa; }
+  h1 { font-size: 18px; margin-bottom: 2px; }
+  p.meta { color: #666; font-size: 13px; margin-top: 0; }
+  .banner { background: #fff6e5; border: 1px solid #e6c98a; border-radius: 6px; padding: 8px 12px; font-size: 13px; margin-bottom: 16px; }
+  .graph { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 12px; }
+  .mermaid { font-size: 12px; }
+  .legend { font-size: 13px; color: #444; margin-top: 14px; line-height: 1.5; }
+</style>
+</head>
+<body>
+<h1>Customer payment &rarr; health policy issued: workflow graph</h1>
+<p class="meta">Health_Payment_Policy_Journey.md &sect;1 &middot; review draft, not production-ready &middot; cohort 19 Nov 2026 10:00&ndash;12:00 IST, 112 scoped journeys, cutoff 4 Dec 2026 10:00 IST</p>
+<div class="banner"><strong>Status: review draft; not production-ready.</strong> Payment-side and issuance-side edges show observed p50 (p95, n=valid ordered pairs) in seconds from the read-only replay &mdash; not approved SLAs. n=0 means no timestamp evidence, not zero duration. Underwriting-layer edges are count-labelled: the evidence (4 post-S1 journeys) is too small for percentile claims.</div>
+<div class="graph">
+<pre class="mermaid">
+flowchart TD
+    S1[&quot;S1: first payin attempt recorded&lt;br/&gt;payinservice_silver.payment&quot;] --&gt;|&quot;p50 47s (p95 281,147s, n=67)&quot;| PAY[&quot;PayIn success&lt;br/&gt;status=success with payment_on&quot;]
+    S1 --&gt;|&quot;all recorded attempts failed (16)&lt;br/&gt;or no success evidence by cutoff (26, 25 pending)&quot;| OPEN[&quot;No captured payment path&lt;br/&gt;no refund obligation from warehouse evidence&quot;]
+    S1 --&gt;|&quot;renewal/instalment: policy already issued before S1 (55)&lt;br/&gt;p50 104s (p95 523,591s, n=30)&quot;| REN[&quot;Payment on already-issued policy&lt;br/&gt;outside promise denominators&quot;]
+    PAY --&gt;|&quot;p50 344,330s (p95 344,330s, n=1)&quot;| ISS[&quot;Policy ledger record in window&lt;br/&gt;policy_header_flat&quot;]
+    S1 --&gt;|&quot;fresh journeys; p50 344,349s (p95 991,193s, n=4)&quot;| ISS
+    PAY --&gt; UW[&quot;Underwriting eligibility decision&lt;br/&gt;STP 34 / TELEMER 28&lt;br/&gt;of 62 dim-covered journeys (50 absent from dim)&lt;br/&gt;health_risk_assessment_proposal_dim&quot;]
+    UW --&gt;|&quot;STP: straight-through, no medical evaluation&lt;br/&gt;(34, all already-issued)&quot;| ISS
+    UW --&gt;|&quot;TELEMER: tele-medical evaluation required&lt;br/&gt;(28, of which 11 fresh)&quot;| MED[&quot;Medical evaluation required&lt;br/&gt;ME before/after re-proposal&lt;br/&gt;tele-mer and/or PPMC home test / lab test&quot;]
+    MED --&gt;|&quot;tests booked &rarr; sample collected &rarr; report generated&lt;br/&gt;4 journeys observed post-S1,&lt;br/&gt;first batch 13.1h&ndash;54.5h after S1&quot;| DEC[&quot;Underwriting decision on&lt;br/&gt;medical evidence&quot;]
+    DEC --&gt;|&quot;policy_created (dim: 54 of 62)&lt;br/&gt;caveat: 13 of 25 fresh dim-policy_created&lt;br/&gt;lack a ledger record &mdash; unresolved&quot;| ISS
+    DEC --&gt;|&quot;re-proposed (18 dim journeys)&quot;| REPRO[&quot;Re-proposed&lt;br/&gt;medical evaluation may repeat&quot;]
+    REPRO --&gt; ISS
+    DEC --&gt;|&quot;rejected after payment (3 fresh:&lt;br/&gt;all captured, 2 refunded, 1 not)&quot;| REJ[&quot;Proposal rejected&lt;br/&gt;refund obligation opens&quot;]
+    DEC --&gt;|&quot;withdrawn after payment (2 fresh: 1 captured)&quot;| WD[&quot;Proposal withdrawn&lt;br/&gt;refund obligation opens&quot;]
+    REJ -.-&gt;|&quot;1 rejected journey has no refund&lt;br/&gt;record &mdash; breach candidate&quot;| BR[&quot;Promise at risk / breach&lt;br/&gt;Refund Operations&quot;]
+    WD -.-&gt;|&quot;refund or no-obligation must be&lt;br/&gt;proven before closing&quot;| BR
+    ISS --&gt;|&quot;ABR issuance derivation on proposalnumber&lt;br/&gt;p50 364,142s (p95 1,010,990s, n=4)&quot;| S0[&quot;S0: policy issued&quot;]
+    S0 --&gt; MET[&quot;Promise met: policy issued&lt;br/&gt;S1 &rarr; S0 end-to-end&lt;br/&gt;p50 344,349s (p95 991,193s, n=4)&quot;]
+    S1 --&gt;|&quot;fresh journeys; p50 210,542s (p95 991,194s, n=6)&quot;| RF[&quot;Refund record created&lt;br/&gt;payinservice_silver.refund&quot;]
+    PAY --&gt;|&quot;refund created in the same second as capture&lt;br/&gt;p50 0s (p95 0s, n=5)&quot;| RF
+    RF --&gt;|&quot;status refunded; p50 175,099s (p95 175,590s, n=5)&lt;br/&gt;record-update proxy, settlement unverified&quot;| RV[&quot;Refund processed (warehouse)&quot;]
+    RV --&gt; MET2[&quot;Promise met: money returned&lt;br/&gt;S1 &rarr; refund-arm completion&lt;br/&gt;p50 385,274s (p95 621,614s, n=5)&lt;br/&gt;warehouse proxy; settlement unverified&quot;]
+    PAY --&gt;|&quot;paid, no issuance, no refund evidence (5)&quot;| RISK[&quot;Promise open&lt;br/&gt;paid but unfulfilled&quot;]
+    MED --&gt;|&quot;report generated, underwriting decision&lt;br/&gt;pending at cutoff (1 of the 5)&quot;| RISK
+    RISK -.-&gt;|&quot;breach once no-issue is confirmed and the&lt;br/&gt;refund is failed, stuck, partial or absent&quot;| BR
+    S1 --&gt;|&quot;no post-S1 stage writes in proposal_versions_flat&lt;br/&gt;(medical evaluation, re-proposed, withdrawn,&lt;br/&gt;rejected, mandate: n=0 each); the underwriting&lt;br/&gt;middle is observable only in health_risk_assessment&lt;br/&gt;and the gold dim&quot;| GAP[&quot;Version machine silent after payment starts&lt;br/&gt;intermediate states carried by other tables&quot;]
+</pre>
+</div>
+<div class="legend">
+<strong>Legend:</strong> solid edges are recorded milestone pairs (timed) or observed branch counts (underwriting layer, count-labelled &mdash; no percentile claims from n=4 journeys); the dashed edge <code>-.-&gt;</code> is the breach condition (confirmed no-issuance with failed/stuck/partial/absent refund).
+The two <em>Promise met</em> terminals carry the S1 end-to-end figures: issuance arm p50 344,349s &asymp; 4.0 days (p95 991,193s, n=4); refund arm p50 385,274s &asymp; 4.5 days (p95 621,614s, n=5), a warehouse proxy &mdash; settlement unverified.
+KYC and tele-mer support calls are candidate/zero-in-cohort nodes and are not drawn as verified milestones.
+Full edge table, underwriting evidence and guardrails: <a href="Health_Payment_Policy_Journey.md">Health_Payment_Policy_Journey.md</a>.
+</div>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script>
+  mermaid.initialize({ startOnLoad: true, theme: 'base', themeVariables: { fontSize: '12px' }, flowchart: { curve: 'basis', useMaxWidth: true } });
+</script>
+</body>
+</html>

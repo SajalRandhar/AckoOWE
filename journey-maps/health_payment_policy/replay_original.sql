@@ -1,0 +1,12 @@
+-- GoogleSQL, storm-wall-185017, asia-south1. Read-only aggregate replay.
+-- Sample: retail health proposals (new business) created in the two-hour window below,
+-- observed through 2026-12-04 10:00 IST (15 days after cohort start).
+-- Aggregate outcome rollup over journey_instances from journey_replay_ctes.sql.
+-- Cost guard: every scan is partition-filtered on updatedon/updated_on >= cohort_start.
+
+-- Final SELECT (run after journey_replay_ctes.sql):
+-- aggregate outcome rollup, one row per outcome class across the 112 scoped journeys.
+-- SELECT outcome, COUNT(*) AS journeys
+-- FROM journey_instances
+-- GROUP BY outcome
+-- ORDER BY journeys DESC;

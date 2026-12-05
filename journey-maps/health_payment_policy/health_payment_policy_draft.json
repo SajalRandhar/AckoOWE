@@ -1,0 +1,257 @@
+{
+  "id": "health_payment_policy",
+  "version": "discovery-draft-2026-12-04-health-payment-policy",
+  "activate": false,
+  "approval": null,
+  "scope": {
+    "project": "storm-wall-185017",
+    "location": "asia-south1",
+    "product": "health",
+    "journey_key": "mongo_sureos_silver_health.proposal_flat.proposalid",
+    "attempt_key": "payinservice_silver.payment.id"
+  },
+  "warehouse_bindings": {
+    "journey_primary_snapshot": "storm-wall-185017.mongo_sureos_silver_health.proposal_flat",
+    "journey_stage_versions": "storm-wall-185017.mongo_sureos_silver_health.proposal_versions_flat",
+    "attempt_linkage_order": "storm-wall-185017.mongo_sureos_silver_health.order_flat",
+    "attempt_fact": "storm-wall-185017.payinservice_silver.payment",
+    "issuance_ledger": "storm-wall-185017.mongo_sureos_silver_health.policy_header_flat",
+    "issuance_corroboration": "storm-wall-185017.AnalyticsCommon.abr_health_retail_payment_issuance",
+    "compensation": "storm-wall-185017.payinservice_silver.refund",
+    "underwriting_eligibility_dim": "storm-wall-185017.health_gold.health_risk_assessment_proposal_dim",
+    "medical_assessment_lifecycle": "storm-wall-185017.Health.health_risk_assessment"
+  },
+  "production_bindings": {
+    "primary_source_catalog_url": null,
+    "primary_native_database_schema_table": null,
+    "fact_source_catalog_url": null,
+    "fact_native_database_schema_table": null,
+    "fulfilment_status_probe": null,
+    "compensation_status_probe": null,
+    "approved_primary_read_probe": null,
+    "approved_fact_read_probe": null
+  },
+  "states": [
+    {
+      "id": "s1_payin_attempt_recorded",
+      "kind": "start",
+      "evidence": "payinservice_silver.payment row for the journey's first attempt with lob='health' and non-empty client_reference_id; created_on is a creation-time proxy, not a verified state-entry timestamp",
+      "owner_recommendation": "Payments Operations"
+    },
+    {
+      "id": "payin_success",
+      "kind": "intermediate",
+      "evidence": "payment.status='success' with payment_on in window; S1 to PayIn success p50 47s (p95 281,147s, n=67)",
+      "owner_recommendation": "Payments Operations"
+    },
+    {
+      "id": "payin_pending",
+      "kind": "attempt_exception",
+      "evidence": "payment.status='pending' at cutoff (26 journeys carry 25 pending attempts); pending is not failure and the promise stays open",
+      "owner_recommendation": "Payments Operations"
+    },
+    {
+      "id": "payin_failure",
+      "kind": "attempt_exception",
+      "evidence": "payment.status='failure'; terminal for the attempt only (16 journeys have all recorded attempts failed); a later attempt can still succeed",
+      "owner_recommendation": "Payments Operations"
+    },
+    {
+      "id": "underwriting_eligibility_decision",
+      "kind": "conditional",
+      "evidence": "health_gold.health_risk_assessment_proposal_dim on the current proposalid space: eligibility_status_f STP 34 / TELEMER 28 of 62 dim-covered journeys (50 absent); all 34 STP journeys are already-issued, TELEMER carries 11 of the 56 fresh journeys; validated for the sample, dim-side surface with unverified upstream lineage",
+      "owner_recommendation": "Health Underwriting Operations"
+    },
+    {
+      "id": "medical_evaluation_required",
+      "kind": "conditional",
+      "evidence": "proposal_versions_flat stage MEDICAL_EVALUATION_REQUIRED; zero post-S1 stage writes in the cohort, but the post-capture execution is observable in Health.health_risk_assessment (PPMC) and the gold dim (TELEMER eligibility, me_type)",
+      "owner_recommendation": "Health Underwriting Operations"
+    },
+    {
+      "id": "ppmc_medical_evaluation_in_progress",
+      "kind": "conditional",
+      "evidence": "Health.health_risk_assessment rows on proposal_id (type ppmc): BOOKING_REQUESTED to SCHEDULED to SAMPLE_COLLECTED to REPORT_GENERATED to DONE/CANCELLED; HOME_TEST/LAB_TEST; 6 journeys / 85 rows, 4 journeys post-S1 with first batch 47,156s-196,072s (13.1h-54.5h) after S1; created_at is batch-recorded so within-batch ordering is unobservable; validated for the sample, descriptive only",
+      "owner_recommendation": "Health Underwriting Operations"
+    },
+    {
+      "id": "reproposed",
+      "kind": "conditional_exception",
+      "evidence": "proposal_versions_flat stage re-proposed; zero post-S1 writes in the version machine, but 18 dim journeys carry is_reproposal='Y' (me_type 'ME - before reproposal_customer' on 2 withdrawn journeys), so re-proposal after medical evaluation is dim-evidenced for the sample",
+      "owner_recommendation": "Health Underwriting Operations"
+    },
+    {
+      "id": "underwriting_decision_pending_after_capture",
+      "kind": "promise_risk",
+      "evidence": "captured payment with no issuance and no refund: dim final_proposal_status pending (3 fresh journeys) incl. the PPMC journey with report generated but no decision by cutoff; rejected-after-payment 3 fresh (2 refunded, 1 not); withdrawn 2 fresh (1 captured); the dim never closes the issuance arm on its own",
+      "owner_recommendation": "Health Underwriting Operations"
+    },
+    {
+      "id": "kyc_status_unverifiable_for_cohort",
+      "kind": "exception",
+      "evidence": "candidate only: user-level central_kyc_prod_silver.kyc_details needs a proposal-to-user join; legacy bridges use 12-digit legacy proposal numbers with 0 overlap against current proposals and proposaldata is NULL in the silver flatten, so KYC is unplaced on the current workflow graph (activation gate)",
+      "owner_recommendation": "Data platform / human specialist"
+    },
+    {
+      "id": "withdrawn_or_locked",
+      "kind": "exception",
+      "evidence": "stage withdrawn or status locked; zero post-S1 writes observed; check refund evidence before closing when money was captured",
+      "owner_recommendation": "Human specialist"
+    },
+    {
+      "id": "payment_on_already_issued_policy",
+      "kind": "intermediate",
+      "evidence": "policy_header_flat record (any key) or policy_created stage dated before S1 reclassifies the journey as renewal/instalment (55 journeys); outside the fresh-issuance promise denominator",
+      "owner_recommendation": "Health Operations"
+    },
+    {
+      "id": "policy_ledger_record_in_window",
+      "kind": "intermediate",
+      "evidence": "first policy_header_flat record in [S1, cutoff] via the 3-key union proposalid / metadata_proposal_number / proposaldata_previous_proposal_id; reference_order_id matched 0",
+      "owner_recommendation": "Health Operations"
+    },
+    {
+      "id": "s0_policy_issued",
+      "kind": "fulfilled",
+      "evidence": "policy ledger record corroborated by AnalyticsCommon.abr_health_retail_payment_issuance issuance_ts on proposalnumber (4 journeys; corroboration derives from the same upstreams); closes the issuance arm",
+      "owner_recommendation": "Health Operations"
+    },
+    {
+      "id": "refund_record_created",
+      "kind": "compensation_initiated_in_primary",
+      "evidence": "payinservice_silver.refund row keyed on payment_id; created within the same second as the successful capture at second precision; settlement unverified",
+      "owner_recommendation": "Refund Operations"
+    },
+    {
+      "id": "refund_processed_warehouse",
+      "kind": "fulfilled_via_compensation",
+      "evidence": "refund status='refunded' with amount covering the full captured amount (5 fresh journeys); bank settlement evidence binding still required",
+      "owner_recommendation": "Refund Operations"
+    },
+    {
+      "id": "proposal_snapshot_linkage_gap",
+      "kind": "exception",
+      "evidence": "paying proposalid with no proposal_flat snapshot row (1 journey): proposalnumber, corroboration and promise state unclassifiable",
+      "owner_recommendation": "Human specialist"
+    }
+  ],
+  "correlation": [
+    {
+      "from": "payinservice_silver.payment.client_reference_id",
+      "to": "mongo_sureos_silver_health.order_flat.orderid",
+      "status": "validated for the 112-journey sample (all scoped attempts join); operational lineage unverified"
+    },
+    {
+      "from": "mongo_sureos_silver_health.order_flat.proposalid",
+      "to": "mongo_sureos_silver_health.proposal_flat.proposalid",
+      "status": "validated for the sample; 1 of 112 paying proposals has no snapshot row"
+    },
+    {
+      "from": "mongo_sureos_silver_health.proposal_flat.proposalnumber",
+      "to": "AnalyticsCommon.abr_health_retail_payment_issuance.proposalnumber",
+      "status": "validated for the sample; ABR derives from the same upstream snapshots, so corroboration is not independent proof"
+    },
+    {
+      "from": "journey proposalid and proposalnumber",
+      "to": "mongo_sureos_silver_health.policy_header_flat via proposalid | metadata_proposal_number | proposaldata_previous_proposal_id",
+      "status": "validated for the sample: per-key window matches 30/32/2 across the 32 policy-matched journeys; reference_order_id matched 0"
+    },
+    {
+      "from": "payinservice_silver.payment.id",
+      "to": "payinservice_silver.refund.payment_id",
+      "status": "validated for the sample (10 in-cutoff refund records joined); operational lineage unverified"
+    },
+    {
+      "from": "payinservice_silver.order_details.client_reference_id",
+      "to": "payinservice_silver.payment.client_reference_id",
+      "status": "candidate alternative linkage hop (113/113 spot-check); not used in the replay"
+    },
+    {
+      "from": "journey proposalid",
+      "to": "health_gold.health_risk_assessment_proposal_dim.proposalid",
+      "status": "validated for the sample: 62 of 112 scoped journeys covered, 50 absent (coverage gap); dim final_proposal_status disagrees with the policy ledger on 13 of 25 fresh policy_created journeys"
+    },
+    {
+      "from": "journey proposalid",
+      "to": "Health.health_risk_assessment.proposal_id",
+      "status": "validated for the sample: 85 ppmc rows on 6 journeys, 4 with post-S1 activity; timestamps batch-recorded, descriptive only"
+    },
+    {
+      "from": "current proposalid space",
+      "to": "central_kyc_prod_silver.kyc_details.user_id via a proposal-to-user join",
+      "status": "unverified candidate: legacy bridges (users_central_db.proposal_health, Health.health_proposal_retail/_status_history, structured_health_retail_proposal) have 0 overlap with current proposals; KYC unplaced until the join is established"
+    }
+  ],
+  "sla": {
+    "customer_sla_seconds": null,
+    "step_deadlines": null,
+    "recovery_task_sla_seconds": null,
+    "status": "not_approved",
+    "percentiles": [50, 80, 90, 95, 99],
+    "statistics_file": "step_sla_results.json",
+    "per_case_file": "all_case_timings.json",
+    "compensation_arm_statistics_file": "promise_outcomes_results.json",
+    "compensation_arm_deadline": null,
+    "compensation_record_age_file": "refund_record_age_results.json",
+    "workflow_edge_statistic": "p50 headline with p95 and valid-pair count n per edge; mean not used due to heavy tails; n=0 means no timestamp evidence, not zero duration",
+    "end_to_end": {
+      "issuance_arm_s1_to_s0": {
+        "p50": 344349,
+        "p95": 991193,
+        "n": 4
+      },
+      "refund_arm_s1_to_completion": {
+        "p50": 385274,
+        "p95": 621614,
+        "n": 5,
+        "note": "warehouse record-update proxy; settlement unverified; source promise_outcomes_results.json.refund_arm_intervals_seconds.s1_to_refund_arm_completion_s"
+      }
+    }
+  },
+  "safety": {
+    "execute_write_operations": false,
+    "verify_probe_side_effects": true,
+    "verify_event_contract_and_deployment": true,
+    "manager_approval_required": true,
+    "missing_evidence_is_not_failure": true,
+    "attempt_failure_is_not_journey_terminal": true,
+    "compensation_is_alternative_promise_arm": true,
+    "primary_compensation_status_is_not_settlement_proof": true
+  },
+  "guardrails": {
+    "enforcement_status": "proposed_not_deployed",
+    "default_policy": "deny unless explicitly registered and authorized",
+    "passive_status_read": "requires verified deployed side-effect-free operation and approved scoped principal; no health application probe is verified in this discovery",
+    "dangerous_gets": [
+      "candidate payment verify/reconciliation GETs (central-payments-service pattern, commit unpinned for health): may update rows and emit callbacks",
+      "candidate proposal state-refresh/recompute GETs (health proposal service, commit unpinned): may recalculate and save state"
+    ],
+    "restricted_operations": [
+      "webhook or callback replay",
+      "refund creation, update or retry (payinservice_silver.refund writes)",
+      "policy issuance or reissuance",
+      "state-refresh or reconciliation writes",
+      "projection of raw contact PII from payin or proposal tables into artifacts"
+    ],
+    "financial_and_policy_writes": "disabled until separately authorized, capability-approved, idempotency verified and human review required by policy",
+    "data_controls": "least privilege, minimum necessary, no credentials or raw PII in artifacts, maximum billed bytes, per-run salt never committed",
+    "policy_details": "Health_Payment_Policy_Journey.md section 6"
+  },
+  "promise": {
+    "definition": "after a payin capture, the promise is met by a corroborated health policy issuance OR a successfully processed refund covering the captured amount; if no value was captured, no refund obligation arises, subject to the no-recorded-capture caveat; payments on already-issued policies (renewal/instalment) are reported outside the fresh-issuance denominators",
+    "issuance_arm": "first policy_header_flat record in [S1, cutoff] matched via proposalid | metadata_proposal_number | proposaldata_previous_proposal_id, corroborated by abr_health_retail_payment_issuance issuance_ts on proposalnumber (same-upstream corroboration, not independent proof)",
+    "refund_arm": "payinservice_silver.refund record on the captured attempt with latest status refunded and amount covering the full captured amount; bank settlement evidence still unbound",
+    "closure_requires_settlement_evidence": true,
+    "no_recorded_capture_caveat": "absence of recorded payin success is not proof that no money moved; the cohort observed no no-capture refund case (hence the zero monitoring classes), so refund evidence must still be checked before treating a journey as obligation-free",
+    "breach_condition": "captured payment with a confirmed no-issuance disposition and the refund failed, stuck, partial or absent (5 paid-unissued journeys currently have neither arm evidenced)",
+    "monitoring_classes_zero_in_sample": [
+      "refund_initiated_not_successful_by_cutoff",
+      "refund_refunded_partial_amount_review",
+      "proposal_says_refunded_no_payin_refund_record",
+      "issuance_signal_uncorroborated_investigate",
+      "abr_issuance_without_policy_ledger_record_investigate"
+    ],
+    "statistics_file": "promise_outcomes_results.json",
+    "per_case_file": "promise_case_classification.json"
+  }
+}

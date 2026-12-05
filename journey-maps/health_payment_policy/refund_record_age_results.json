@@ -1,0 +1,42 @@
+[
+  {
+    "status": "refunded",
+    "refund_records": 6,
+    "non_negative": 6,
+    "p50_s": 174731,
+    "p80_s": 175312,
+    "p90_s": 175659,
+    "p95_s": 175659,
+    "p99_s": 175659
+  },
+  {
+    "status": "failure",
+    "refund_records": 2,
+    "non_negative": 2,
+    "p50_s": 1231,
+    "p80_s": 8431,
+    "p90_s": 8431,
+    "p95_s": 8431,
+    "p99_s": 8431
+  },
+  {
+    "status": "refund_initiated",
+    "refund_records": 1,
+    "non_negative": 1,
+    "p50_s": 0,
+    "p80_s": 0,
+    "p90_s": 0,
+    "p95_s": 0,
+    "p99_s": 0
+  },
+  {
+    "status": "pending_manual_review",
+    "refund_records": 1,
+    "non_negative": 1,
+    "p50_s": 20259,
+    "p80_s": 20259,
+    "p90_s": 20259,
+    "p95_s": 20259,
+    "p99_s": 20259
+  }
+]

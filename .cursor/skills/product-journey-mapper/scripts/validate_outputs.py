@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate product-journey-mapper outputs against the output contract.
+"""Validate journey-mapper outputs against the output contract.
 
 Usage:
     python3 validate_outputs.py [output_dir]
@@ -31,6 +31,11 @@ Checks (see reference/output-contract.md):
     disjunctive promise statement, mermaid graph with two promise-met
     terminals, every 'p50 Xs (p95 Ys, n=Z)' edge timing matches the
     results files, no unfilled {{...}} placeholders
+  - no orphan evidence files: every *_results.json shipped in the output
+    dir must be referenced from the document (added after the health
+    mapping's v1 graph omitted the underwriting middle — see
+    reference/middle-layer-discovery.md); local artifact links in the
+    document must resolve
 
 Exit code 0 when nothing failed (warnings allowed), 1 otherwise.
 """
@@ -546,6 +551,19 @@ def check_document(out, parsed, timings, promise_results):
                  "candidate_classification.csv"):
         if name not in text:
             warn(f"{doc.name}: does not reference '{name}'")
+
+    # No orphan evidence files: every results file shipped in the output dir must be
+    # referenced from the document. Added after a v1 graph shipped while its
+    # middle-layer evidence lived in an unreferenced results file
+    # (see reference/middle-layer-discovery.md).
+    for results_file in sorted(out.glob("*_results.json")):
+        if results_file.name not in text:
+            fail(f"{doc.name}: results file '{results_file.name}' exists in the output directory "
+                 f"but is not referenced from the document (orphan evidence)")
+    # Local artifact links must resolve so every claim stays auditable.
+    for href in re.findall(r"\]\(([^)\s]+)\)", text):
+        if re.fullmatch(r"[A-Za-z0-9._-]+\.(?:json|sql|csv|md)", href) and not (out / href).exists():
+            warn(f"{doc.name}: links '{href}' but it does not exist in the output directory")
 
     count_match = re.search(r"each of ([\d,]+) scoped", text)
     if isinstance(timings, list) and timings:
