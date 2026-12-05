@@ -6,6 +6,8 @@ ACKO OWE detects missed customer promises and coordinates recovery before the cu
 
 Artifacts are shared with the team at [github.com/SajalRandhar/AckoOWE](https://github.com/SajalRandhar/AckoOWE) — public by owner decision on 2026-12-04. Per-case data is pseudonymous (salted SHA256); the per-run salt is kept local and is **not** committed.
 
+A second journey is mapped in the same format: **retail health payment → policy issued** (`journey-maps/health_payment_policy/`, PR #1 by Vijeta Marwah). It surfaced the underwriting middle — STP/tele-mer eligibility and PPMC home/lab tests — which the proposal version machine never records after payment starts, and two skill hardenings now apply to every future mapping: a mandatory fulfilment-middle discovery pass, and count-labelled (not timed) edges where evidence is too thin for percentiles.
+
 ## Design decisions
 
 | Role | Responsibility |
@@ -27,7 +29,7 @@ The state machine runs from **S1**, the first verified event, to the promise-met
 5. **Shortlist and validate.** Collapse aliases and replicas, then select the smallest set that proves the required milestones and joins. Keep supporting sources and record why other candidates were excluded or remain unresolved. Validate transitions and durations against representative success, failure, refunded and unfinished cases.
 6. **Publish a reviewable draft.** Include evidence, transition and status-probe mappings, SLA and owner recommendations, and open items. Require verified bindings and Journey Manager approval before activation.
 
-This flow is codified as the **product-journey-mapper** skill in `.cursor/skills/product-journey-mapper/` (SKILL.md steps, output contract, evidence rules, SQL patterns, templates, and an output validator). New journeys are mapped into `journey-maps/<journey-slug>/` in the same artifact format as the motor exemplar.
+This flow is codified as the **journey-mapper** skill in `.cursor/skills/product-journey-mapper/` (SKILL.md steps, output contract, evidence rules, SQL patterns, templates, and an output validator). Step 1 includes a mandatory second discovery pass for the fulfilment middle (underwriting, KYC, medical evaluation — `reference/middle-layer-discovery.md`). New journeys are mapped into `journey-maps/<journey-slug>/` in the same artifact format as the motor exemplar; the health mapping is the second example.
 
 ## Verified motor Payments map
 
@@ -98,15 +100,16 @@ All **590** scoped S0 cases had a matching motor policy record, and **588** had 
 | [Acko OWE one-pager](https://docs.google.com/document/d/1dvKdiavHllucYf0TPhqJxWEsj-kMyM8jG7FlQRNlGjA/edit?tab=t.0#heading=h.kasamixbubz7) | Original product brief |
 | `Motor_Payment_Policy_Journey.md` | Journey map: workflow graph with per-edge timings, promise outcomes, stuck-state checks, guardrails, activation gates |
 | `motor_payment_policy_draft.json` | Inactive machine-readable draft (`activate: false`, all production bindings null) |
+| `journey-maps/health_payment_policy/` | Health payment → policy journey map (PR #1): same artifact format, with the underwriting middle as count-labelled edges |
 | `journey_replay_ctes.sql`, `replay_original.sql`, `step_sla_analysis.sql`, `all_case_timings.sql`, `promise_outcomes.sql`, `refund_record_age.sql`, `sample_cases.sql`, `history_status_discovery.sql` | Read-only replay and measurement queries |
 | `step_sla_results.json`, `all_case_timings.json`, `promise_case_classification.json`, `promise_outcomes_results.json`, `refund_record_age_results.json`, `sample_cases.json` | Verified outputs; per-case files are pseudonymous (salted SHA256, salt not committed) |
 | `candidate_tables.json`, `candidate_classification.csv` | BigQuery discovery shortlist and classification |
-| `.cursor/skills/product-journey-mapper/` | Reusable journey-mapping skill: SKILL.md, output contract, evidence rules, SQL patterns, templates, validator |
+| `.cursor/skills/product-journey-mapper/` | Reusable journey-mapper skill: SKILL.md, output contract, evidence rules (incl. middle-layer discovery), SQL patterns, templates, validator |
 | [AckoOWE repository](https://github.com/SajalRandhar/AckoOWE) | Team collaboration; the motor exemplar is the format reference |
 | Historical documents (pre-repo, local): `ACKO_OWE_Journey_Agents_HLD.docx`, `ACKO_OWE_Motor_Payment_Journey_Mapping.docx`, `ACKO_OWE_Motor_Payment_to_Policy.sql`, `ACKO_OWE_Motor_Payment_Journey.json` | Superseded by the repository artifacts |
 
 ## Team collaboration
 
-- **Map a new journey:** invoke the `product-journey-mapper` skill with the journey name (e.g. "map the renewal journey"); outputs land in `journey-maps/<slug>/` in the fixed artifact format.
+- **Map a new journey:** invoke the **journey-mapper** skill with the journey name (e.g. "map the renewal journey"); outputs land in `journey-maps/<slug>/` in the fixed artifact format. Run the fulfilment-middle sweep before calling any graph complete.
 - **Validate every change:** `python3 .cursor/skills/product-journey-mapper/scripts/validate_outputs.py <dir>` must stay green — the motor exemplar at the repo root passes it unchanged.
 - **Read-only discipline:** no application API calls, writes, webhook replay, or events during discovery; escalate missing, stale, conflicting or unauthorized evidence instead of guessing.

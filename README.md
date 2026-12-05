@@ -2,7 +2,7 @@
 
 Evidence-backed product-journey mapping for ACKO OWE: read-only BigQuery replay, code-level lineage, disjunctive customer-promise workflow graphs with observed step timings, stuck-state checks, downstream-agent guardrails, and inactive activation drafts — plus a reusable skill that maps any product journey in the same format.
 
-The first mapped journey is **motor car customer-initiated payment → policy issued** (`Motor_Payment_Policy_Journey.md`). Project background, roles, and current status are in [`context.md`](context.md).
+The first mapped journey is **motor car customer-initiated payment → policy issued** (`Motor_Payment_Policy_Journey.md`); the second — **retail health payment → policy** — is in [`journey-maps/health_payment_policy/`](journey-maps/health_payment_policy/). Project background, roles, and current status are in [`context.md`](context.md).
 
 ## What's here
 
@@ -10,6 +10,7 @@ The first mapped journey is **motor car customer-initiated payment → policy is
 |---|---|
 | `Motor_Payment_Policy_Journey.md` | Motor payment → policy journey map: workflow graph with per-edge observed timings, promise outcomes, stuck checks, guardrails, activation gates |
 | `motor_payment_policy_draft.json` | Inactive machine-readable draft (`activate: false`, all production bindings null) |
+| `journey-maps/health_payment_policy/` | Second mapped journey: **health payment → policy**, same artifact format — adds the underwriting middle (STP/tele-mer eligibility, PPMC home/lab tests) as count-labelled edges |
 | `journey_replay_ctes.sql`, `replay_original.sql` | Shared read-only replay CTEs and the aggregate outcome rollup |
 | `step_sla_analysis.sql` / `step_sla_results.json` | Per-step interval percentiles (p50/p80/p90/p95/p99) |
 | `all_case_timings.sql` / `all_case_timings.json` | Per-case timings for 851 pseudonymous journeys |
@@ -29,9 +30,15 @@ The first mapped journey is **motor car customer-initiated payment → policy is
 
 Observed percentiles are descriptive statistics, **not SLAs**. The customer promise is disjunctive — policy issued **or** refund processed — and the refund arm needs its own deadline, Journey Manager approval, and a settlement-evidence binding before activation.
 
+**Health payment → policy** (cohort: 19 Nov 2026 10:00–12:00 IST, cutoff 4 Dec 2026; 112 scoped journeys — added in PR #1, [`journey-maps/health_payment_policy/`](journey-maps/health_payment_policy/)):
+
+- **Promise met via issuance:** 4 — S1 → S0 p50 344,349s (≈ 4.0 days), p95 991,193s · **via refund (provisional):** 5 — S1 → refund-arm completion p50 385,274s (≈ 4.5 days)
+- **Open:** 5 paid with neither arm evidenced · **No recorded capture:** 16 all-attempts-failed + 26 open/pending · **Renewal/instalment (outside the fresh-issuance denominator):** 55 · **Unclassifiable:** 1
+- **Key finding:** the proposal version machine writes nothing after payment starts; the underwriting middle (STP/TELEMER eligibility, PPMC home/lab tests) is observable only in `health_risk_assessment_proposal_dim` and `Health.health_risk_assessment`, so those edges are count-labelled, not timed. KYC stays an activation gate — no joinable surface for the current proposal ID space.
+
 ## Collaborating
 
-- **Map a new journey:** invoke the `product-journey-mapper` skill (`.cursor/skills/product-journey-mapper/SKILL.md`) with the journey name, e.g. *"map the renewal journey"*. Outputs land in `journey-maps/<slug>/` in the fixed artifact format.
+- **Map a new journey:** invoke the **journey-mapper** skill (`.cursor/skills/product-journey-mapper/SKILL.md`) with the journey name, e.g. *"map the renewal journey"*. Outputs land in `journey-maps/<slug>/` in the fixed artifact format. Before calling a graph complete, run the mandatory fulfilment-middle sweep ([`reference/middle-layer-discovery.md`](.cursor/skills/product-journey-mapper/reference/middle-layer-discovery.md)) — the health mapping's v1 graph omitted the entire underwriting middle, and this second pass is what caught it.
 - **Validate any change:**
   ```
   python3 .cursor/skills/product-journey-mapper/scripts/validate_outputs.py <dir>
