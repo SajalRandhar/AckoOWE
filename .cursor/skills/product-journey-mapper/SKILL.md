@@ -43,6 +43,7 @@ Collect from the user (use the question tool for choices; anything unknown becom
 
 ## Step 1 — Read-only discovery
 
+- **Data access:** if the shared `acko-owe-data` MCP server is connected (probe with `server_info`), run discovery through its guarded tools (`bq_query`, `bq_search_catalog`, `bq_list_*`, `bq_describe_table`, `gh_*`) — they enforce the read-only, byte-budget and PII rules mechanically. Otherwise use local read-only `gh`/`bq` access; the same rules apply by discipline.
 - Warehouse metadata search for candidate objects by name patterns from the states and promise (record the total matched count; it is a name search, not a source list). Save the scoped subset to `candidate_tables.json`.
 - **Discovery pass 2 — fulfilment-middle sweep (mandatory).** Re-search the catalog with the vocabulary of the operational steps that can sit between value capture and each fulfilment terminal: underwriting, eligibility, straight-through/STP, tele-mer/telemedical, medical evaluation, risk assessment, home test/lab test/diagnostics, sample collection, KYC/CKYC/verification, screening, approval, nomination, call task/scheduling. Classify every hit like any other candidate. Rationale and the failure this prevents: [reference/middle-layer-discovery.md](reference/middle-layer-discovery.md).
 - **Silent-state-machine probe:** count the primary state machine's writes before vs after the journey anchor. Zero post-anchor writes means the state moved to sidecar tables (`*_dim`, gold layers, `*_history`, event streams keyed on the journey key) — hunt them and document the silence; do not treat the machine's vocabulary as evidence of activity.
@@ -91,7 +92,7 @@ Fill [templates/journey_map_template.md](templates/journey_map_template.md) and 
 python3 .cursor/skills/product-journey-mapper/scripts/validate_outputs.py <output_dir>
 ```
 
-Run from the workspace root (or pass the script's absolute path). Fix all reported failures and re-run until it passes. The validator checks JSON validity, per-case row and hash parity, interval arithmetic, percentile consistency, promise-count agreement, draft inactivity, CSV headers, required document sections, document timing figures against the results files, leftover placeholders, and that **every `*_results.json` in the output directory is referenced from the document** (no orphan evidence files). The exemplar at the workspace root passes it unchanged — if a new journey's output cannot pass, the output (or an assumption baked into it) is wrong, not the validator.
+Run from the workspace root (or pass the script's absolute path). Fix all reported failures and re-run until it passes. The validator checks JSON validity, per-case row and hash parity, interval arithmetic, percentile consistency, promise-count agreement, draft inactivity, CSV headers, required document sections, document timing figures against the results files, leftover placeholders, and that **every `*_results.json` in the output directory is referenced from the document** (no orphan evidence files). The exemplar at the workspace root passes it unchanged — if a new journey's output cannot pass, the output (or an assumption baked into it) is wrong, not the validator. Connected agents can run the same check as the `validate_journey_outputs` tool on the `acko-owe-data` MCP server.
 
 ## Hard rules
 

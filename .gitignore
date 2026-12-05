@@ -5,3 +5,7 @@ __pycache__/
 
 # Local-only secret: per-run pseudonymization salt (never commit)
 .per_run_salt.txt
+
+# MCP server local runtime (venvs and secrets stay local)
+.venv/
+.env

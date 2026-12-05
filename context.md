@@ -105,11 +105,13 @@ All **590** scoped S0 cases had a matching motor policy record, and **588** had 
 | `step_sla_results.json`, `all_case_timings.json`, `promise_case_classification.json`, `promise_outcomes_results.json`, `refund_record_age_results.json`, `sample_cases.json` | Verified outputs; per-case files are pseudonymous (salted SHA256, salt not committed) |
 | `candidate_tables.json`, `candidate_classification.csv` | BigQuery discovery shortlist and classification |
 | `.cursor/skills/product-journey-mapper/` | Reusable journey-mapper skill: SKILL.md, output contract, evidence rules (incl. middle-layer discovery), SQL patterns, templates, validator |
+| `mcp-server/` | Shared `acko-owe-data` MCP server: guarded read-only BigQuery + read-only GitHub access + the validator as agent tools; centralizes credentials once per deployment instead of per-person `gh`/`bq` setup (no secrets in the repo) |
 | [AckoOWE repository](https://github.com/SajalRandhar/AckoOWE) | Team collaboration; the motor exemplar is the format reference |
 | Historical documents (pre-repo, local): `ACKO_OWE_Journey_Agents_HLD.docx`, `ACKO_OWE_Motor_Payment_Journey_Mapping.docx`, `ACKO_OWE_Motor_Payment_to_Policy.sql`, `ACKO_OWE_Motor_Payment_Journey.json` | Superseded by the repository artifacts |
 
 ## Team collaboration
 
 - **Map a new journey:** invoke the **journey-mapper** skill with the journey name (e.g. "map the renewal journey"); outputs land in `journey-maps/<slug>/` in the fixed artifact format. Run the fulfilment-middle sweep before calling any graph complete.
+- **Data access:** discovery runs through the shared `acko-owe-data` MCP server (`mcp-server/`): one guarded, read-only connection to BigQuery and GitHub, with the read-only, byte-budget and PII rules enforced in code. Local stdio and one-URL Cloud Run deployment: `mcp-server/README.md`.
 - **Validate every change:** `python3 .cursor/skills/product-journey-mapper/scripts/validate_outputs.py <dir>` must stay green — the motor exemplar at the repo root passes it unchanged.
 - **Read-only discipline:** no application API calls, writes, webhook replay, or events during discovery; escalate missing, stale, conflicting or unauthorized evidence instead of guessing.
