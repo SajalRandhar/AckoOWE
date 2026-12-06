@@ -1,0 +1,20 @@
+{
+  "schema_version": "1.0",
+  "run_id": "run_<analyst run id>_s",
+  "generated_at": "<ISO 8601 UTC>",
+  "journey": "<journey slug>",
+  "source_analyst_run": "<analyst run_id>",
+  "mode": "draft_only",
+  "outputs": [
+    "task_ledger.json",
+    "assignment_queue.csv",
+    "recheck_log.json",
+    "escalations.json",
+    "supervision_summary.md"
+  ],
+  "validator": {
+    "script": "validate_outputs.py",
+    "status": "pass"
+  },
+  "gaps": []
+}

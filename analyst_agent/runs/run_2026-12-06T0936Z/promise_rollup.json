@@ -1,0 +1,54 @@
+{
+ "schema_version": "1.0",
+ "run_id": "run_2026-12-06T0936Z",
+ "journey": "motor_payment_policy",
+ "scoped_journeys": 851,
+ "classes": {
+  "met_fulfilment": 590,
+  "met_compensation_provisional": 11,
+  "open": 3,
+  "no_capture_attempts_failed": 62,
+  "no_capture_open_abandoned": 184,
+  "money_moved_without_recorded_capture": 1,
+  "at_risk": 0,
+  "breach": 0,
+  "evidence_insufficient": 0
+ },
+ "breach_and_atrisk_retained_even_when_zero": true,
+ "reconciliation": {
+  "sum_matches_scoped": true,
+  "comparison_to_map_promise_outcomes": "same cohort/cutoff; classes map 1:1 from promise_outcomes_results.json (590/11/3/62/184/1)",
+  "differences": []
+ },
+ "config_gaps": [
+  "no approved deadlines",
+  "no approved owner mapping"
+ ],
+ "problems": [
+  {
+   "problem_id": "prob_001",
+   "blocked_transition": "pi_scheduled -> pi_approved",
+   "n_stuck": 3,
+   "segment": null,
+   "class": "unknown",
+   "coverage": null,
+   "baseline": null,
+   "lift": null,
+   "evidence": [
+    "../../../step_sla_results.json",
+    "../../../promise_case_classification.json"
+   ],
+   "impact": {
+    "open_customers": 3,
+    "value_at_risk": null,
+    "oldest_wait_s": 261048
+   },
+   "confidence": {
+    "value": null,
+    "status": "proposed",
+    "basis": "baseline_unavailable: 0 healthy same-state runs; no per-case dimension data; formula unapproved"
+   },
+   "decision_record": "named (n=3 meets minimum); no separating attribute -> class unknown, routed to human investigation; thresholds/lookback unapproved, tables descriptive only"
+  }
+ ]
+}

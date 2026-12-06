@@ -22,6 +22,7 @@ The first mapped journey is **motor car customer-initiated payment → policy is
 <<<<<<< Updated upstream
 | `mcp-server/` | Shared **acko-owe-data** MCP server: guarded read-only BigQuery + read-only GitHub + the validator as agent tools — one connection replaces per-person `gh`/`bq` credential setup |
 =======
+| `supervisor_agent/` | The **Supervision Agent**: `supervisor_agent/skill/` is the reusable **journey-supervisor** skill — consumes analyst `case_findings.json`, builds one task per actionable case, resolves assignees via the approved owner mapping (draft-only until approved), tracks the recovery SLA, rechecks via approved probes, and reassigns/escalates; emits `task_ledger.json` / `assignment_queue.csv` / `escalations.json` / `recheck_log.json` under `supervisor_agent/runs/<run_id>_s/`. Orchestration only — no financial, issuance, provider or customer-facing actions |
 | `analyst_agent/` | The **Analyst Agent**: `analyst_agent/skill/` is the reusable **journey-analyst** skill (Analyst Agent): in-depth read-only per-case analysis of a mapped journey — promise classification, blocked/overdue transitions, evidence attachment, owner recommendation — emitting the structured `case_findings.json` handoff for the Supervision module |
 >>>>>>> Stashed changes
 | `context.md` | Project context, design decisions, verified map, handoff gaps |
@@ -47,6 +48,7 @@ Observed percentiles are descriptive statistics, **not SLAs**. The customer prom
 <<<<<<< Updated upstream
 - **Connect the shared data server:** [`mcp-server/`](mcp-server/README.md) centralizes the two connections discovery needs — BigQuery and GitHub — behind one guarded, read-only MCP endpoint, so nobody wires personal warehouse credentials anymore. The evidence rules are enforced **in code** (single `SELECT`/`WITH` only; a dry run must fit the byte budget before anything executes; PII-named columns only pass inside `SHA256(...)`; `job_id` + console URL on every response), and the validator ships as the `validate_journey_outputs` tool. Local stdio and one-URL Cloud Run deployment are documented in [`mcp-server/README.md`](mcp-server/README.md).
 =======
+- **Supervise an analyst run:** invoke the **journey-supervisor** skill (`supervisor_agent/skill/SKILL.md`), e.g. *"supervise run_2026-12-06T0936Z"*. Validate with `python3 supervisor_agent/skill/scripts/validate_outputs.py supervisor_agent/runs/<run_id>_s`. Tasks are assignments, not executed recovery actions; Doer/human specialists act under their own capabilities.
 - **Analyze a mapped journey:** invoke the **journey-analyst** skill (`analyst_agent/skill/SKILL.md`) with the journey and scope, e.g. *"analyze the motor payment journey for the 27 Nov cohort"*. Outputs land in `analyst_agent/runs/<run_id>/` and never modify the map; validate with `python3 analyst_agent/skill/scripts/validate_outputs.py analyst_agent/runs/<run_id>`. The Analyst identifies and recommends only — no assignment, alerting, or recovery.
 >>>>>>> Stashed changes
 - **Validate any change:**

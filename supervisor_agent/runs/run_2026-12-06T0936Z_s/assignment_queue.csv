@@ -1,0 +1,5 @@
+task_id,case_ref,status,assignee_type,assignee,owner_queue,recovery_sla_s,customer_deadline,escalated
+task_edb56e90_1,edb56e90c622a0543305d1ac8e420608ca30e821f875801a5e86e015dcc3a0e3,draft_unassigned,human_specialist,,human specialist,,,True
+task_0743d172_2,0743d172648fea448876c71ac48ae5f443d887e50dd8b1bb2a2029f5189a0493,draft_unassigned,,,Inspection Operations,,,False
+task_af400474_3,af4004745876907048829e19aee69085b9e098e4e86afa2490679450c05ed54c,draft_unassigned,,,Inspection Operations,,,False
+task_c0b18b4c_4,c0b18b4c45dae137111f848cec737dbe482f652140845093e065dc2efd432135,draft_unassigned,,,Inspection Operations,,,False

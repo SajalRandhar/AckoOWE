@@ -1,0 +1,25 @@
+{
+  "task_id": "task_<case_ref prefix>_1",
+  "case_ref": "<64-hex pseudonym from analyst finding>",
+  "journey": "<journey slug>",
+  "source_run": "<analyst run_id>",
+  "status": "draft_unassigned",
+  "title": "<blocked transition> — <promise class>",
+  "description": "<analyst class_basis + stuck_matrix_row + next_check, verbatim>",
+  "assignee_type": null,
+  "assignee": null,
+  "owner_queue": "<analyst owner_recommended, may be 'unresolved'>",
+  "recovery_sla": null,
+  "customer_deadline": null,
+  "evidence_refs": ["<paths resolving under run/analyst/journey dirs>"],
+  "prohibited_actions": [
+    "financial writes (refund creation/update)",
+    "policy issuance/reissuance",
+    "payment state changes",
+    "callback/provider webhook replay",
+    "customer communication"
+  ],
+  "assignment_history": [],
+  "resolution": null,
+  "escalation_ref": null
+}
