@@ -69,7 +69,12 @@ or global `~/.config/opencode/opencode.json(c)`):
 `{env:NAME}` pulls the value from your environment — never inline a token.
 Equivalent CLI: `opencode mcp add acko-owe-data --env GITHUB_TOKEN='{env:GITHUB_TOKEN}' -- uv run --directory mcp-server acko-owe-mcp`.
 
+If you already have the GitHub CLI, you can feed its token instead of minting
+a PAT — put `export GITHUB_TOKEN="$(gh auth token)"` in your shell profile.
+
 ## Deploy once, everyone connects (streamable-http)
+
+**Current status (owner decision, 2026-12-06): the team runs local stdio (above); this deployment is deferred.** The guide stays ready for when the team wants zero-setup onboarding — until then, nothing below is required.
 
 1. **BigQuery service account** (least privilege, no key files in the repo):
    ```bash

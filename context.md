@@ -112,6 +112,6 @@ All **590** scoped S0 cases had a matching motor policy record, and **588** had 
 ## Team collaboration
 
 - **Map a new journey:** invoke the **journey-mapper** skill with the journey name (e.g. "map the renewal journey"); outputs land in `journey-maps/<slug>/` in the fixed artifact format. Run the fulfilment-middle sweep before calling any graph complete.
-- **Data access:** discovery runs through the shared `acko-owe-data` MCP server (`mcp-server/`): one guarded, read-only connection to BigQuery and GitHub, with the read-only, byte-budget and PII rules enforced in code. Local stdio and one-URL Cloud Run deployment: `mcp-server/README.md`.
+- **Data access:** discovery runs through the shared `acko-owe-data` MCP server (`mcp-server/`): one guarded, read-only connection to BigQuery and GitHub, with the read-only, byte-budget and PII rules enforced in code. **Current team path: local stdio** (owner decision, 2026-12-06; the one-URL Cloud Run deployment documented in `mcp-server/README.md` is deferred, not required).
 - **Validate every change:** `python3 .cursor/skills/product-journey-mapper/scripts/validate_outputs.py <dir>` must stay green — the motor exemplar at the repo root passes it unchanged.
 - **Read-only discipline:** no application API calls, writes, webhook replay, or events during discovery; escalate missing, stale, conflicting or unauthorized evidence instead of guessing.
