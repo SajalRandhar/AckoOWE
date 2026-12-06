@@ -1,0 +1,24 @@
+{
+  "schema_version": "1.0",
+  "run_id": "run_<UTC timestamp>",
+  "generated_at": "<ISO 8601 UTC>",
+  "journey": "<journey slug>",
+  "journey_map_files_used": [
+    "<*_Journey.md>",
+    "<*_draft.json>"
+  ],
+  "results_files_used": [],
+  "outputs": [
+    "case_findings.json",
+    "promise_rollup.json",
+    "overdue_queue.csv",
+    "analysis_summary.md"
+  ],
+  "mode": "retrospective",
+  "salt_used": false,
+  "validator": {
+    "script": "validate_outputs.py",
+    "status": "pass"
+  },
+  "gaps": []
+}

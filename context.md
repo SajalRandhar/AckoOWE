@@ -105,7 +105,11 @@ All **590** scoped S0 cases had a matching motor policy record, and **588** had 
 | `step_sla_results.json`, `all_case_timings.json`, `promise_case_classification.json`, `promise_outcomes_results.json`, `refund_record_age_results.json`, `sample_cases.json` | Verified outputs; per-case files are pseudonymous (salted SHA256, salt not committed) |
 | `candidate_tables.json`, `candidate_classification.csv` | BigQuery discovery shortlist and classification |
 | `.cursor/skills/product-journey-mapper/` | Reusable journey-mapper skill: SKILL.md, output contract, evidence rules (incl. middle-layer discovery), SQL patterns, templates, validator |
+<<<<<<< Updated upstream
 | `mcp-server/` | Shared `acko-owe-data` MCP server: guarded read-only BigQuery + read-only GitHub access + the validator as agent tools; centralizes credentials once per deployment instead of per-person `gh`/`bq` setup (no secrets in the repo) |
+=======
+| `analyst_agent/skill/` | Reusable journey-analyst skill (Analyst Agent role): consumes journey-map artifacts, classifies promise outcomes per case, attaches evidence, recommends owners from the map's stuck-check matrix; emits `case_findings.json` / `promise_rollup.json` / `overdue_queue.csv` under `analyst_agent/runs/<run_id>/` as the structured handoff for the Supervision module. Read-only; never modifies the map; no recovery actions |
+>>>>>>> Stashed changes
 | [AckoOWE repository](https://github.com/SajalRandhar/AckoOWE) | Team collaboration; the motor exemplar is the format reference |
 | Historical documents (pre-repo, local): `ACKO_OWE_Journey_Agents_HLD.docx`, `ACKO_OWE_Motor_Payment_Journey_Mapping.docx`, `ACKO_OWE_Motor_Payment_to_Policy.sql`, `ACKO_OWE_Motor_Payment_Journey.json` | Superseded by the repository artifacts |
 

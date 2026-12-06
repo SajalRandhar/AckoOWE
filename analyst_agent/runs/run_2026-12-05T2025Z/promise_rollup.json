@@ -1,0 +1,27 @@
+{
+ "schema_version": "1.0",
+ "run_id": "run_2026-12-05T2025Z",
+ "journey": "motor_payment_policy",
+ "scoped_journeys": 851,
+ "classes": {
+  "met_fulfilment": 590,
+  "met_compensation_provisional": 11,
+  "open": 3,
+  "no_capture_attempts_failed": 62,
+  "no_capture_open_abandoned": 184,
+  "money_moved_without_recorded_capture": 1,
+  "at_risk": 0,
+  "breach": 0,
+  "evidence_insufficient": 0
+ },
+ "breach_and_atrisk_retained_even_when_zero": true,
+ "reconciliation": {
+  "sum_matches_scoped": true,
+  "comparison_to_map_promise_outcomes": "same cohort/cutoff; classes map 1:1 from promise_outcomes_results.json (590/11/3/62/184/1)",
+  "differences": []
+ },
+ "config_gaps": [
+  "no approved deadlines",
+  "no approved owner mapping"
+ ]
+}

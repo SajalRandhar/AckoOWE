@@ -1,0 +1,34 @@
+{
+  "case_ref": "<salted_sha256_pseudonym>",
+  "journey_key": "proposal_ekey",
+  "version_channel": null,
+  "mode": "retrospective",
+  "promise_class": "open",
+  "class_basis": "<short rationale citing evidence files>",
+  "last_evidenced_state": "<state from the map's graph>",
+  "last_evidence_tier": "verified",
+  "applicable_next_transition": "<last_state -> next_state>",
+  "blocked_transition": null,
+  "stuck_matrix_row": null,
+  "deadline_status": "no_approved_deadline",
+  "deadline_detail": null,
+  "evidence": [
+    {
+      "source_file": "<path relative to journey dir>",
+      "interval_label": null,
+      "case_hash": "<same as case_ref>",
+      "observed_at": "<ISO 8601 with timezone>",
+      "freshness_caveat": null
+    }
+  ],
+  "evidence_needed": [],
+  "owner_recommended": "unresolved",
+  "owner_basis": "<config gap or quoted stuck-matrix row>",
+  "next_check": "<approved read or review step; never a mutating action>",
+  "uncertainties": [],
+  "escalation_reason": null,
+  "supervision_handoff": {
+    "ready": true,
+    "blocked_by": []
+  }
+}

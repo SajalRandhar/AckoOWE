@@ -19,7 +19,11 @@ The first mapped journey is **motor car customer-initiated payment → policy is
 | `candidate_tables.json`, `candidate_classification.csv` | BigQuery discovery: scoped candidates and classification |
 | `sample_cases.sql` / `sample_cases.json`, `history_status_discovery.sql` | Representative case excerpts; blocked history query documenting the cost guard |
 | `.cursor/skills/product-journey-mapper/` | The reusable **product-journey-mapper** skill: SKILL.md, output contract, evidence rules, SQL patterns, templates, validator |
+<<<<<<< Updated upstream
 | `mcp-server/` | Shared **acko-owe-data** MCP server: guarded read-only BigQuery + read-only GitHub + the validator as agent tools — one connection replaces per-person `gh`/`bq` credential setup |
+=======
+| `analyst_agent/` | The **Analyst Agent**: `analyst_agent/skill/` is the reusable **journey-analyst** skill (Analyst Agent): in-depth read-only per-case analysis of a mapped journey — promise classification, blocked/overdue transitions, evidence attachment, owner recommendation — emitting the structured `case_findings.json` handoff for the Supervision module |
+>>>>>>> Stashed changes
 | `context.md` | Project context, design decisions, verified map, handoff gaps |
 
 ## Headline results (cohort: 27 Nov 2026 10:00–12:00 IST, cutoff 4 Dec 2026, 851 scoped journeys)
@@ -40,7 +44,11 @@ Observed percentiles are descriptive statistics, **not SLAs**. The customer prom
 ## Collaborating
 
 - **Map a new journey:** invoke the **journey-mapper** skill (`.cursor/skills/product-journey-mapper/SKILL.md`) with the journey name, e.g. *"map the renewal journey"*. Outputs land in `journey-maps/<slug>/` in the fixed artifact format. Before calling a graph complete, run the mandatory fulfilment-middle sweep ([`reference/middle-layer-discovery.md`](.cursor/skills/product-journey-mapper/reference/middle-layer-discovery.md)) — the health mapping's v1 graph omitted the entire underwriting middle, and this second pass is what caught it.
+<<<<<<< Updated upstream
 - **Connect the shared data server:** [`mcp-server/`](mcp-server/README.md) centralizes the two connections discovery needs — BigQuery and GitHub — behind one guarded, read-only MCP endpoint, so nobody wires personal warehouse credentials anymore. The evidence rules are enforced **in code** (single `SELECT`/`WITH` only; a dry run must fit the byte budget before anything executes; PII-named columns only pass inside `SHA256(...)`; `job_id` + console URL on every response), and the validator ships as the `validate_journey_outputs` tool. Local stdio and one-URL Cloud Run deployment are documented in [`mcp-server/README.md`](mcp-server/README.md).
+=======
+- **Analyze a mapped journey:** invoke the **journey-analyst** skill (`analyst_agent/skill/SKILL.md`) with the journey and scope, e.g. *"analyze the motor payment journey for the 27 Nov cohort"*. Outputs land in `analyst_agent/runs/<run_id>/` and never modify the map; validate with `python3 analyst_agent/skill/scripts/validate_outputs.py analyst_agent/runs/<run_id>`. The Analyst identifies and recommends only — no assignment, alerting, or recovery.
+>>>>>>> Stashed changes
 - **Validate any change:**
   ```
   python3 .cursor/skills/product-journey-mapper/scripts/validate_outputs.py <dir>
