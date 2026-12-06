@@ -51,6 +51,10 @@
     .route { color: #344d65; }
     .small { font-size: 12px; }
     input, select { border: 1px solid #bdcad6; border-radius: 6px; color: var(--ink); background: white; padding: 7px 8px; font: inherit; width: 100%; min-width: 130px; }
+    .api-checks { min-width: 260px; }
+    .api-checks label { display: flex; align-items: start; gap: 7px; }
+    .api-checks input[type="checkbox"] { width: auto; min-width: 0; margin: 3px 0 0; }
+    .api-checks .api-item { margin-bottom: 9px; }
     button.action { border: 1px solid #a8bdcf; border-radius: 7px; background: white; color: var(--blue); cursor: pointer; padding: 7px 9px; font: inherit; font-size: 12px; font-weight: 650; white-space: nowrap; }
     button.action:hover { background: var(--pale-blue); }
     button.action:disabled { color: #748292; border-color: #d1dae2; background: #f1f4f7; cursor: not-allowed; }
@@ -98,7 +102,8 @@
     <section id="states-view" role="tabpanel" aria-labelledby="tab-states">
       <div class="panel">
         <div class="row-between"><div><h2>State and owner review</h2><div class="muted small">Review which ACKO Tech code writes each state. Suggestions come from commits to the linked files. Confirm the accountable owner or enter a name.</div></div><span class="pill" id="states-status">Pending</span></div>
-        <div class="table-scroll"><table><thead><tr><th>State</th><th>Draft evidence</th><th>Repository and writer</th><th>Owner candidate</th><th>Confirmed owner</th><th>Decision</th></tr></thead><tbody id="state-rows"></tbody></table></div>
+        <p class="muted small">Check off required evidence from an authorized source, then record the owner review. A checkbox records evidence review.</p>
+        <div class="table-scroll"><table><thead><tr><th>State</th><th>Draft evidence</th><th>Repository and writer</th><th>Required API checks</th><th>Owner candidate</th><th>Confirmed owner</th><th>Decision</th></tr></thead><tbody id="state-rows"></tbody></table></div>
       </div>
       <div class="panel">
         <div class="row-between"><div><h2>Transition and promise review</h2><div class="muted small">Check branch selection, terminal outcomes, and any transitions that rely on incomplete or snapshot-only evidence.</div></div><span class="pill" id="transition-status">Pending</span></div>
@@ -147,6 +152,8 @@
     let reviewPacket;
     let actionCatalog;
     let stateWriters = {};
+    let stateApiChecks;
+    let actionsById;
     let ownerSuggestions = {};
     let localReviews = {};
     try { localReviews = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); } catch { localReviews = {}; }
@@ -176,15 +183,18 @@
     }
 
     async function load() {
-      const [reviewResponse, actionResponse, writerResponse, suggestions] = await Promise.all([
+      const [reviewResponse, actionResponse, writerResponse, checksResponse, suggestions] = await Promise.all([
         fetch("./motor-payment-policy-review.json"), fetch("./action-catalog.json"),
         fetch("./state-writers.json"),
+        fetch("./state-api-checks.json"),
         loadOwnerSuggestions(),
       ]);
-      if (!reviewResponse.ok || !actionResponse.ok || !writerResponse.ok) throw new Error("Could not read the local review JSON files. Start the static server from journey-manager/.");
+      if (![reviewResponse, actionResponse, writerResponse, checksResponse].every(response => response.ok)) throw new Error("Could not read the local review JSON files. Start the static server from journey-manager/.");
       reviewPacket = await reviewResponse.json();
       actionCatalog = await actionResponse.json();
       stateWriters = await writerResponse.json();
+      stateApiChecks = await checksResponse.json();
+      actionsById = new Map(actionCatalog.actions.map(action => [action.id, action]));
       ownerSuggestions = suggestions;
       render();
     }
@@ -258,8 +268,7 @@
 
     function render() {
       document.getElementById("journey-title").textContent = `${reviewPacket.journey_id} · draft ${reviewPacket.draft_version} · ${reviewPacket.states.length} states`;
-      const decisions = Object.values(localReviews.states || {});
-      const approvedStates = decisions.filter(x => x.decision === "approved" && x.owner).length;
+      const approvedStates = reviewPacket.states.filter(state => stateReady(state.id)).length;
       document.getElementById("metrics").innerHTML = [
         [reviewPacket.states.length, "states to review"],
         [approvedStates, "state owners approved locally"],
@@ -274,6 +283,51 @@
       document.getElementById("transition-decision").value = localReviews.transitionDecision || "pending";
       document.getElementById("transition-notes").value = localReviews.transitionNotes || "";
       renderCaseDemo();
+    }
+
+    function stateReady(stateId) {
+      const saved = localReviews.states?.[stateId];
+      const required = stateApiChecks?.states[stateId]?.required;
+      return !!(saved?.owner && saved.decision === "approved" && required?.length &&
+        required.every(id => saved.apiChecks?.includes(id)));
+    }
+
+    function apiTag(action) {
+      if (action && ["high", "critical"].includes(action.criticality)) {
+        return '<span class="pill critical">Human only · separate approval</span>';
+      }
+      if (action?.criticality === "low" && action.execution_enabled === true &&
+          action.impact?.financial === "none" && action.impact?.customer_experience === "none" &&
+          actionCatalog.ai_self_trigger_allowlist.includes(action.id)) {
+        return '<span class="pill done">AI eligible</span>';
+      }
+      return action
+        ? '<span class="pill">AI blocked · impact unverified</span>'
+        : '<span class="pill">API unbound</span>';
+    }
+
+    function apiRoute(action) {
+      return [action.route_template, ...(action.route_templates || [])]
+        .filter(Boolean).map(route => `${action.method} ${route}`).join(" · ");
+    }
+
+    function renderApiChecks(stateId, saved) {
+      const config = stateApiChecks.states[stateId];
+      if (!config?.required.length) return "No required checks mapped · review blocked";
+      const checks = config.required.map(id => {
+        const check = stateApiChecks.checks[id];
+        const action = actionsById.get(check.action);
+        return `<div class="api-item"><label>
+          <input type="checkbox" value="${escapeHTML(id)}" ${saved.apiChecks?.includes(id) ? "checked" : ""}>
+          <span>${escapeHTML(check.label)}</span></label>
+          <div class="route">${escapeHTML(action ? apiRoute(action) : check.binding)}</div>
+          ${apiTag(action)}</div>`;
+      }).join("");
+      const related = config.related.map(id => {
+        const action = actionsById.get(id);
+        return `<li><div class="route">${escapeHTML(apiRoute(action))}</div>${apiTag(action)}</li>`;
+      }).join("");
+      return checks + (related ? `<details><summary>Related recovery APIs</summary><ul>${related}</ul></details>` : "");
     }
 
     function renderStates() {
@@ -295,12 +349,15 @@
             ${sources ? `<ul>${sources}</ul>` : ""}
             ${ownerCommitDetails(authors)}
           </td>
+          <td class="small api-checks" id="api-checks-${i}">${renderApiChecks(s.id, saved)}</td>
           <td class="small">${escapeHTML(s.owner_recommendation || "Unassigned")}</td>
           <td>
             <input id="owner-${i}" list="state-owner-suggestions-${i}" aria-label="Confirmed owner for ${escapeHTML(s.id)}" value="${escapeHTML(owner)}" placeholder="Select or enter a name">
             <datalist id="state-owner-suggestions-${i}">${ownerOptions(authors)}</datalist>
           </td>
-          <td><select id="decision-${i}" aria-label="Review decision for ${escapeHTML(s.id)}"><option value="pending" ${decision==="pending"?"selected":""}>Pending</option><option value="approved" ${decision==="approved"?"selected":""}>Approve evidence & owner</option><option value="changes_requested" ${decision==="changes_requested"?"selected":""}>Request changes</option></select><button class="action" data-state-save="${i}" style="margin-top:6px">Record local review</button></td>
+          <td><select id="decision-${i}" aria-label="Review decision for ${escapeHTML(s.id)}"><option value="pending" ${decision==="pending"?"selected":""}>Pending</option><option value="approved" ${decision==="approved"?"selected":""}>Approve evidence &amp; owner</option><option value="changes_requested" ${decision==="changes_requested"?"selected":""}>Request changes</option></select><button class="action" data-state-save="${i}" style="margin-top:6px">Record local review</button>
+            <div class="small muted">${stateReady(s.id) ? "Ready for next state" : "Next state blocked"}</div>
+          </td>
         </tr>`;
       }).join("");
       tbody.querySelectorAll("[data-state-save]").forEach(button => button.addEventListener("click", () => {
@@ -308,7 +365,14 @@
         const owner = document.getElementById(`owner-${i}`).value.trim();
         const decision = document.getElementById(`decision-${i}`).value;
         if (decision === "approved" && !owner) { alert("Add a named accountable owner before approving."); return; }
-        localReviews.states ||= {}; localReviews.states[item.id] = { owner, decision }; saveLocal(); render();
+        const apiChecks = Array.from(document.querySelectorAll(`#api-checks-${i} input:checked`), input => input.value);
+        const required = stateApiChecks.states[item.id]?.required;
+        const complete = required?.length && required.every(id => apiChecks.includes(id));
+        const savedDecision = decision === "approved" && !complete ? "pending" : decision;
+        localReviews.states ||= {};
+        localReviews.states[item.id] = { owner, decision: savedDecision, apiChecks };
+        saveLocal(); render();
+        if (savedDecision !== decision) alert("Complete all required API evidence checks before approving this state.");
       }));
     }
 
@@ -358,9 +422,9 @@
     }
 
     const demoSteps = [
-      { label: "Payment state evidence is fresh and matches the journey branch", owner: "Payments Operations" },
-      { label: "Policy or inspection disposition evidence is verified", owner: "Motor / Inspection Operations" },
-      { label: "The promise outcome is evidenced; refund settlement is checked separately", owner: "Motor Operations / Refund Operations" }
+      { state: "payment_success", label: "Payment capture evidence is verified", owner: "Payments Operations" },
+      { state: "pi_scheduled", label: "Inspection scheduling evidence is verified", owner: "Inspection Operations" },
+      { state: "policy_issued", label: "Policy issuance is corroborated", owner: "Motor Operations" }
     ];
     function renderCaseDemo() {
       const i = Math.min(Number(localReviews.caseDemoStep || 0), demoSteps.length);
@@ -371,6 +435,7 @@
         document.getElementById("case-demo-step").textContent = "All three synthetic approval gates were advanced locally.";
         advance.disabled = true; return;
       }
+      status.className = "pill medium";
       status.textContent = `Step ${i + 1} of ${demoSteps.length}`;
       document.getElementById("case-demo-step").textContent = demoSteps[i].label;
       document.getElementById("case-demo-owner").value = localReviews.caseDemoOwner || demoSteps[i].owner;
@@ -378,12 +443,19 @@
       updateCaseDemoButton();
     }
     function updateCaseDemoButton() {
-      document.getElementById("case-demo-advance").disabled = !document.getElementById("case-demo-owner").value.trim() || !document.getElementById("case-demo-evidence").value.trim();
+      const step = demoSteps[Number(localReviews.caseDemoStep || 0)];
+      const ready = step && stateReady(step.state);
+      document.getElementById("case-demo-advance").disabled = !ready ||
+        !document.getElementById("case-demo-owner").value.trim() ||
+        !document.getElementById("case-demo-evidence").value.trim();
+      document.getElementById("case-demo-note").textContent = ready
+        ? "The state review is approved. Provide an owner and a case evidence reference."
+        : `Approve the owner and required API checks for ${step?.state ?? "this state"} in States & SLAs first.`;
     }
     document.getElementById("case-demo-owner").addEventListener("input", (event) => { localReviews.caseDemoOwner = event.target.value; saveLocal(); updateCaseDemoButton(); });
     document.getElementById("case-demo-evidence").addEventListener("input", (event) => { localReviews.caseDemoEvidence = event.target.value; saveLocal(); updateCaseDemoButton(); });
     document.getElementById("case-demo-advance").addEventListener("click", () => {
-      if (!localReviews.caseDemoOwner?.trim() || !localReviews.caseDemoEvidence?.trim()) return;
+      if (document.getElementById("case-demo-advance").disabled) return;
       localReviews.caseDemoStep = Number(localReviews.caseDemoStep || 0) + 1;
       localReviews.caseDemoEvidence = "";
       localReviews.caseDemoOwner = demoSteps[localReviews.caseDemoStep]?.owner || "";

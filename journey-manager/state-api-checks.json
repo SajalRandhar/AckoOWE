@@ -1,0 +1,44 @@
+{
+  "checks": {
+    "proposal_status": {
+      "action": "proposal_v1_stored_status_get",
+      "label": "Verify the proposal state and timeline"
+    },
+    "payment_status": {
+      "action": "payment_order_status_get",
+      "label": "Verify the matching payment attempt and status"
+    },
+    "inspection_status": {
+      "label": "Verify the inspection state with the inspection system",
+      "binding": "Authoritative inspection status API is unbound"
+    },
+    "policy_ledger": {
+      "label": "Corroborate issuance against the motor policy ledger",
+      "binding": "Authoritative policy status API is unbound"
+    },
+    "refund_settlement": {
+      "label": "Verify the full refund and provider settlement",
+      "binding": "Authoritative settlement status API is unbound"
+    }
+  },
+  "states": {
+    "payment_initiated": {"required": ["proposal_status"], "related": []},
+    "payment_attempt_initiated": {"required": ["payment_status"], "related": []},
+    "payment_pending": {"required": ["payment_status"], "related": ["payment_verify_v2_get"]},
+    "payment_failed": {"required": ["payment_status"], "related": ["payment_verify_v2_get"]},
+    "payment_success": {"required": ["payment_status"], "related": ["payment_details_reconciliation_get"]},
+    "payment_done": {"required": ["payment_status", "proposal_status"], "related": ["payment_callback_post"]},
+    "payment_done_policy_data_pending": {"required": ["proposal_status"], "related": ["proposal_v2_refresh_state_put"]},
+    "pi_pending": {"required": ["proposal_status"], "related": []},
+    "pi_scheduled": {"required": ["proposal_status", "inspection_status"], "related": []},
+    "pi_approved": {"required": ["proposal_status", "inspection_status"], "related": []},
+    "pi_rejected_or_cancelled": {"required": ["proposal_status", "inspection_status"], "related": []},
+    "pi_not_scheduled_by_user": {"required": ["proposal_status", "inspection_status"], "related": []},
+    "refund_ready": {"required": ["proposal_status", "payment_status"], "related": ["refund_create_post"]},
+    "refund_issued": {"required": ["proposal_status", "payment_status"], "related": ["refund_update_put"]},
+    "policy_ready": {"required": ["proposal_status"], "related": ["policy_issue_proposal_post", "motor_policy_issue_post"]},
+    "policy_issued": {"required": ["proposal_status", "policy_ledger"], "related": []},
+    "terminated": {"required": ["proposal_status", "payment_status"], "related": []},
+    "refund_verified": {"required": ["payment_status", "refund_settlement"], "related": []}
+  }
+}

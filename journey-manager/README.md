@@ -7,6 +7,9 @@ This folder contains:
 - [`motor-payment-policy-review.json`](motor-payment-policy-review.json): manager review copy generated from the inactive motor draft. All decisions start as pending; candidate owners are not treated as assigned owners.
 - [`action-catalog.json`](action-catalog.json): source-linked API and event candidates relevant to motor payment-to-policy recovery, with criticality, candidate accountable role, trigger mode, and verification gaps.
 - [`state-writers.json`](state-writers.json): motor state writers, pinned ACKO Tech source links, and unresolved upstream writers. The optional, Git ignored `owner-suggestions.local.json` supplies commit author suggestions. Owner fields also accept manual entry.
+- [`state-api-checks.json`](state-api-checks.json) maps required evidence checks and related recovery APIs to each state. Checkboxes record manual review of evidence from an authorized source. The local review marks a state ready only when a named owner is approved and every required check is complete. The offline walkthrough uses the same gate.
+
+An AI eligible tag requires a low risk API with both `impact.financial` and `impact.customer_experience` verified as `none`, a deployed and enabled binding, and explicit approval in the allowlist. The current catalog has no such entries. Recovery APIs remain separate from the required evidence checks.
 - [`index.html`](index.html): local, browser-only review prototype. Approvals are stored in that browser's `localStorage`; they are not identity-verified or production approvals.
 
 ## Review workflow
