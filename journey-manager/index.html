@@ -59,12 +59,10 @@
     button.action:hover { background: var(--pale-blue); }
     button.action:disabled { color: #748292; border-color: #d1dae2; background: #f1f4f7; cursor: not-allowed; }
     a { color: var(--blue); }
-    .gate-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px 15px; padding: 0; list-style: none; }
-    .gate-list li { padding: 7px 0; border-bottom: 1px solid #e8eef3; display: flex; justify-content: space-between; gap: 10px; }
     .empty { padding: 18px; border: 1px dashed #b9c8d5; border-radius: 8px; color: var(--muted); background: #fafcfd; }
     .hidden { display: none; }
     footer { color: var(--muted); font-size: 12px; padding: 8px 2px; }
-    @media (max-width: 820px) { .metrics { grid-template-columns: repeat(2, 1fr); } .flow { grid-template-columns: 1fr; } .flow-step { min-height: 54px; } .gate-list { grid-template-columns: 1fr; } }
+    @media (max-width: 820px) { .metrics { grid-template-columns: repeat(2, 1fr); } .flow { grid-template-columns: 1fr; } .flow-step { min-height: 54px; } }
     @media (max-width: 430px) { .metrics { grid-template-columns: 1fr 1fr; gap: 7px; } .metric { padding: 10px; } .row-between { flex-direction: column; } }
   </style>
 </head>
@@ -79,6 +77,16 @@
       The page reads local JSON and saves demo approvals in this browser only. It sends no ACKO API request, event, webhook, or activation command. A displayed route is a source-backed candidate, never permission to call it.
     </div>
     <div class="metrics" id="metrics"></div>
+    <section class="panel" aria-labelledby="problem-heading">
+      <h2 id="problem-heading">Problem and journey version</h2>
+      <div class="row-between">
+        <label class="small">Problem <select id="problem-select" disabled></select></label>
+        <label class="small">Import a mapping draft <input id="problem-import" type="file" accept=".json,application/json" disabled></label>
+      </div>
+      <div class="small muted" id="problem-message" role="status"></div>
+      <button class="action" id="approve-problem" disabled aria-describedby="version-approval-note">Approve version</button>
+      <span class="small muted" id="version-approval-note">States are approved from their review rows.</span>
+    </section>
     <section class="panel" aria-labelledby="live-case-heading">
       <h2 id="live-case-heading">Captured payment · motor policy evidence</h2>
       <div id="live-case" aria-live="polite">Loading live case evidence…</div>
@@ -87,7 +95,7 @@
       <div class="row-between"><div><h2>Approval and recovery gates</h2><div class="muted small">The Journey Manager approves a version; case owners approve evidence before the next step unlocks.</div></div><span class="pill" id="activation-status">Loading</span></div>
       <div class="flow" aria-label="Journey recovery approval flow">
         <div class="flow-step">Draft review<span>states · evidence · SLA</span></div>
-        <div class="flow-step">Manager approves<span>owners · action tiers</span></div>
+        <div class="flow-step">Record state reviews<span>owners · evidence checks</span></div>
         <div class="flow-step">Recovery assigned<span>human trigger or eligible AI</span></div>
         <div class="flow-step">Fresh evidence<span>source recheck · no response-only closure</span></div>
         <div class="flow-step">Owner approves<span>then next step can advance</span></div>
@@ -95,31 +103,33 @@
     </section>
 
     <div class="tabs" role="tablist">
-      <button class="tab" role="tab" id="tab-states" aria-selected="true" aria-controls="states-view">States & SLAs</button>
+      <button class="tab" role="tab" id="tab-states" aria-selected="true" aria-controls="states-view">Draft review</button>
+      <button class="tab" role="tab" id="tab-approved" aria-selected="false" aria-controls="approved-view">Approved states</button>
       <button class="tab" role="tab" id="tab-actions" aria-selected="false" aria-controls="actions-view">Recovery API & event catalog</button>
     </div>
 
     <section id="states-view" role="tabpanel" aria-labelledby="tab-states">
+      <div class="panel" id="approved-draft-note" hidden>This version is already approved. Open the Approved states tab to see the saved decisions.</div>
       <div class="panel">
         <div class="row-between"><div><h2>State and owner review</h2><div class="muted small">Review which ACKO Tech code writes each state. Suggestions come from commits to the linked files. Confirm the accountable owner or enter a name.</div></div><span class="pill" id="states-status">Pending</span></div>
-        <p class="muted small">Check off required evidence from an authorized source, then record the owner review. A checkbox records evidence review.</p>
-        <div class="table-scroll"><table><thead><tr><th>State</th><th>Draft evidence</th><th>Repository and writer</th><th>Required API checks</th><th>Owner candidate</th><th>Confirmed owner</th><th>Decision</th></tr></thead><tbody id="state-rows"></tbody></table></div>
+        <p class="muted small">Confirm the owner, complete the required evidence checks, and select Record local review to approve that state.</p>
+        <div class="table-scroll"><table><thead><tr><th>State</th><th>Draft evidence</th><th>Repository and writer</th><th>Required API checks</th><th>Owner candidate</th><th>Confirmed owner</th><th>Step SLA (seconds)</th><th>Decision</th></tr></thead><tbody id="state-rows"></tbody></table></div>
       </div>
-      <div class="panel">
-        <div class="row-between"><div><h2>Transition and promise review</h2><div class="muted small">Check branch selection, terminal outcomes, and any transitions that rely on incomplete or snapshot-only evidence.</div></div><span class="pill" id="transition-status">Pending</span></div>
-        <p class="small">The motor promise is disjunctive: corroborated policy issuance or a full-amount processed refund. The refund arm remains provisional until settlement evidence is bound. The workflow map contains alternative proposal configurations; approve only the version applicable to the journey.</p>
-        <textarea id="transition-notes" rows="3" style="width:100%;border:1px solid #bdcad6;border-radius:6px;padding:9px;font:inherit" placeholder="Decision notes and evidence references"></textarea>
-        <div class="row-between" style="align-items:center;margin-top:8px"><select id="transition-decision"><option value="pending">Pending</option><option value="approved">Approved for this version</option><option value="changes_requested">Changes requested</option></select><button class="action" id="save-transition">Record local review</button></div>
+      <div class="panel" id="problem-approval">
+        <h2>Journey version details</h2>
+        <div class="metrics" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">
+          <label class="small">Customer SLA (seconds)<input type="number" min="1" step="1" id="customer-deadline"></label>
+          <label class="small">Recovery SLA (seconds)<input type="number" min="1" step="1" id="recovery-deadline"></label>
+          <label class="small">Refund deadline (seconds)<input type="number" min="1" step="1" id="refund-deadline"></label>
+          <label class="small">Journey Manager<input id="manager-name" autocomplete="name"></label>
+        </div>
+        <div class="small muted" id="approval-message" role="status"></div>
       </div>
-      <div class="panel">
-        <div class="row-between"><div><h2>SLA approval</h2><div class="muted small">Observed percentiles are descriptive; approve business commitments separately.</div></div><span class="pill" id="sla-status">Pending</span></div>
-        <div id="sla-details" class="small"></div>
-        <label for="sla-decision" class="small">Journey Manager decision</label>
-        <div class="row-between" style="align-items:center;margin-top:7px"><select id="sla-decision"><option value="pending">Pending</option><option value="approved">Approved for this version</option><option value="changes_requested">Changes requested</option></select><button class="action" id="save-sla">Record local review</button></div>
-      </div>
-      <div class="panel">
-        <h2>Activation blockers</h2><div class="muted small">Activation stays off until these are verified and a Journey Manager records an approved version.</div>
-        <ul class="gate-list" id="gate-list"></ul>
+    </section>
+
+    <section id="approved-view" role="tabpanel" aria-labelledby="tab-approved" class="hidden">
+      <div class="panel"><h2>Approved states</h2><div id="approved-content"></div>
+        <button class="action" id="review-remaining" hidden>Review remaining states</button>
       </div>
     </section>
 
@@ -155,13 +165,32 @@
     let stateApiChecks;
     let actionsById;
     let ownerSuggestions = {};
+    let motorProblem;
+    let selectedProblemKey;
+    const portalKey = "acko-owe-journey-portal-v1";
+    let portal;
+    try { portal = JSON.parse(localStorage.getItem(portalKey) || "null"); } catch { portal = null; }
+    portal ||= {drafts: {}, reviews: {}, approvals: {}};
     let localReviews = {};
     try { localReviews = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); } catch { localReviews = {}; }
 
     const escapeHTML = (value) => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-    const saveLocal = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(localReviews));
-    const showPill = (value) => value === "approved" ? "<span class='pill done'>Approved locally</span>" : value === "changes_requested" ? "<span class='pill critical'>Changes requested</span>" : "<span class='pill'>Pending</span>";
-    const fmtDuration = (seconds) => seconds === null || seconds === undefined ? "Not set" : `${seconds}s`;
+    const savePortal = () => {
+      const existing = JSON.parse(localStorage.getItem(portalKey) || "{}");
+      const next = {
+        drafts: {...portal.drafts, ...existing.drafts},
+        reviews: {...existing.reviews, ...portal.reviews},
+        approvals: {...portal.approvals, ...existing.approvals}
+      };
+      localStorage.setItem(portalKey, JSON.stringify(next));
+      portal = next;
+    };
+    const saveLocal = () => {
+      portal.reviews[selectedProblemKey] = localReviews;
+      savePortal();
+    };
+    const problemKey = packet => JSON.stringify([packet.journey_id, packet.draft_version]);
+    const selectedApproval = () => portal.approvals[selectedProblemKey];
     const ownerOptions = (authors = []) => authors.map(({name}) =>
       `<option value="${escapeHTML(name)}"></option>`
     ).join("");
@@ -190,13 +219,41 @@
         loadOwnerSuggestions(),
       ]);
       if (![reviewResponse, actionResponse, writerResponse, checksResponse].every(response => response.ok)) throw new Error("Could not read the local review JSON files. Start the static server from journey-manager/.");
-      reviewPacket = await reviewResponse.json();
-      actionCatalog = await actionResponse.json();
-      stateWriters = await writerResponse.json();
-      stateApiChecks = await checksResponse.json();
+      motorProblem = {
+        packet: await reviewResponse.json(), catalog: await actionResponse.json(),
+        writers: await writerResponse.json(), checks: await checksResponse.json(), suggestions
+      };
+      const motorKey = problemKey(motorProblem.packet);
+      portal.reviews[motorKey] ??= localReviews;
+      document.getElementById("problem-select").disabled = false;
+      document.getElementById("problem-import").disabled = false;
+      const last = localStorage.getItem(`${portalKey}:selected`);
+      selectProblem(portal.drafts[last] ? last : motorKey);
+    }
+
+    function selectProblem(key) {
+      const motorKey = problemKey(motorProblem.packet);
+      const problem = key === motorKey ? motorProblem : portal.drafts[key];
+      if (!problem) return;
+      selectedProblemKey = key;
+      localStorage.setItem(`${portalKey}:selected`, key);
+      reviewPacket = problem.packet;
+      actionCatalog = problem.catalog;
+      stateWriters = problem.writers;
+      stateApiChecks = problem.checks;
       actionsById = new Map(actionCatalog.actions.map(action => [action.id, action]));
-      ownerSuggestions = suggestions;
+      ownerSuggestions = problem.suggestions || {};
+      localReviews = portal.reviews[key] || {};
+      const selector = document.getElementById("problem-select");
+      selector.replaceChildren(...[motorProblem, ...Object.values(portal.drafts)].map(({packet}) => {
+        const id = problemKey(packet);
+        return new Option(`${packet.journey_id} · ${packet.draft_version}${portal.approvals[id] ? " · Approved" : ""}`, id);
+      }));
+      selector.value = key;
+      document.getElementById("live-case-heading").closest("section").hidden = key !== motorKey;
+      document.getElementById("case-demo-status").closest("section, .panel").hidden = key !== motorKey;
       render();
+      showTab(approvedStateRows().length ? "tab-approved" : "tab-states");
     }
 
     async function loadLiveCase() {
@@ -267,29 +324,157 @@
     }
 
     function render() {
-      document.getElementById("journey-title").textContent = `${reviewPacket.journey_id} · draft ${reviewPacket.draft_version} · ${reviewPacket.states.length} states`;
-      const approvedStates = reviewPacket.states.filter(state => stateReady(state.id)).length;
+      document.getElementById("journey-title").textContent = `${reviewPacket.journey_id} · version ${reviewPacket.draft_version} · ${reviewPacket.states.length} states`;
+      const approvedStates = approvedStateRows().length;
       document.getElementById("metrics").innerHTML = [
-        [reviewPacket.states.length, "states to review"],
-        [approvedStates, "state owners approved locally"],
+        [reviewPacket.states.length - approvedStates, "states to review"],
+        [approvedStates, "approved states"],
         [actionCatalog.actions.length, "API/event candidates"],
         [actionCatalog.ai_self_trigger_allowlist.length, "AI self-trigger actions enabled"]
       ].map(([v,l]) => `<div class="metric"><div class="value">${escapeHTML(v)}</div><div class="label">${escapeHTML(l)}</div></div>`).join("");
-      document.getElementById("activation-status").textContent = "Activation blocked · draft only";
-      document.getElementById("states-status").textContent = `${approvedStates}/${reviewPacket.states.length} owner reviews recorded`;
-      document.getElementById("sla-status").innerHTML = showPill(localReviews.slaDecision || "pending");
-      document.getElementById("transition-status").innerHTML = showPill(localReviews.transitionDecision || "pending");
-      renderStates(); renderSla(); renderGates(); renderActions();
-      document.getElementById("transition-decision").value = localReviews.transitionDecision || "pending";
-      document.getElementById("transition-notes").value = localReviews.transitionNotes || "";
+      document.getElementById("activation-status").textContent = selectedApproval()
+        ? "All states approved locally" : "State reviews in progress";
+      document.getElementById("states-status").textContent = `${approvedStates}/${reviewPacket.states.length} states approved`;
+      document.getElementById("tab-approved").textContent = approvedStates ? `Approved states (${approvedStates})` : "Approved states";
+      document.getElementById("state-rows").closest(".panel").hidden = !!selectedApproval();
+      document.getElementById("approved-draft-note").hidden = !selectedApproval();
+      renderStates(); renderActions(); renderApproval(); renderApproved();
       renderCaseDemo();
     }
 
     function stateReady(stateId) {
+      if (selectedApproval()) return selectedApproval().states.some(state => state.id === stateId);
       const saved = localReviews.states?.[stateId];
+      if (saved?.approvedState) return true;
       const required = stateApiChecks?.states[stateId]?.required;
       return !!(saved?.owner && saved.decision === "approved" && required?.length &&
         required.every(id => saved.apiChecks?.includes(id)));
+    }
+
+    const deadlineFields = {
+      "customer-deadline": "customer_sla_seconds",
+      "recovery-deadline": "recovery_task_sla_seconds",
+      "refund-deadline": "refund_arm_deadline"
+    };
+    const duration = value => Number.isSafeInteger(Number(value)) && Number(value) > 0 ? Number(value) : null;
+    const displayDuration = value => value == null || value === "" ? "Unspecified"
+      : typeof value === "object" ? JSON.stringify(value) : String(value);
+    const draftSla = () => reviewPacket.sla_review?.draft ?? {};
+    const draftStepSla = state => state.sla_seconds ?? state.sla ?? draftSla().step_deadlines?.[state.id];
+    const writerLinks = writer => (writer?.sources ?? [])
+      .filter(({url}) => /^https:\/\/github\.com\/ackotech\/[^/]+\/blob\/[a-f0-9]{40}\//.test(url))
+      .map(({repo, file, url}) => `<li><a href="${escapeHTML(url)}" target="_blank" rel="noreferrer">${escapeHTML(repo)} · ${escapeHTML(file)}</a></li>`)
+      .join("");
+
+    function renderApproval() {
+      const approval = selectedApproval();
+      for (const [id, field] of Object.entries(deadlineFields)) {
+        const control = document.getElementById(id);
+        control.value = approval ? duration(approval.deadlines[field]) ?? "" :
+          localReviews.deadlines?.[field] ?? duration(draftSla()[field]) ?? "";
+        control.disabled = !!approval;
+      }
+      const manager = document.getElementById("manager-name");
+      manager.value = approval?.manager ?? localReviews.manager ?? "";
+      manager.disabled = !!approval;
+      const pending = reviewPacket.states.length - approvedStateRows().length;
+      document.getElementById("approval-message").textContent = pending
+        ? `${pending} state reviews still need an owner and all required evidence checks.`
+        : "All state reviews have been recorded.";
+    }
+
+    function proposedDeadlines() {
+      return Object.fromEntries(Object.values(deadlineFields).map(field =>
+        [field, duration(localReviews.deadlines?.[field]) ?? draftSla()[field] ?? null]));
+    }
+
+    function stateSnapshot(state, saved) {
+      return {id: state.id, owner: saved.owner, sla: saved.sla ?? draftStepSla(state) ?? null,
+        evidence: evidenceText(state.evidence), writer: structuredClone(stateWriters[state.id] ?? null),
+        checks: stateApiChecks.states[state.id].required.map(id => {
+          const check = stateApiChecks.checks[id];
+          const action = actionsById.get(check.action);
+          return [check.label, action ? apiRoute(action) : check.binding].filter(Boolean).join(" · ");
+        })};
+    }
+
+    function approvedStateRows() {
+      return selectedApproval()?.states ?? reviewPacket.states.filter(s => stateReady(s.id)).map(s => {
+        const saved = localReviews.states[s.id];
+        return saved.approvedState ?? stateSnapshot(s, saved);
+      });
+    }
+
+    function renderApproved() {
+      const approval = selectedApproval();
+      const rows = approvedStateRows();
+      const deadlines = approval?.deadlines ?? proposedDeadlines();
+      const panel = document.getElementById("approved-content");
+      const remaining = document.getElementById("review-remaining");
+      remaining.hidden = rows.length === reviewPacket.states.length;
+      if (!rows.length) {
+        panel.textContent = "This problem version has no approved states yet.";
+        return;
+      }
+      panel.innerHTML = `<p>${escapeHTML(reviewPacket.journey_id)} · ${escapeHTML(reviewPacket.draft_version)} ·
+        ${rows.length} of ${reviewPacket.states.length} states approved</p>
+        <p>Customer SLA: ${escapeHTML(displayDuration(deadlines.customer_sla_seconds))} ·
+        Recovery SLA: ${escapeHTML(displayDuration(deadlines.recovery_task_sla_seconds))} ·
+        Refund deadline: ${escapeHTML(displayDuration(deadlines.refund_arm_deadline))} (seconds where numeric)</p>
+        <div class="table-scroll"><table><thead><tr><th>State</th><th>Accountable owner</th><th>Step SLA (seconds)</th><th>Evidence</th><th>Verified checks</th></tr></thead>
+        <tbody>${rows.map(s => `<tr><td><code>${escapeHTML(s.id)}</code><div class="pill done">Approved</div></td>
+          <td>${escapeHTML(s.owner)}</td><td>${escapeHTML(displayDuration(s.sla))}</td>
+          <td>${escapeHTML(s.evidence)}${s.writer ? `<p>${escapeHTML(s.writer.summary)}</p><ul>${writerLinks(s.writer)}</ul>` : ""}</td>
+          <td><ul>${s.checks.map(check => `<li>${escapeHTML(check)}</li>`).join("")}</ul></td></tr>`).join("")}</tbody></table></div>`;
+    }
+
+    const evidenceText = evidence => typeof evidence === "string" ? evidence : JSON.stringify(evidence);
+
+    async function importProblem(file) {
+      const message = document.getElementById("problem-message");
+      try {
+        const draft = JSON.parse(await file.text());
+        const journey = draft?.journey_id ?? draft?.id;
+        const version = draft?.draft_version ?? draft?.version;
+        if (typeof journey !== "string" || !journey.trim() ||
+            !["number", "string"].includes(typeof version) || !String(version).trim() ||
+            !Array.isArray(draft.states) || !draft.states.length) {
+          throw new Error("The mapping draft must include a problem ID, version, and states.");
+        }
+        const ids = new Set();
+        for (const state of draft.states) {
+          if (typeof state?.id !== "string" || !/^[\w.-]+$/.test(state.id) ||
+              Object.hasOwn(Object.prototype, state.id) || ids.has(state.id) ||
+              !evidenceText(state.evidence)?.trim() || state.evidence === null) {
+            throw new Error("Each state needs a unique state ID and mapped evidence.");
+          }
+          ids.add(state.id);
+        }
+        const packet = {...draft, journey_id: journey.trim(), draft_version: String(version).trim(),
+          sla_review: {draft: draft.sla_review?.draft ?? draft.sla ?? {}}};
+        const key = problemKey(packet);
+        if (key === problemKey(motorProblem.packet) || portal.drafts[key] || portal.approvals[key]) {
+          selectProblem(key);
+          message.textContent = "This version already exists. Use a new version for changes.";
+          return;
+        }
+        portal.drafts[key] = {
+          packet, writers: {},
+          catalog: {actions: [], ai_self_trigger_allowlist: [], required_but_unverified_bindings: []},
+          checks: {
+            checks: {mapped_evidence: {label: "Verify the mapping agent’s source evidence", binding: "Authoritative status API has not been mapped in the portal"}},
+            states: Object.fromEntries([...ids].map(id => [id, {required: ["mapped_evidence"], related: []}]))
+          }
+        };
+        try { savePortal(); } catch {
+          delete portal.drafts[key];
+          throw new Error("Browser storage is unavailable. The draft was not saved.");
+        }
+        selectProblem(key);
+        message.textContent = "Mapping draft imported.";
+      } catch (error) {
+        message.textContent = error instanceof SyntaxError ? "Choose a valid mapping draft JSON file." : error.message;
+      }
     }
 
     function apiTag(action) {
@@ -330,21 +515,57 @@
       return checks + (related ? `<details><summary>Related recovery APIs</summary><ul>${related}</ul></details>` : "");
     }
 
+    function recordStateReview(state, owner, apiChecks, sla, changesRequested) {
+      if (stateReady(state.id)) return false;
+      const required = stateApiChecks.states[state.id]?.required;
+      if (!changesRequested && (!owner || !required?.length || !required.every(id => apiChecks.includes(id)))) {
+        document.getElementById("states-status").textContent = "Select an owner and complete all required checks";
+        return false;
+      }
+      const saved = {owner, apiChecks, sla, decision: changesRequested ? "changes_requested" : "approved"};
+      if (!changesRequested) saved.approvedState = stateSnapshot(state, saved);
+      localReviews.states ||= {};
+      const previous = localReviews.states[state.id];
+      localReviews.states[state.id] = saved;
+      const rows = approvedStateRows();
+      const complete = rows.length === reviewPacket.states.length;
+      if (complete) portal.approvals[selectedProblemKey] = {
+        journey: reviewPacket.journey_id, version: reviewPacket.draft_version,
+        manager: localReviews.manager?.trim() ?? "", approvedAt: new Date().toISOString(),
+        deadlines: proposedDeadlines(), states: rows
+      };
+      try { saveLocal(); } catch {
+        if (complete) delete portal.approvals[selectedProblemKey];
+        if (previous) localReviews.states[state.id] = previous;
+        else delete localReviews.states[state.id];
+        document.getElementById("states-status").textContent = "Browser storage unavailable. Review was not saved.";
+        return false;
+      }
+      if (changesRequested) render();
+      else selectProblem(selectedProblemKey);
+      return true;
+    }
+
     function renderStates() {
       const tbody = document.getElementById("state-rows");
+      const approvedById = new Map(approvedStateRows().map(state => [state.id, state]));
       tbody.innerHTML = reviewPacket.states.map((s, i) => {
+        const approved = approvedById.get(s.id);
+        if (approved) {
+          return `<tr><td><code>${escapeHTML(s.id)}</code></td><td>${escapeHTML(approved.evidence)}</td>
+            <td>${escapeHTML(approved.writer?.summary)}</td><td>Completed</td><td></td>
+            <td>${escapeHTML(approved.owner)}</td><td>${escapeHTML(displayDuration(approved.sla))}</td>
+            <td><span class="pill done">Approved</span></td></tr>`;
+        }
         const saved = (localReviews.states || {})[s.id] || {};
         const writer = stateWriters[s.id];
         const authors = ownerSuggestions.states?.[s.id]?.authors ?? [];
-        const sources = (writer?.sources ?? [])
-          .filter(({url}) => /^https:\/\/github\.com\/ackotech\/[^/]+\/blob\/[a-f0-9]{40}\//.test(url))
-          .map(({repo, file, url}) => `<li><a href="${escapeHTML(url)}" target="_blank" rel="noreferrer">${escapeHTML(repo)} · ${escapeHTML(file)}</a></li>`)
-          .join("");
+        const sources = writerLinks(writer);
         const owner = saved.owner ?? "";
         const decision = saved.decision || "pending";
         return `<tr>
           <td><code>${escapeHTML(s.id)}</code><div class="muted small">${escapeHTML(s.kind)}</div></td>
-          <td class="small">${escapeHTML(s.evidence)}</td>
+          <td class="small">${escapeHTML(evidenceText(s.evidence))}</td>
           <td class="small">${escapeHTML(writer?.summary ?? "Writer evidence unavailable")}
             ${sources ? `<ul>${sources}</ul>` : ""}
             ${ownerCommitDetails(authors)}
@@ -355,8 +576,10 @@
             <input id="owner-${i}" list="state-owner-suggestions-${i}" aria-label="Confirmed owner for ${escapeHTML(s.id)}" value="${escapeHTML(owner)}" placeholder="Select or enter a name">
             <datalist id="state-owner-suggestions-${i}">${ownerOptions(authors)}</datalist>
           </td>
-          <td><select id="decision-${i}" aria-label="Review decision for ${escapeHTML(s.id)}"><option value="pending" ${decision==="pending"?"selected":""}>Pending</option><option value="approved" ${decision==="approved"?"selected":""}>Approve evidence &amp; owner</option><option value="changes_requested" ${decision==="changes_requested"?"selected":""}>Request changes</option></select><button class="action" data-state-save="${i}" style="margin-top:6px">Record local review</button>
-            <div class="small muted">${stateReady(s.id) ? "Ready for next state" : "Next state blocked"}</div>
+          <td><input id="step-sla-${i}" type="number" min="1" step="1" aria-label="Step SLA for ${escapeHTML(s.id)}" value="${escapeHTML(saved.sla ?? duration(draftStepSla(s)) ?? "")}">
+            <div class="small muted">Draft: ${escapeHTML(displayDuration(draftStepSla(s)))}</div></td>
+          <td><select id="decision-${i}" aria-label="Review decision for ${escapeHTML(s.id)}"><option value="approved">Approve on save</option><option value="changes_requested" ${decision==="changes_requested"?"selected":""}>Request changes</option></select><button class="action" data-state-save="${i}" style="margin-top:6px">Record local review</button>
+            <div class="small muted">Next state blocked</div>
           </td>
         </tr>`;
       }).join("");
@@ -364,27 +587,11 @@
         const i = Number(button.dataset.stateSave); const item = reviewPacket.states[i];
         const owner = document.getElementById(`owner-${i}`).value.trim();
         const decision = document.getElementById(`decision-${i}`).value;
-        if (decision === "approved" && !owner) { alert("Add a named accountable owner before approving."); return; }
+        const slaInput = document.getElementById(`step-sla-${i}`);
+        if (!slaInput.reportValidity()) return;
         const apiChecks = Array.from(document.querySelectorAll(`#api-checks-${i} input:checked`), input => input.value);
-        const required = stateApiChecks.states[item.id]?.required;
-        const complete = required?.length && required.every(id => apiChecks.includes(id));
-        const savedDecision = decision === "approved" && !complete ? "pending" : decision;
-        localReviews.states ||= {};
-        localReviews.states[item.id] = { owner, decision: savedDecision, apiChecks };
-        saveLocal(); render();
-        if (savedDecision !== decision) alert("Complete all required API evidence checks before approving this state.");
+        recordStateReview(item, owner, apiChecks, duration(slaInput.value), decision === "changes_requested");
       }));
-    }
-
-    function renderSla() {
-      const sla = reviewPacket.sla_review.draft;
-      const steps = sla.step_deadlines || {};
-      document.getElementById("sla-details").innerHTML = `<div class="metrics" style="grid-template-columns:repeat(3,1fr);margin:12px 0"><div class="metric"><div class="value">${escapeHTML(fmtDuration(sla.customer_sla_seconds))}</div><div class="label">Draft customer SLA</div></div><div class="metric"><div class="value">${escapeHTML(fmtDuration(sla.recovery_task_sla_seconds))}</div><div class="label">Draft recovery SLA</div></div><div class="metric"><div class="value">${escapeHTML(Object.keys(steps).length)}</div><div class="label">Step deadline entries</div></div></div><div class="muted">Refund-arm deadline: ${escapeHTML(sla.refund_arm_deadline?.status || "requires review")} · Percentiles: ${escapeHTML(sla.status || "descriptive only")}</div>`;
-      document.getElementById("sla-decision").value = localReviews.slaDecision || "pending";
-    }
-
-    function renderGates() {
-      document.getElementById("gate-list").innerHTML = reviewPacket.approval_gates.map(g => `<li><span>${escapeHTML(g.gate.replaceAll("_", " "))}</span><span class="pill">${g.passed ? "Passed" : "Open"}</span></li>`).join("");
     }
 
     function renderActions() {
@@ -450,7 +657,7 @@
         !document.getElementById("case-demo-evidence").value.trim();
       document.getElementById("case-demo-note").textContent = ready
         ? "The state review is approved. Provide an owner and a case evidence reference."
-        : `Approve the owner and required API checks for ${step?.state ?? "this state"} in States & SLAs first.`;
+        : `Review the owner and required API checks for ${step?.state ?? "this state"} in Draft review first.`;
     }
     document.getElementById("case-demo-owner").addEventListener("input", (event) => { localReviews.caseDemoOwner = event.target.value; saveLocal(); updateCaseDemoButton(); });
     document.getElementById("case-demo-evidence").addEventListener("input", (event) => { localReviews.caseDemoEvidence = event.target.value; saveLocal(); updateCaseDemoButton(); });
@@ -465,15 +672,44 @@
       delete localReviews.caseDemoStep; delete localReviews.caseDemoOwner; delete localReviews.caseDemoEvidence; saveLocal(); renderCaseDemo();
     });
 
-    document.getElementById("save-sla").addEventListener("click", () => { localReviews.slaDecision = document.getElementById("sla-decision").value; saveLocal(); render(); });
-    document.getElementById("save-transition").addEventListener("click", () => { localReviews.transitionDecision = document.getElementById("transition-decision").value; localReviews.transitionNotes = document.getElementById("transition-notes").value.trim(); saveLocal(); render(); });
-    for (const [buttonId, panelId] of [["tab-states","states-view"],["tab-actions","actions-view"]]) {
-      document.getElementById(buttonId).addEventListener("click", () => {
-        for (const [b,p] of [["tab-states","states-view"],["tab-actions","actions-view"]]) {
-          const active = b === buttonId; document.getElementById(b).setAttribute("aria-selected", String(active)); document.getElementById(p).classList.toggle("hidden", !active);
-        }
+    const tabs = [["tab-states", "states-view"], ["tab-approved", "approved-view"], ["tab-actions", "actions-view"]];
+    function showTab(buttonId) {
+      for (const [button, panel] of tabs) {
+        const active = button === buttonId;
+        document.getElementById(button).setAttribute("aria-selected", String(active));
+        document.getElementById(panel).classList.toggle("hidden", !active);
+      }
+    }
+    for (const [button] of tabs) document.getElementById(button).addEventListener("click", () => showTab(button));
+    document.getElementById("problem-select").addEventListener("change", event => {
+      document.getElementById("problem-message").textContent = "";
+      selectProblem(event.target.value);
+    });
+    document.getElementById("problem-import").addEventListener("change", event => {
+      const file = event.target.files[0];
+      event.target.value = "";
+      if (file) importProblem(file);
+    });
+    document.getElementById("review-remaining").addEventListener("click", () => showTab("tab-states"));
+    for (const [id, field] of Object.entries(deadlineFields)) {
+      document.getElementById(id).addEventListener("change", event => {
+        localReviews.deadlines ||= {};
+        localReviews.deadlines[field] = event.target.value;
+        saveLocal();
       });
     }
+    document.getElementById("manager-name").addEventListener("change", event => {
+      localReviews.manager = event.target.value;
+      saveLocal();
+    });
+    window.addEventListener("storage", event => {
+      if (event.key !== portalKey || !event.newValue || !selectedProblemKey) return;
+      const next = JSON.parse(event.newValue);
+      const before = approvedStateRows().length;
+      portal = next;
+      localReviews = portal.reviews[selectedProblemKey] ?? {};
+      if (before !== approvedStateRows().length) selectProblem(selectedProblemKey);
+    });
     load().catch(error => { document.getElementById("journey-title").textContent = error.message; });
     loadLiveCase();
   </script>

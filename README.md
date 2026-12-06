@@ -51,6 +51,7 @@ Observed percentiles are descriptive statistics, **not SLAs**. The customer prom
 - **Read-only discipline:** discovery touches only warehouse SELECTs, metadata listings, and source code. No application API calls, writes, webhook replay, or events. **GET ≠ read-only** (payment `/verify`, `/details` and the proposal V2 GET can mutate or trigger callbacks).
 
 - **Review a journey before activation:** see [`journey-manager/README.md`](journey-manager/README.md). The Journey Manager verifies states, evidence, SLAs, accountable owners and recovery-action risk. Case owners must approve fresh completion evidence before the workflow advances; the prototype only records local review decisions and sends no API calls or events.
+- **Run the Journey Manager webpage:** follow the [checkout and launch instructions](journey-manager/README.md#run-the-webpage-from-a-fresh-checkout). Use the [Journey Manager skill](.agents/skills/acko-journey-manager/SKILL.md) to review states and recovery capabilities.
 
 ## Data caveats
 

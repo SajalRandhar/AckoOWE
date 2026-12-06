@@ -29,12 +29,22 @@ The review is intentionally **not approvable for activation yet**. Source discov
 
 The source-backed candidate inventory is scoped to the motor journey in [`Motor_Payment_Policy_Journey.md`](../Motor_Payment_Policy_Journey.md). The retail-health journey has no verified operational API/event recovery bindings yet; do not copy motor routes into health.
 
-## Run the local prototype
+## Run the webpage from a fresh checkout
 
-From this folder, start a loopback static file server and open `http://127.0.0.1:8000`:
+Install Git and Python 3, then run:
 
 ```sh
-python3 -m http.server 8000 --bind 127.0.0.1
+git clone --branch satya-dev https://github.com/SajalRandhar/AckoOWE.git
+cd AckoOWE
+python3 -m http.server 8000 --bind 127.0.0.1 --directory journey-manager
 ```
+
+Open [Journey Manager](http://127.0.0.1:8000/). The motor draft and catalog are included in the checkout. They load without BigQuery, GitHub credentials, or dependency installation. The local live case and private commit-author suggestions are optional. The owner fields accept manual entry.
+
+Select a problem and version, or import a Journey Mapping Agent JSON draft with an ID, version, states, and evidence for each state. The built in motor draft includes its mapped API checks. Imported drafts start with a source evidence check for each state and identify unmapped API bindings. Confirm an owner and complete the required checks, then select **Record local review** on the state row to save its approval. Enter any applicable journey deadlines in the draft before completing the last state.
+
+The **Approved states** tab shows completed states, their accountable owners, SLAs, and evidence. Selecting a version with any approved state opens that tab. Use **Review remaining states** to return to its draft. The final state review completes the version automatically, so **Approve version** stays disabled. Changes to an approved state require a new version. Drafts and approvals persist in the current browser. The prototype has no shared approval store or production publisher.
+
+In **Recovery API & event catalog**, open the source links and open gates for an entry. Confirm the owner, select **Owner/risk reviewed** or **Changes requested**, and click **Record local review**. The catalog records a local review decision for the selected version. API calls, event publishing, and state advancement remain separate. For the reusable review instructions, see the [Journey Manager skill](../.agents/skills/acko-journey-manager/SKILL.md).
 
 From the repo root, with the MCP dependencies installed and BigQuery ADC available, run `mcp-server/.venv/bin/python journey-manager/run_live_case.py`. This uses the MCP byte cap and a two-day proposal creation window. Use `--proposal-only` for a partial trace when the policy ledger is unavailable. The page displays the BigQuery job, the pinned proposal source, and at most one result without customer identifiers or amounts. The result file is local and ignored by Git. The page stores demo review clicks in browser-local storage and sends no ACKO requests or events.

@@ -1,11 +1,23 @@
 ---
 name: acko-journey-manager
-description: Review and update ACKO OWE Journey Manager drafts, including state writer lineage, commit based owner suggestions, required API evidence checks, and read-only motor case verification.
+description: Run and review the ACKO OWE Journey Manager portal, including state approvals, recovery API and event catalog reviews, state writer lineage, and read-only case verification.
 ---
 
 # ACKO OWE Journey Manager
 
 Use this skill when reviewing a mapped journey or updating its review page. Start from the existing journey version and the requested product branch. Keep draft review, case evidence, and production activation separate. The page records local review decisions. Leave recovery execution and activation disabled during review.
+
+## Open the review portal
+
+From the AckoOWE checkout, run `python3 -m http.server 8000 --bind 127.0.0.1 --directory journey-manager` and open `http://127.0.0.1:8000/`. The built in motor draft and recovery catalog load from tracked files. GitHub and BigQuery credentials are only needed for separate evidence discovery and live case verification.
+
+Select a problem and version, or import a mapping draft JSON. In **Draft review**, confirm the owner, complete the required evidence checks, and select **Record local review** on the state row. The completed row opens in **Approved states** with its owner, SLA, and evidence. Reopening the same version shows its saved approvals. **Review remaining states** returns to pending rows. The final state completes the version and **Approve version** stays disabled. Use a new version to change an approved state.
+
+## Review the Recovery API & event catalog
+
+1. In the selected problem version, open **Recovery API & event catalog**. For each candidate, inspect its purpose, side effects, trigger tier, pinned GitHub source, and open gates. Distinguish a status probe from an operation that can change the journey or publish an event.
+2. Confirm an accountable owner and record **Owner/risk reviewed** or **Changes requested**. Commit authors are suggestions for the owner field. Record unresolved evidence or authorization in the open gates before proposing a capability.
+3. Keep the catalog decision scoped to the review. It does not satisfy a state evidence check, advance the state, or grant permission to invoke the capability. An imported problem starts with an empty catalog until its recovery operations are mapped.
 
 ## Trace state writers and suggest owners
 
