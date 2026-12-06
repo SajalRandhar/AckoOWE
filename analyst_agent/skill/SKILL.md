@@ -1,13 +1,35 @@
 ---
 name: journey-analyst
+version: 1.1.0
+maintainers:
+  - Anurag Gupta
 description: Analyst Agent — conduct in-depth, read-only analysis of mapped
   customer journeys to find cases with recorded starts (S1) and an overdue
   step, missing fulfilment, or breached promise, attach evidence, classify
   the promise outcome, and recommend an owner from the approved config.
   Produce a structured, machine-readable finding set for the next modules
-  (Supervision Agent, human review). Use when asked to analyze a journey for
-  stuck, overdue, at-risk, or breached cases, to classify promise outcomes
-  per case, or to prepare an evidence-backed handoff for recovery.
+  (Supervision Agent, human review). Runs an optional fleet-level
+  problem-detection pass that groups per-case findings into named problems
+  and segments them by lift against a same-state baseline. Use when asked to
+  analyze a journey for stuck, overdue, at-risk, or breached cases, to
+  classify promise outcomes per case, to segment a stuck state into customer
+  or code-level segments, or to prepare an evidence-backed handoff for
+  recovery.
+autonomy: read-only analysis; recovery stays with Supervision and Doer modules
+required_capabilities:
+  - journey.read (journey map and draft config)
+  - runs.read (per-case replay results files)
+  - orders.read (warehouse replay queries, read-only, cost-capped)
+  - errors.read (when code-defect segmentation is approved)
+  - tickets.read (when support-contact impact is approved)
+abstains_when:
+  - Fewer than 3 actionable cases share a blocked transition — keep them as
+    per-case findings; do not name a problem.
+  - No attribute or code path separates stuck from healthy runs at a
+    blocked transition — class stays unknown and routes to a human; the
+    per-case findings still hand off unchanged.
+  - Monitoring mode requested but the config is not activated and approved —
+    run retrospective only and label every finding accordingly.
 ---
 
 # Journey Analyst
@@ -215,6 +237,19 @@ with a named blocker):
    counts, top blocked transitions, unresolved owners, and explicit gaps.
    The Analyst stops there — no assignment, alerting, or recovery.
 
+## Step 7 — Optional: problem detection (fleet-level pass)
+
+When the user asks "why is this state stuck" or a monitoring cycle requests
+segmentation, run [reference/problem-detection.md](reference/problem-detection.md)
+on top of the Step 5 findings: group actionable cases by `blocked_transition`,
+compute lift tables against a **same-state baseline** over an approved
+lookback window, keep segments only at approved coverage/lift thresholds,
+classify `code_defect` / `operational` / `unknown`, size impact, and emit an
+optional `problems` array (additive, `schema_version` unchanged) plus a
+decision record per new problem. Abstain per the frontmatter rules; a
+problem is a **hypothesis** until recovery or a fix is verified by source
+evidence. This pass never alters per-case findings — it only aggregates them.
+
 ## Hard rules
 
 - Read-only. No application API calls, writes, webhook replay, or events.
@@ -230,6 +265,14 @@ with a named blocker):
   money moved; application terminal status ≠ promise terminal.
 - Findings are inputs to recovery, never recovery actions. Default-deny: no
   assignment, alerting, escalation, or state mutation of any kind.
+- A **problem** (Step 7) is a hypothesis, not a fact, until recovery or a fix
+  is verified against source evidence. Lift is measured against runs that
+  passed through the **same state** in the approved lookback window, never
+  against all traffic. Coverage/lift thresholds, baselines, and confidence
+  weights are config parameters needing Journey Manager approval — never
+  baked-in constants.
+- One blocked transition can hide two problems: peel off the matched runs
+  and re-segment the remainder once before declaring a single cause.
 
 ## Resources
 
@@ -237,6 +280,9 @@ with a named blocker):
   `case_findings.json` schema, rollup keys, CSV columns, manifest
 - [reference/owner-mapping.md](reference/owner-mapping.md) — how to resolve
   owner queues from the map's stuck-check matrix, and when `unresolved`
+- [reference/problem-detection.md](reference/problem-detection.md) — the
+  optional fleet-level pass: lift-table segmentation, problem classes,
+  impact sizing, confidence, post-fix verification, decision records
 - [templates/analysis_summary_template.md](templates/analysis_summary_template.md)
 - [templates/case_finding_template.json](templates/case_finding_template.json)
 - [templates/run_manifest_template.json](templates/run_manifest_template.json)
@@ -245,3 +291,7 @@ with a named blocker):
 - Upstream contract: [`../product-journey-mapper/`](../product-journey-mapper/)
   (output contract, evidence rules, SQL patterns); exemplar map at the
   workspace root (`Motor_Payment_Policy_Journey.md`)
+- Related: `skills/analyst/SKILL.md` on branch `skill_folder_upload` (Parth/
+  Prabhat) — the problem-detection pass (Step 7) inherits its lift-table
+  segmentation, problem classes, and verification loop; this skill keeps the
+  evidence-provenance and handoff contract

@@ -208,6 +208,15 @@ def main():
             handoff = f.get("supervision_handoff")
             if not isinstance(handoff, dict) or "ready" not in handoff or "blocked_by" not in handoff:
                 fail(f"{label}: supervision_handoff must be an object with ready and blocked_by")
+            # optional additive fields (schema_version stays 1.0)
+            conf = f.get("confidence")
+            if conf is not None:
+                if not isinstance(conf, dict) or "status" not in conf or "basis" not in conf:
+                    fail(f"{label}: confidence must be an object with value, status, basis")
+                elif conf.get("status") == "approved" and conf.get("value") is None:
+                    fail(f"{label}: confidence status 'approved' requires a numeric value")
+                elif conf.get("value") is not None and conf.get("status") != "approved":
+                    fail(f"{label}: confidence value must be null while status is 'proposed'")
             if f.get("deadline_status") == "overdue" and f.get("deadline_detail") in (None, {}):
                 fail(f"{label}: overdue requires deadline_detail from an approved deadline")
             if f.get("promise_class") == "breach" and not f.get("escalation_reason"):
@@ -241,6 +250,23 @@ def main():
                 fail(f"promise_rollup.json: class sum {sum(classes.values())} != scoped_journeys {scoped}")
         if rollup.get("reconciliation", {}).get("sum_matches_scoped") is not True:
             fail("promise_rollup.json: reconciliation.sum_matches_scoped must be true")
+        problems = rollup.get("problems")
+        if problems is not None:
+            if not isinstance(problems, list):
+                fail("promise_rollup.json: problems must be a list when present")
+            for i, prob in enumerate(problems):
+                plabel = f"promise_rollup.json: problems[{i}]"
+                for k in ("problem_id", "blocked_transition", "class", "evidence"):
+                    if k not in prob:
+                        fail(f"{plabel}: missing key {k}")
+                if prob.get("class") not in {"code_defect", "operational", "unknown"}:
+                    fail(f"{plabel}: class must be code_defect|operational|unknown")
+                conf = prob.get("confidence")
+                if conf is not None and conf.get("status") == "approved" and conf.get("value") is None:
+                    fail(f"{plabel}: confidence status 'approved' requires a numeric value")
+                for ev in prob.get("evidence", []):
+                    if not (run_dir / ev).is_file() and not (journey_dir / ev).is_file():
+                        fail(f"{plabel}: evidence file does not resolve: {ev}")
         # cross-check rollup against findings
         if case_refs:
             from collections import Counter

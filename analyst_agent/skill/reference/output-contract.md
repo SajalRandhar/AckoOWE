@@ -57,6 +57,8 @@ minor-version bump and a note in this file.
 | `next_check` | string | An approved read or review step. Never a mutating action. |
 | `uncertainties` | array | Small-n, proxy timestamps, snapshot-latest semantics, negative ordering, censoring. |
 | `escalation_reason` | string \| null | Set when human review is required (breach, money-moved-without-capture, conflicting evidence). |
+| `confidence` | object \| null | Optional, additive. `{value: number\|null, status: "approved"\|"proposed", basis: string}`. `value` stays null until the confidence formula is approved. |
+| `problem_id` | string \| null | Optional. Set when the Step 7 pass assigned this case to a named problem. |
 | `supervision_handoff` | object | Fixed shape: `{ready: bool, blocked_by: string[]}`. The Analyst never assigns work; `ready: true` only means "complete finding, awaiting Supervision". |
 
 Unknown values are `null` or `"unknown"` — never `0`, never omitted where the
@@ -87,9 +89,32 @@ key is required.
     "comparison_to_map_promise_outcomes": "identical cohort/cutoff; counts match promise_outcomes_results.json",
     "differences": []
   },
-  "config_gaps": []
+  "config_gaps": [],
+  "problems": [
+    {
+      "problem_id": "prob_001",
+      "blocked_transition": "pi_scheduled -> pi_approved",
+      "n_stuck": 3,
+      "segment": {"dimension": "inspection_channel", "value": "home_visit"},
+      "class": "operational",
+      "coverage": 0.67,
+      "baseline": 0.31,
+      "lift": 2.16,
+      "evidence": ["step_sla_results.json"],
+      "impact": {"open_customers": 3, "value_at_risk": null, "oldest_wait_s": 261048},
+      "confidence": {"value": null, "status": "proposed", "basis": "coverage/lift/n reported; formula unapproved"},
+      "decision_record": "grouped; thresholds unapproved -> class unknown pending config"
+    }
+  ]
 }
 ```
+
+`problems` is **optional** and additive (schema_version unchanged): only
+present when the Step 7 problem-detection pass ran. Each problem carries its
+evidence references, lift inputs, a class from the fixed vocabulary
+(`code_defect` | `operational` | `unknown`), and a confidence object whose
+`value` is `null` with `status: "proposed"` until the Journey Manager
+approves the formula. Abstained transitions do not appear as problems.
 
 Class keys are fixed and must not be renamed. At-risk and breach classes are
 present even when 0. `reconciliation.sum_matches_scoped` must be true or the
