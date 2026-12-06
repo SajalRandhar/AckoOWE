@@ -20,6 +20,7 @@ The first mapped journey is **motor car customer-initiated payment → policy is
 | `sample_cases.sql` / `sample_cases.json`, `history_status_discovery.sql` | Representative case excerpts; blocked history query documenting the cost guard |
 | `.cursor/skills/product-journey-mapper/` | The reusable **product-journey-mapper** skill: SKILL.md, output contract, evidence rules, SQL patterns, templates, validator |
 | `mcp-server/` | Shared **acko-owe-data** MCP server: guarded read-only BigQuery + read-only GitHub + the validator as agent tools — one connection replaces per-person `gh`/`bq` credential setup |
+| `journey-manager/` | Human review workflow, source-backed motor recovery-action catalog, and local approval prototype; no recovery APIs are invoked |
 | `context.md` | Project context, design decisions, verified map, handoff gaps |
 
 ## Headline results (cohort: 27 Nov 2026 10:00–12:00 IST, cutoff 4 Dec 2026, 851 scoped journeys)
@@ -48,6 +49,8 @@ Observed percentiles are descriptive statistics, **not SLAs**. The customer prom
   The motor exemplar at the repo root passes unchanged; keep every journey's outputs green before opening a PR.
 - **Extend the motor map:** follow the output contract (`.cursor/skills/product-journey-mapper/reference/output-contract.md`); never invent numbers — missing evidence stays `n=0` / null.
 - **Read-only discipline:** discovery touches only warehouse SELECTs, metadata listings, and source code. No application API calls, writes, webhook replay, or events. **GET ≠ read-only** (payment `/verify`, `/details` and the proposal V2 GET can mutate or trigger callbacks).
+
+- **Review a journey before activation:** see [`journey-manager/README.md`](journey-manager/README.md). The Journey Manager verifies states, evidence, SLAs, accountable owners and recovery-action risk. Case owners must approve fresh completion evidence before the workflow advances; the prototype only records local review decisions and sends no API calls or events.
 
 ## Data caveats
 

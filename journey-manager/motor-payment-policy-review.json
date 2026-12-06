@@ -1,0 +1,379 @@
+{
+  "review_packet_version": "0.1.0",
+  "journey_id": "motor-car-customer-payment-to-policy-issued",
+  "draft_version": "discovery-draft-2026-12-04-edge-timings",
+  "status": "journey_manager_review_pending",
+  "activation_enabled": false,
+  "approval": null,
+  "source_draft": "../motor_payment_policy_draft.json",
+  "transition_evidence_ref": "../Motor_Payment_Policy_Journey.md#1-workflow-and-branches",
+  "states": [
+    {
+      "id": "payment_initiated",
+      "kind": "start",
+      "evidence": "proposal.data.timeline.payment_initiated",
+      "owner_recommendation": "Payments Operations",
+      "review": {
+        "state_and_branch_decision": "pending",
+        "evidence_decision": "pending",
+        "owner_candidate": "Payments Operations",
+        "owner_identity": null,
+        "owner_approval": "pending",
+        "reviewer": null,
+        "reviewed_at": null,
+        "notes": null
+      }
+    },
+    {
+      "id": "payment_attempt_initiated",
+      "kind": "intermediate",
+      "evidence": "payment.status = initiated; created_on is only a creation-time proxy",
+      "owner_recommendation": "Payments Operations",
+      "review": {
+        "state_and_branch_decision": "pending",
+        "evidence_decision": "pending",
+        "owner_candidate": "Payments Operations",
+        "owner_identity": null,
+        "owner_approval": "pending",
+        "reviewer": null,
+        "reviewed_at": null,
+        "notes": null
+      }
+    },
+    {
+      "id": "payment_pending",
+      "kind": "intermediate",
+      "evidence": "payment.status = pending",
+      "owner_recommendation": "Payments Operations",
+      "review": {
+        "state_and_branch_decision": "pending",
+        "evidence_decision": "pending",
+        "owner_candidate": "Payments Operations",
+        "owner_identity": null,
+        "owner_approval": "pending",
+        "reviewer": null,
+        "reviewed_at": null,
+        "notes": null
+      }
+    },
+    {
+      "id": "payment_failed",
+      "kind": "attempt_exception",
+      "evidence": "payment.status = failure",
+      "owner_recommendation": "Payments Operations",
+      "review": {
+        "state_and_branch_decision": "pending",
+        "evidence_decision": "pending",
+        "owner_candidate": "Payments Operations",
+        "owner_identity": null,
+        "owner_approval": "pending",
+        "reviewer": null,
+        "reviewed_at": null,
+        "notes": null
+      }
+    },
+    {
+      "id": "payment_success",
+      "kind": "intermediate",
+      "evidence": "payment.status = success and payment.payment_on is available",
+      "owner_recommendation": "Payments Operations",
+      "review": {
+        "state_and_branch_decision": "pending",
+        "evidence_decision": "pending",
+        "owner_candidate": "Payments Operations",
+        "owner_identity": null,
+        "owner_approval": "pending",
+        "reviewer": null,
+        "reviewed_at": null,
+        "notes": null
+      }
+    },
+    {
+      "id": "payment_done",
+      "kind": "intermediate",
+      "evidence": "proposal.data.status / history; timeline entry absent for the measured cohort",
+      "owner_recommendation": "Motor Operations",
+      "review": {
+        "state_and_branch_decision": "pending",
+        "evidence_decision": "pending",
+        "owner_candidate": "Motor Operations",
+        "owner_identity": null,
+        "owner_approval": "pending",
+        "reviewer": null,
+        "reviewed_at": null,
+        "notes": null
+      }
+    },
+    {
+      "id": "payment_done_policy_data_pending",
+      "kind": "conditional",
+      "evidence": "proposal.data.status / history; journey version required",
+      "owner_recommendation": "Motor Operations",
+      "review": {
+        "state_and_branch_decision": "pending",
+        "evidence_decision": "pending",
+        "owner_candidate": "Motor Operations",
+        "owner_identity": null,
+        "owner_approval": "pending",
+        "reviewer": null,
+        "reviewed_at": null,
+        "notes": null
+      }
+    },
+    {
+      "id": "pi_pending",
+      "kind": "conditional",
+      "evidence": "proposal.data.status / history; journey version required",
+      "owner_recommendation": "Inspection Operations",
+      "review": {
+        "state_and_branch_decision": "pending",
+        "evidence_decision": "pending",
+        "owner_candidate": "Inspection Operations",
+        "owner_identity": null,
+        "owner_approval": "pending",
+        "reviewer": null,
+        "reviewed_at": null,
+        "notes": null
+      }
+    },
+    {
+      "id": "pi_scheduled",
+      "kind": "conditional",
+      "evidence": "proposal.data.status / history; inspection source unresolved",
+      "owner_recommendation": "Inspection Operations",
+      "review": {
+        "state_and_branch_decision": "pending",
+        "evidence_decision": "pending",
+        "owner_candidate": "Inspection Operations",
+        "owner_identity": null,
+        "owner_approval": "pending",
+        "reviewer": null,
+        "reviewed_at": null,
+        "notes": null
+      }
+    },
+    {
+      "id": "pi_approved",
+      "kind": "conditional",
+      "evidence": "proposal.data.status / history; inspection source unresolved",
+      "owner_recommendation": "Inspection Operations",
+      "review": {
+        "state_and_branch_decision": "pending",
+        "evidence_decision": "pending",
+        "owner_candidate": "Inspection Operations",
+        "owner_identity": null,
+        "owner_approval": "pending",
+        "reviewer": null,
+        "reviewed_at": null,
+        "notes": null
+      }
+    },
+    {
+      "id": "pi_rejected_or_cancelled",
+      "kind": "conditional_exception",
+      "evidence": "proposal.data.status / history; inspection source unresolved",
+      "owner_recommendation": "Inspection Operations",
+      "review": {
+        "state_and_branch_decision": "pending",
+        "evidence_decision": "pending",
+        "owner_candidate": "Inspection Operations",
+        "owner_identity": null,
+        "owner_approval": "pending",
+        "reviewer": null,
+        "reviewed_at": null,
+        "notes": null
+      }
+    },
+    {
+      "id": "pi_not_scheduled_by_user",
+      "kind": "conditional_exception",
+      "evidence": "proposal.data.status / timeline; version-specific continuation and inspection source unresolved",
+      "owner_recommendation": "Inspection Operations",
+      "review": {
+        "state_and_branch_decision": "pending",
+        "evidence_decision": "pending",
+        "owner_candidate": "Inspection Operations",
+        "owner_identity": null,
+        "owner_approval": "pending",
+        "reviewer": null,
+        "reviewed_at": null,
+        "notes": null
+      }
+    },
+    {
+      "id": "refund_ready",
+      "kind": "conditional_exception",
+      "evidence": "proposal.data.status / history",
+      "owner_recommendation": "Refund Operations",
+      "review": {
+        "state_and_branch_decision": "pending",
+        "evidence_decision": "pending",
+        "owner_candidate": "Refund Operations",
+        "owner_identity": null,
+        "owner_approval": "pending",
+        "reviewer": null,
+        "reviewed_at": null,
+        "notes": null
+      }
+    },
+    {
+      "id": "refund_issued",
+      "kind": "refund_initiated_in_proposal",
+      "evidence": "proposal.data.status / history; PayIn refund record (refunded, full amount) required for promise closure; settlement unverified",
+      "owner_recommendation": "Refund Operations",
+      "review": {
+        "state_and_branch_decision": "pending",
+        "evidence_decision": "pending",
+        "owner_candidate": "Refund Operations",
+        "owner_identity": null,
+        "owner_approval": "pending",
+        "reviewer": null,
+        "reviewed_at": null,
+        "notes": null
+      }
+    },
+    {
+      "id": "policy_ready",
+      "kind": "intermediate",
+      "evidence": "proposal.data.timeline.policy_ready",
+      "owner_recommendation": "Motor Operations",
+      "review": {
+        "state_and_branch_decision": "pending",
+        "evidence_decision": "pending",
+        "owner_candidate": "Motor Operations",
+        "owner_identity": null,
+        "owner_approval": "pending",
+        "reviewer": null,
+        "reviewed_at": null,
+        "notes": null
+      }
+    },
+    {
+      "id": "policy_issued",
+      "kind": "fulfilled",
+      "evidence": "proposal.data.timeline.policy_issued and policy number corroborated in motor policy table; closes the issuance arm",
+      "owner_recommendation": "Motor Operations",
+      "review": {
+        "state_and_branch_decision": "pending",
+        "evidence_decision": "pending",
+        "owner_candidate": "Motor Operations",
+        "owner_identity": null,
+        "owner_approval": "pending",
+        "reviewer": null,
+        "reviewed_at": null,
+        "notes": null
+      }
+    },
+    {
+      "id": "terminated",
+      "kind": "exception",
+      "evidence": "proposal.data.status / timeline; disposition and financial state need independent verification",
+      "owner_recommendation": "Human specialist",
+      "review": {
+        "state_and_branch_decision": "pending",
+        "evidence_decision": "pending",
+        "owner_candidate": "Human specialist",
+        "owner_identity": null,
+        "owner_approval": "pending",
+        "reviewer": null,
+        "reviewed_at": null,
+        "notes": null
+      }
+    },
+    {
+      "id": "refund_verified",
+      "kind": "fulfilled_via_refund",
+      "evidence": "payinservice refund record for the successful attempt: status refunded and amount covering the full captured payment; settlement evidence binding still required",
+      "owner_recommendation": "Refund Operations",
+      "review": {
+        "state_and_branch_decision": "pending",
+        "evidence_decision": "pending",
+        "owner_candidate": "Refund Operations",
+        "owner_identity": null,
+        "owner_approval": "pending",
+        "reviewer": null,
+        "reviewed_at": null,
+        "notes": null
+      }
+    }
+  ],
+  "transition_review": {
+    "decision": "pending",
+    "notes": null
+  },
+  "sla_review": {
+    "draft": {
+      "customer_sla_seconds": null,
+      "step_deadlines": null,
+      "recovery_task_sla_seconds": null,
+      "earlier_replay_example_hours": 48,
+      "status": "not_approved",
+      "statistics_file": "step_sla_results.json",
+      "per_case_file": "all_case_timings.json",
+      "percentiles": [
+        50,
+        80,
+        90,
+        95,
+        99
+      ],
+      "description": "Observed retrospective durations only, not approved service commitments; promise deadline is disjunctive: S1 to S0 issuance, or a separate refund-completion deadline once a no-issue disposition is reached on a captured payment",
+      "refund_proxy_file": "refund_record_age_results.json",
+      "refund_arm_statistics_file": "promise_outcomes_results.json",
+      "refund_arm_deadline": null,
+      "workflow_edge_statistic": "p50 headline with p95 and valid-pair count n per edge; mean not used due to heavy tails (issuance-arm p99 ~194,384s); n=0 means no timestamp evidence, not zero duration",
+      "end_to_end": {
+        "issuance_arm_s1_to_s0": {
+          "p50": 188,
+          "p95": 3866,
+          "n": 590
+        },
+        "refund_arm_s1_to_refund_verified": {
+          "p50": 276847,
+          "p95": 338694,
+          "n": 11,
+          "note": "warehouse proxy; settlement unverified; exact local percentiles"
+        }
+      }
+    },
+    "decision": "pending",
+    "reviewer": null,
+    "reviewed_at": null
+  },
+  "action_catalog": "./action-catalog.json",
+  "approval_gates": [
+    {
+      "gate": "all_states_and_branches_reviewed",
+      "passed": false
+    },
+    {
+      "gate": "evidence_bindings_verified",
+      "passed": false
+    },
+    {
+      "gate": "customer_and_step_slas_approved",
+      "passed": false
+    },
+    {
+      "gate": "recovery_sla_approved",
+      "passed": false
+    },
+    {
+      "gate": "every_owner_named_and_accepting",
+      "passed": false
+    },
+    {
+      "gate": "every_recovery_action_source_and_side_effect_reviewed",
+      "passed": false
+    },
+    {
+      "gate": "production_bindings_and_permissions_verified",
+      "passed": false
+    },
+    {
+      "gate": "human_policy_approval_recorded",
+      "passed": false
+    }
+  ],
+  "non_execution_notice": "This review packet is documentation only. It does not execute an API, publish an event, or activate a journey."
+}

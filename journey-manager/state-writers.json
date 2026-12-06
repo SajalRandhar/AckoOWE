@@ -1,0 +1,292 @@
+{
+  "payment_initiated": {
+    "summary": "Proposal Builder records the proposal timeline milestone. The initiating caller can vary by journey version.",
+    "sources": [
+      {
+        "repo": "ackotech/proposal_builder",
+        "file": "ProposalTimelineService.java",
+        "url": "https://github.com/ackotech/proposal_builder/blob/8f0d741c774fa02010765399ee150ef6a43addad/proposalbuilder/src/main/java/com/acko/auto/proposalbuilder/services/ProposalTimelineService.java"
+      },
+      {
+        "repo": "ackotech/proposal_builder",
+        "file": "ProposalBuilderServiceImplV2.java",
+        "url": "https://github.com/ackotech/proposal_builder/blob/8f0d741c774fa02010765399ee150ef6a43addad/proposalbuilder/src/main/java/com/acko/auto/proposalbuilder/services/ProposalBuilderServiceImplV2.java"
+      }
+    ]
+  },
+  "payment_attempt_initiated": {
+    "summary": "Central Payments maps a new attempt to initiated. The insert path for this cohort is unverified.",
+    "sources": [
+      {
+        "repo": "ackotech/central-payments-service",
+        "file": "PaymentMapper.java",
+        "url": "https://github.com/ackotech/central-payments-service/blob/a41893135eba75728e50b14b8a1bd496cc833df7/src/main/java/com/acko/payments/feature/payment/mapper/PaymentMapper.java"
+      }
+    ]
+  },
+  "payment_pending": {
+    "summary": "Central Payments writes payment status during reconciliation or provider webhook processing. The deployed path for this case is unverified.",
+    "sources": [
+      {
+        "repo": "ackotech/central-payments-service",
+        "file": "PaymentReconciliationService.java",
+        "url": "https://github.com/ackotech/central-payments-service/blob/a41893135eba75728e50b14b8a1bd496cc833df7/src/main/java/com/acko/payments/feature/payment/application/service/PaymentReconciliationService.java"
+      },
+      {
+        "repo": "ackotech/central-payments-service",
+        "file": "IncomingWebhookService.java",
+        "url": "https://github.com/ackotech/central-payments-service/blob/a41893135eba75728e50b14b8a1bd496cc833df7/src/main/java/com/acko/payments/feature/external/application/service/IncomingWebhookService.java"
+      }
+    ]
+  },
+  "payment_failed": {
+    "summary": "Central Payments writes payment status during reconciliation or provider webhook processing. The deployed path for this case is unverified.",
+    "sources": [
+      {
+        "repo": "ackotech/central-payments-service",
+        "file": "PaymentReconciliationService.java",
+        "url": "https://github.com/ackotech/central-payments-service/blob/a41893135eba75728e50b14b8a1bd496cc833df7/src/main/java/com/acko/payments/feature/payment/application/service/PaymentReconciliationService.java"
+      },
+      {
+        "repo": "ackotech/central-payments-service",
+        "file": "IncomingWebhookService.java",
+        "url": "https://github.com/ackotech/central-payments-service/blob/a41893135eba75728e50b14b8a1bd496cc833df7/src/main/java/com/acko/payments/feature/external/application/service/IncomingWebhookService.java"
+      }
+    ]
+  },
+  "payment_success": {
+    "summary": "Central Payments writes payment status during reconciliation or provider webhook processing. The deployed path for this case is unverified.",
+    "sources": [
+      {
+        "repo": "ackotech/central-payments-service",
+        "file": "PaymentReconciliationService.java",
+        "url": "https://github.com/ackotech/central-payments-service/blob/a41893135eba75728e50b14b8a1bd496cc833df7/src/main/java/com/acko/payments/feature/payment/application/service/PaymentReconciliationService.java"
+      },
+      {
+        "repo": "ackotech/central-payments-service",
+        "file": "IncomingWebhookService.java",
+        "url": "https://github.com/ackotech/central-payments-service/blob/a41893135eba75728e50b14b8a1bd496cc833df7/src/main/java/com/acko/payments/feature/external/application/service/IncomingWebhookService.java"
+      }
+    ]
+  },
+  "payment_done": {
+    "summary": "Proposal Builder computes and saves the proposal state. The deployed payment handoff is unverified.",
+    "sources": [
+      {
+        "repo": "ackotech/proposal_builder",
+        "file": "ProposalBuilderServiceImplV2.java",
+        "url": "https://github.com/ackotech/proposal_builder/blob/8f0d741c774fa02010765399ee150ef6a43addad/proposalbuilder/src/main/java/com/acko/auto/proposalbuilder/services/ProposalBuilderServiceImplV2.java"
+      },
+      {
+        "repo": "ackotech/proposal_builder",
+        "file": "ProposalTimelineService.java",
+        "url": "https://github.com/ackotech/proposal_builder/blob/8f0d741c774fa02010765399ee150ef6a43addad/proposalbuilder/src/main/java/com/acko/auto/proposalbuilder/services/ProposalTimelineService.java"
+      },
+      {
+        "repo": "ackotech/proposal_builder",
+        "file": "proposal-state-config-v2.json",
+        "url": "https://github.com/ackotech/proposal_builder/blob/8f0d741c774fa02010765399ee150ef6a43addad/proposalbuilder/src/main/resources/proposalstates/proposal-state-config-v2.json"
+      }
+    ]
+  },
+  "payment_done_policy_data_pending": {
+    "summary": "Proposal Builder computes and saves the proposal state. The deployed payment handoff is unverified.",
+    "sources": [
+      {
+        "repo": "ackotech/proposal_builder",
+        "file": "ProposalBuilderServiceImplV2.java",
+        "url": "https://github.com/ackotech/proposal_builder/blob/8f0d741c774fa02010765399ee150ef6a43addad/proposalbuilder/src/main/java/com/acko/auto/proposalbuilder/services/ProposalBuilderServiceImplV2.java"
+      },
+      {
+        "repo": "ackotech/proposal_builder",
+        "file": "ProposalTimelineService.java",
+        "url": "https://github.com/ackotech/proposal_builder/blob/8f0d741c774fa02010765399ee150ef6a43addad/proposalbuilder/src/main/java/com/acko/auto/proposalbuilder/services/ProposalTimelineService.java"
+      },
+      {
+        "repo": "ackotech/proposal_builder",
+        "file": "proposal-state-config-v2.json",
+        "url": "https://github.com/ackotech/proposal_builder/blob/8f0d741c774fa02010765399ee150ef6a43addad/proposalbuilder/src/main/resources/proposalstates/proposal-state-config-v2.json"
+      }
+    ]
+  },
+  "pi_pending": {
+    "summary": "Proposal Builder records the inspection state on the proposal. The upstream inspection system writer is unverified.",
+    "sources": [
+      {
+        "repo": "ackotech/proposal_builder",
+        "file": "ProposalBuilderServiceImplV2.java",
+        "url": "https://github.com/ackotech/proposal_builder/blob/8f0d741c774fa02010765399ee150ef6a43addad/proposalbuilder/src/main/java/com/acko/auto/proposalbuilder/services/ProposalBuilderServiceImplV2.java"
+      },
+      {
+        "repo": "ackotech/proposal_builder",
+        "file": "proposal-state-config-v2.json",
+        "url": "https://github.com/ackotech/proposal_builder/blob/8f0d741c774fa02010765399ee150ef6a43addad/proposalbuilder/src/main/resources/proposalstates/proposal-state-config-v2.json"
+      }
+    ]
+  },
+  "pi_approved": {
+    "summary": "Proposal Builder records the inspection state on the proposal. The upstream inspection system writer is unverified.",
+    "sources": [
+      {
+        "repo": "ackotech/proposal_builder",
+        "file": "ProposalBuilderServiceImplV2.java",
+        "url": "https://github.com/ackotech/proposal_builder/blob/8f0d741c774fa02010765399ee150ef6a43addad/proposalbuilder/src/main/java/com/acko/auto/proposalbuilder/services/ProposalBuilderServiceImplV2.java"
+      },
+      {
+        "repo": "ackotech/proposal_builder",
+        "file": "proposal-state-config-v2.json",
+        "url": "https://github.com/ackotech/proposal_builder/blob/8f0d741c774fa02010765399ee150ef6a43addad/proposalbuilder/src/main/resources/proposalstates/proposal-state-config-v2.json"
+      }
+    ]
+  },
+  "pi_rejected_or_cancelled": {
+    "summary": "Proposal Builder records the inspection state on the proposal. The upstream inspection system writer is unverified.",
+    "sources": [
+      {
+        "repo": "ackotech/proposal_builder",
+        "file": "ProposalBuilderServiceImplV2.java",
+        "url": "https://github.com/ackotech/proposal_builder/blob/8f0d741c774fa02010765399ee150ef6a43addad/proposalbuilder/src/main/java/com/acko/auto/proposalbuilder/services/ProposalBuilderServiceImplV2.java"
+      },
+      {
+        "repo": "ackotech/proposal_builder",
+        "file": "proposal-state-config-v2.json",
+        "url": "https://github.com/ackotech/proposal_builder/blob/8f0d741c774fa02010765399ee150ef6a43addad/proposalbuilder/src/main/resources/proposalstates/proposal-state-config-v2.json"
+      }
+    ]
+  },
+  "pi_not_scheduled_by_user": {
+    "summary": "Proposal Builder records the inspection state on the proposal. The upstream inspection system writer is unverified.",
+    "sources": [
+      {
+        "repo": "ackotech/proposal_builder",
+        "file": "ProposalBuilderServiceImplV2.java",
+        "url": "https://github.com/ackotech/proposal_builder/blob/8f0d741c774fa02010765399ee150ef6a43addad/proposalbuilder/src/main/java/com/acko/auto/proposalbuilder/services/ProposalBuilderServiceImplV2.java"
+      },
+      {
+        "repo": "ackotech/proposal_builder",
+        "file": "proposal-state-config-v2.json",
+        "url": "https://github.com/ackotech/proposal_builder/blob/8f0d741c774fa02010765399ee150ef6a43addad/proposalbuilder/src/main/resources/proposalstates/proposal-state-config-v2.json"
+      }
+    ]
+  },
+  "pi_scheduled": {
+    "summary": "Proposal Builder evaluates the scheduling state and saves it on the proposal. The upstream scheduler writer is unverified.",
+    "sources": [
+      {
+        "repo": "ackotech/proposal_builder",
+        "file": "PIScheduledStateProcessor.java",
+        "url": "https://github.com/ackotech/proposal_builder/blob/8f0d741c774fa02010765399ee150ef6a43addad/proposalbuilder/src/main/java/com/acko/auto/proposalbuilder/stateprocessors/acko/PIScheduledStateProcessor.java"
+      },
+      {
+        "repo": "ackotech/proposal_builder",
+        "file": "ProposalBuilderServiceImplV2.java",
+        "url": "https://github.com/ackotech/proposal_builder/blob/8f0d741c774fa02010765399ee150ef6a43addad/proposalbuilder/src/main/java/com/acko/auto/proposalbuilder/services/ProposalBuilderServiceImplV2.java"
+      }
+    ]
+  },
+  "refund_ready": {
+    "summary": "Proposal Builder computes and saves refund readiness on the proposal.",
+    "sources": [
+      {
+        "repo": "ackotech/proposal_builder",
+        "file": "ProposalBuilderServiceImplV2.java",
+        "url": "https://github.com/ackotech/proposal_builder/blob/8f0d741c774fa02010765399ee150ef6a43addad/proposalbuilder/src/main/java/com/acko/auto/proposalbuilder/services/ProposalBuilderServiceImplV2.java"
+      },
+      {
+        "repo": "ackotech/proposal_builder",
+        "file": "proposal-state-config-v2.json",
+        "url": "https://github.com/ackotech/proposal_builder/blob/8f0d741c774fa02010765399ee150ef6a43addad/proposalbuilder/src/main/resources/proposalstates/proposal-state-config-v2.json"
+      }
+    ]
+  },
+  "refund_issued": {
+    "summary": "Proposal Builder writes the proposal state. Central Payments separately updates the refund record. Bank settlement is unverified.",
+    "sources": [
+      {
+        "repo": "ackotech/proposal_builder",
+        "file": "ProposalBuilderServiceImplV2.java",
+        "url": "https://github.com/ackotech/proposal_builder/blob/8f0d741c774fa02010765399ee150ef6a43addad/proposalbuilder/src/main/java/com/acko/auto/proposalbuilder/services/ProposalBuilderServiceImplV2.java"
+      },
+      {
+        "repo": "ackotech/proposal_builder",
+        "file": "proposal-state-config-v2.json",
+        "url": "https://github.com/ackotech/proposal_builder/blob/8f0d741c774fa02010765399ee150ef6a43addad/proposalbuilder/src/main/resources/proposalstates/proposal-state-config-v2.json"
+      },
+      {
+        "repo": "ackotech/central-payments-service",
+        "file": "RefundReconciliationService.java",
+        "url": "https://github.com/ackotech/central-payments-service/blob/a41893135eba75728e50b14b8a1bd496cc833df7/src/main/java/com/acko/payments/feature/refund/application/service/RefundReconciliationService.java"
+      }
+    ]
+  },
+  "policy_ready": {
+    "summary": "Proposal Builder computes the state and saves it on the proposal.",
+    "sources": [
+      {
+        "repo": "ackotech/proposal_builder",
+        "file": "ProposalBuilderServiceImplV2.java",
+        "url": "https://github.com/ackotech/proposal_builder/blob/8f0d741c774fa02010765399ee150ef6a43addad/proposalbuilder/src/main/java/com/acko/auto/proposalbuilder/services/ProposalBuilderServiceImplV2.java"
+      },
+      {
+        "repo": "ackotech/proposal_builder",
+        "file": "ProposalTimelineService.java",
+        "url": "https://github.com/ackotech/proposal_builder/blob/8f0d741c774fa02010765399ee150ef6a43addad/proposalbuilder/src/main/java/com/acko/auto/proposalbuilder/services/ProposalTimelineService.java"
+      },
+      {
+        "repo": "ackotech/proposal_builder",
+        "file": "proposal-state-config-v2.json",
+        "url": "https://github.com/ackotech/proposal_builder/blob/8f0d741c774fa02010765399ee150ef6a43addad/proposalbuilder/src/main/resources/proposalstates/proposal-state-config-v2.json"
+      }
+    ]
+  },
+  "terminated": {
+    "summary": "Proposal Builder computes the state and saves it on the proposal.",
+    "sources": [
+      {
+        "repo": "ackotech/proposal_builder",
+        "file": "ProposalBuilderServiceImplV2.java",
+        "url": "https://github.com/ackotech/proposal_builder/blob/8f0d741c774fa02010765399ee150ef6a43addad/proposalbuilder/src/main/java/com/acko/auto/proposalbuilder/services/ProposalBuilderServiceImplV2.java"
+      },
+      {
+        "repo": "ackotech/proposal_builder",
+        "file": "ProposalTimelineService.java",
+        "url": "https://github.com/ackotech/proposal_builder/blob/8f0d741c774fa02010765399ee150ef6a43addad/proposalbuilder/src/main/java/com/acko/auto/proposalbuilder/services/ProposalTimelineService.java"
+      },
+      {
+        "repo": "ackotech/proposal_builder",
+        "file": "proposal-state-config-v2.json",
+        "url": "https://github.com/ackotech/proposal_builder/blob/8f0d741c774fa02010765399ee150ef6a43addad/proposalbuilder/src/main/resources/proposalstates/proposal-state-config-v2.json"
+      }
+    ]
+  },
+  "policy_issued": {
+    "summary": "Proposal Builder orchestrates issuance and updates the proposal. The authoritative motor policy ledger writer is unverified.",
+    "sources": [
+      {
+        "repo": "ackotech/proposal_builder",
+        "file": "InternalPaymentService.java",
+        "url": "https://github.com/ackotech/proposal_builder/blob/8f0d741c774fa02010765399ee150ef6a43addad/orchestrator/src/main/java/com/acko/auto/orchestrator/services/InternalPaymentService.java"
+      },
+      {
+        "repo": "ackotech/proposal_builder",
+        "file": "ProposalBuilderServiceImplV2.java",
+        "url": "https://github.com/ackotech/proposal_builder/blob/8f0d741c774fa02010765399ee150ef6a43addad/proposalbuilder/src/main/java/com/acko/auto/proposalbuilder/services/ProposalBuilderServiceImplV2.java"
+      },
+      {
+        "repo": "ackotech/proposal_builder",
+        "file": "ProposalTimelineService.java",
+        "url": "https://github.com/ackotech/proposal_builder/blob/8f0d741c774fa02010765399ee150ef6a43addad/proposalbuilder/src/main/java/com/acko/auto/proposalbuilder/services/ProposalTimelineService.java"
+      }
+    ]
+  },
+  "refund_verified": {
+    "summary": "OWE derives this state from the Central Payments refund record. No OWE service writes a refund, and bank settlement is unverified.",
+    "sources": [
+      {
+        "repo": "ackotech/central-payments-service",
+        "file": "RefundReconciliationService.java",
+        "url": "https://github.com/ackotech/central-payments-service/blob/a41893135eba75728e50b14b8a1bd496cc833df7/src/main/java/com/acko/payments/feature/refund/application/service/RefundReconciliationService.java"
+      }
+    ]
+  }
+}

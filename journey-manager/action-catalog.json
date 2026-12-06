@@ -1,0 +1,342 @@
+{
+  "catalog_version": "0.1.0",
+  "journey_scope": "motor-car-customer-payment-to-policy-issued",
+  "source_journey": "../Motor_Payment_Policy_Journey.md#3-eventapi-inventory-and-handoffs",
+  "status": "candidate_inventory_not_authorization",
+  "production_base_urls_verified": false,
+  "ai_self_trigger_allowlist": [],
+  "criticality_policy": {
+    "critical": "Financial movement, policy issuance, callback/webhook replay, or another irreversible/customer-impacting state change. Human-trigger only after separate owner and policy authorization; disabled by default.",
+    "high": "A read-looking or reconciliation operation can mutate records, trigger callbacks, or save workflow state. Never treat as a passive probe. Human review and route-specific authorization required; disabled by default.",
+    "medium": "Candidate status read with unresolved auth, deployed-version, freshness, provider, or side-effect behavior. It is not a recovery trigger; keep unavailable to agents until the exact binding is approved.",
+    "low": "Only used for a source-verified, scoped, idempotent and reversible recovery trigger. No such trigger is currently verified, so this tier has no entries."
+  },
+  "actions": [
+    {
+      "id": "payment_verify_legacy_get",
+      "journey_step": "reconcile_payment",
+      "kind": "api",
+      "method": "GET",
+      "route_template": "/payments/{paymentId}/verify",
+      "purpose": "Legacy payment verification; source sets triggerCallback=true.",
+      "criticality": "high",
+      "trigger_mode": "human_only_after_separate_authorization",
+      "owner_role_candidate": "Payments Service Owner",
+      "owner_identity": null,
+      "owner_approval": "pending",
+      "execution_enabled": false,
+      "evidence_status": "source_verified_at_pinned_commit; deployment_and_gateway_unverified",
+      "source_refs": [
+        "https://github.com/ackotech/central-payments-service/blob/a41893135eba75728e50b14b8a1bd496cc833df7/src/main/java/com/acko/payments/feature/payment/controller/PaymentReconciliationController.java"
+      ],
+      "open_gates": ["base URL and deployment", "auth and caller scope", "callback consumers and duplicate behavior", "current provider and reconciliation side effects"]
+    },
+    {
+      "id": "payment_verify_v2_get",
+      "journey_step": "reconcile_payment",
+      "kind": "api",
+      "method": "GET",
+      "route_template": "/payments/{paymentId}/verify/v2",
+      "purpose": "V2 verification dispatches with triggerPaymentCallback=true.",
+      "criticality": "high",
+      "trigger_mode": "human_only_after_separate_authorization",
+      "owner_role_candidate": "Payments Service Owner",
+      "owner_identity": null,
+      "owner_approval": "pending",
+      "execution_enabled": false,
+      "evidence_status": "source_verified_at_pinned_commit; deployment_and_gateway_unverified",
+      "source_refs": [
+        "https://github.com/ackotech/central-payments-service/blob/a41893135eba75728e50b14b8a1bd496cc833df7/src/main/java/com/acko/payments/feature/payment/controller/PaymentReconciliationController.java"
+      ],
+      "open_gates": ["base URL and deployment", "auth and caller scope", "callback consumer idempotency", "provider-side effects"]
+    },
+    {
+      "id": "payment_details_reconciliation_get",
+      "journey_step": "reconcile_payment",
+      "kind": "api",
+      "method": "GET",
+      "route_template": "/payments/{paymentId}/details",
+      "purpose": "Despite the path name, source dispatches VerifyPaymentCommand with triggerCallback=true.",
+      "criticality": "high",
+      "trigger_mode": "human_only_after_separate_authorization",
+      "owner_role_candidate": "Payments Service Owner",
+      "owner_identity": null,
+      "owner_approval": "pending",
+      "execution_enabled": false,
+      "evidence_status": "source_verified_at_pinned_commit; deployment_and_gateway_unverified",
+      "source_refs": [
+        "https://github.com/ackotech/central-payments-service/blob/a41893135eba75728e50b14b8a1bd496cc833df7/src/main/java/com/acko/payments/feature/payment/controller/PaymentReconciliationController.java"
+      ],
+      "open_gates": ["base URL and deployment", "auth and caller scope", "callback consumers and duplicate behavior"]
+    },
+    {
+      "id": "payment_order_status_get",
+      "journey_step": "verify_payment_and_refund_status",
+      "kind": "api_status_probe_candidate",
+      "method": "GET",
+      "route_template": "/api/v1/payments/{paymentOrderId}",
+      "purpose": "Customer-authenticated payment/refund details; source also calls a provider getPaymentDetails implementation.",
+      "criticality": "medium",
+      "trigger_mode": "not_a_recovery_trigger; human_review_until_probe_approved",
+      "owner_role_candidate": "Payments Service Owner",
+      "owner_identity": null,
+      "owner_approval": "pending",
+      "execution_enabled": false,
+      "evidence_status": "route_and_response_shape_source_verified; provider_behavior_and_owe_binding_unverified",
+      "source_refs": [
+        "https://github.com/ackotech/central-payments-service/blob/a41893135eba75728e50b14b8a1bd496cc833df7/src/main/java/com/acko/payments/feature/payment/controller/PaymentReconciliationController.java",
+        "https://github.com/ackotech/central-payments-service/blob/a41893135eba75728e50b14b8a1bd496cc833df7/src/main/java/com/acko/payments/feature/payment/domain/model/response/PaymentAndRefundDetailsResponse.java"
+      ],
+      "open_gates": ["provider-specific side effects", "customer identity requirements", "response freshness and field minimization", "production auth and OWE purpose"]
+    },
+    {
+      "id": "proposal_v1_stored_status_get",
+      "journey_step": "verify_proposal_and_inspection_state",
+      "kind": "api_status_probe_candidate",
+      "method": "GET",
+      "route_template": "/auto/proposalbuilder/api/v1/proposal/{proposalId}",
+      "purpose": "Source contract says this reads stored proposal data without recalculating state; route/deployment/auth still need review.",
+      "criticality": "medium",
+      "trigger_mode": "not_a_recovery_trigger; ai_probe_only_after_explicit_probe_approval",
+      "owner_role_candidate": "Proposal Platform Owner",
+      "owner_identity": null,
+      "owner_approval": "pending",
+      "execution_enabled": false,
+      "evidence_status": "source_contract_verified; deployed_route_and_owe_binding_unverified",
+      "source_refs": [
+        "https://github.com/ackotech/proposal_builder/blob/8f0d741c774fa02010765399ee150ef6a43addad/specs/api-contracts.md",
+        "https://github.com/ackotech/proposal_builder/blob/8f0d741c774fa02010765399ee150ef6a43addad/orchestrator/src/main/java/com/acko/auto/orchestrator/controllers/ProposalController.java"
+      ],
+      "open_gates": ["base URL, deployment, and auth", "current response contract and freshness", "minimal response field policy", "OWE-specific read permission"]
+    },
+    {
+      "id": "proposal_v2_recalculate_get",
+      "journey_step": "recalculate_proposal_state",
+      "kind": "api",
+      "method": "GET",
+      "route_template": "/internal/auto/proposalbuilder/api/v2/proposals/{proposalId}",
+      "purpose": "Recalculates and saves state when a state or independent milestone changes.",
+      "criticality": "high",
+      "trigger_mode": "human_only_after_separate_authorization; never_as_passive_read",
+      "owner_role_candidate": "Proposal Platform Owner",
+      "owner_identity": null,
+      "owner_approval": "pending",
+      "execution_enabled": false,
+      "evidence_status": "source_contract_verified; deployed_route_unverified",
+      "source_refs": [
+        "https://github.com/ackotech/proposal_builder/blob/8f0d741c774fa02010765399ee150ef6a43addad/specs/api-contracts.md"
+      ],
+      "open_gates": ["exact recalculation preconditions", "base URL and deployment", "auth", "idempotency and audit behavior"]
+    },
+    {
+      "id": "proposal_v2_refresh_state_put",
+      "journey_step": "recalculate_proposal_state",
+      "kind": "api",
+      "method": "PUT",
+      "route_template": "/internal/auto/proposalbuilder/api/v2/proposals/{proposalId}/refresh_state",
+      "purpose": "Explicitly recalculates and saves proposal state.",
+      "criticality": "high",
+      "trigger_mode": "human_only_after_separate_authorization",
+      "owner_role_candidate": "Proposal Platform Owner",
+      "owner_identity": null,
+      "owner_approval": "pending",
+      "execution_enabled": false,
+      "evidence_status": "source_contract_verified; deployed_route_unverified",
+      "source_refs": [
+        "https://github.com/ackotech/proposal_builder/blob/8f0d741c774fa02010765399ee150ef6a43addad/specs/api-contracts.md"
+      ],
+      "open_gates": ["exact recalculation preconditions", "base URL and deployment", "auth", "idempotency and audit behavior"]
+    },
+    {
+      "id": "payment_provider_webhooks",
+      "journey_step": "provider_payment_status_update",
+      "kind": "api_event_ingress",
+      "method": "POST",
+      "route_templates": ["/product/payments/juspay/webhook", "/product/payments/razorpay/webhook"],
+      "purpose": "Provider-originated events can change payment state and trigger callbacks; signatures and provider-specific guards are required.",
+      "criticality": "critical",
+      "trigger_mode": "never_synthetic_or_replayed_by_owe",
+      "owner_role_candidate": "Payments Provider Integration Owner",
+      "owner_identity": null,
+      "owner_approval": "pending",
+      "execution_enabled": false,
+      "evidence_status": "source_route_and_reconciliation_path_documented; deployment_and_provider_contract_unverified",
+      "source_refs": [
+        "https://github.com/ackotech/central-payments-service/blob/a41893135eba75728e50b14b8a1bd496cc833df7/src/main/java/com/acko/payments/feature/external/controller/IncomingWebhooksController.java",
+        "https://github.com/ackotech/central-payments-service/blob/a41893135eba75728e50b14b8a1bd496cc833df7/src/main/java/com/acko/payments/feature/payment/application/service/PaymentReconciliationService.java"
+      ],
+      "open_gates": ["signed provider payload source", "deduplication", "callback fanout", "current provider-specific configuration" ]
+    },
+    {
+      "id": "payment_status_update_event",
+      "journey_step": "payment_to_motor_handoff",
+      "kind": "in_process_event",
+      "method": null,
+      "route_template": null,
+      "event_name": "PaymentStatusUpdateEvent",
+      "purpose": "In-process event routed by journey config to SQS or HTTP; no external topic name or OWE trigger binding is verified.",
+      "criticality": "high",
+      "trigger_mode": "normal_service_flow_only; no_owe_event_replay",
+      "owner_role_candidate": "Payments-to-LOB Integration Owner",
+      "owner_identity": null,
+      "owner_approval": "pending",
+      "execution_enabled": false,
+      "evidence_status": "in_process_class_and_callback_path_source_verified; external_topic_consumer_and_deployment_unverified",
+      "source_refs": [
+        "https://github.com/ackotech/central-payments-service/blob/a41893135eba75728e50b14b8a1bd496cc833df7/src/main/java/com/acko/payments/shared/event/payment/PaymentStatusUpdateEvent.java",
+        "https://github.com/ackotech/central-payments-service/blob/a41893135eba75728e50b14b8a1bd496cc833df7/src/main/java/com/acko/payments/shared/callback/PaymentStatusUpdateNotificationService.java"
+      ],
+      "open_gates": ["resolved queue/topic and consumer", "payload contract and deduplication", "deployed journey mapping", "replay policy"]
+    },
+    {
+      "id": "refund_status_update_event",
+      "journey_step": "refund_status_update",
+      "kind": "in_process_event",
+      "method": null,
+      "route_template": null,
+      "event_name": "RefundStatusUpdateEvent",
+      "purpose": "Source contains refund status update and callback notification classes; event is not an approved external trigger or proof of settlement.",
+      "criticality": "high",
+      "trigger_mode": "normal_service_flow_only; no_owe_event_replay",
+      "owner_role_candidate": "Refund Operations / Payments Service Owner",
+      "owner_identity": null,
+      "owner_approval": "pending",
+      "execution_enabled": false,
+      "evidence_status": "in_process_event_classes_source_verified; external_topic_and_settlement_semantics_unverified",
+      "source_refs": [
+        "https://github.com/ackotech/central-payments-service/blob/a41893135eba75728e50b14b8a1bd496cc833df7/src/main/java/com/acko/payments/shared/event/refund/RefundStatusUpdateEvent.java",
+        "https://github.com/ackotech/central-payments-service/blob/a41893135eba75728e50b14b8a1bd496cc833df7/src/main/java/com/acko/payments/shared/callback/RefundStatusUpdateNotificationService.java"
+      ],
+      "open_gates": ["external topic/queue and consumer", "duplicate behavior", "authoritative settlement evidence", "deployed mapping"]
+    },
+    {
+      "id": "refund_create_post",
+      "journey_step": "refund_recovery",
+      "kind": "api_financial_write",
+      "method": "POST",
+      "route_template": "/refunds",
+      "purpose": "Creates or initiates a refund; request source includes order_id, amount, and refund_unique_id.",
+      "criticality": "critical",
+      "trigger_mode": "human_trigger_only_after_finance_and_service_owner_authorization",
+      "owner_role_candidate": "Refund Operations + Payments Service Owner",
+      "owner_identity": null,
+      "owner_approval": "pending",
+      "execution_enabled": false,
+      "evidence_status": "source_route_and_dto_documented; deployment_and_financial_policy_unverified",
+      "source_refs": [
+        "https://github.com/ackotech/central-payments-service/blob/a41893135eba75728e50b14b8a1bd496cc833df7/src/main/java/com/acko/payments/feature/refund/controller/RefundController.java",
+        "https://github.com/ackotech/central-payments-service/blob/a41893135eba75728e50b14b8a1bd496cc833df7/src/main/java/com/acko/payments/feature/refund/application/command/ProcessRefundCommand.java"
+      ],
+      "open_gates": ["eligibility and exact amount", "provider settlement/cancellation state", "duplicate/idempotency controls", "financial approval policy", "customer communication policy"]
+    },
+    {
+      "id": "refund_update_put",
+      "journey_step": "refund_recovery",
+      "kind": "api_financial_write",
+      "method": "PUT",
+      "route_template": "/api/v1/internal/refunds/{refundId}",
+      "purpose": "Updates refund state; state changes affect payment/refund records and downstream callbacks.",
+      "criticality": "critical",
+      "trigger_mode": "human_trigger_only_after_finance_and_service_owner_authorization",
+      "owner_role_candidate": "Refund Operations + Payments Service Owner",
+      "owner_identity": null,
+      "owner_approval": "pending",
+      "execution_enabled": false,
+      "evidence_status": "source_route_documented; deployed_contract_and_financial_policy_unverified",
+      "source_refs": [
+        "https://github.com/ackotech/central-payments-service/blob/a41893135eba75728e50b14b8a1bd496cc833df7/src/main/java/com/acko/payments/feature/refund/controller/RefundController.java"
+      ],
+      "open_gates": ["valid transition guards", "settlement proof", "duplicate/idempotency controls", "financial authorization", "callback effects"]
+    },
+    {
+      "id": "policy_issue_proposal_post",
+      "journey_step": "policy_issuance_recovery",
+      "kind": "api_policy_write",
+      "method": "POST",
+      "route_template": "/auto/internal/api/v1/issue-policy",
+      "purpose": "Orchestrates policy issuance and updates proposal from the issuance result.",
+      "criticality": "critical",
+      "trigger_mode": "human_trigger_only_after_motor_owner_and_separate_authorization",
+      "owner_role_candidate": "Motor Policy Issuance Owner",
+      "owner_identity": null,
+      "owner_approval": "pending",
+      "execution_enabled": false,
+      "evidence_status": "source_route_and_flow_documented; deployment_and_idempotency_unverified",
+      "source_refs": [
+        "https://github.com/ackotech/proposal_builder/blob/8f0d741c774fa02010765399ee150ef6a43addad/orchestrator/src/main/java/com/acko/auto/orchestrator/controllers/InternalPaymentController.java",
+        "https://github.com/ackotech/proposal_builder/blob/8f0d741c774fa02010765399ee150ef6a43addad/orchestrator/src/main/java/com/acko/auto/orchestrator/services/InternalPaymentService.java"
+      ],
+      "open_gates": ["authoritative policy absence", "exact request identity", "duplicate issuance protection", "motor owner approval", "deployment and environment"]
+    },
+    {
+      "id": "motor_policy_issue_post",
+      "journey_step": "policy_issuance_recovery",
+      "kind": "api_policy_write",
+      "method": "POST",
+      "route_template": "/motor/issue_policy/",
+      "purpose": "Motor service policy issuance called by the proposal orchestration flow.",
+      "criticality": "critical",
+      "trigger_mode": "human_trigger_only_after_motor_owner_and_separate_authorization",
+      "owner_role_candidate": "Motor Policy Issuance Owner",
+      "owner_identity": null,
+      "owner_approval": "pending",
+      "execution_enabled": false,
+      "evidence_status": "source_client_route_documented; deployed_contract_and_idempotency_unverified",
+      "source_refs": [
+        "https://github.com/ackotech/proposal_builder/blob/8f0d741c774fa02010765399ee150ef6a43addad/service-integrations/src/main/java/com/acko/auto/serviceintegrations/feignclients/MotorAPIClient.java"
+      ],
+      "open_gates": ["target service/deployment", "auth and exact request contract", "duplicate issuance protection", "post-issue ledger verification"]
+    },
+    {
+      "id": "payment_callback_post",
+      "journey_step": "payment_to_motor_handoff",
+      "kind": "api_event_replay",
+      "method": "POST",
+      "route_templates": ["/api/v1/internal/payments/{paymentOrderId}/callbacks", "/api/v1/internal/payments/{paymentOrderId}/refunds/{refundId}/callbacks"],
+      "purpose": "Payment or refund callback replay can invoke downstream consumers; the source controller defines both routes.",
+      "criticality": "critical",
+      "trigger_mode": "not_approved; deny_replay_until_owner_validates_route_and_consumer",
+      "owner_role_candidate": "Payments-to-LOB Integration Owner",
+      "owner_identity": null,
+      "owner_approval": "pending",
+      "execution_enabled": false,
+      "evidence_status": "controller_routes_source_verified; deployment_consumer_and_replay_policy_unverified",
+      "source_refs": [
+        "https://github.com/ackotech/central-payments-service/blob/a41893135eba75728e50b14b8a1bd496cc833df7/src/main/java/com/acko/payments/feature/payment/controller/PaymentInternalController.java",
+        "https://github.com/ackotech/central-payments-service/blob/a41893135eba75728e50b14b8a1bd496cc833df7/src/main/java/com/acko/payments/shared/callback/PaymentStatusUpdateNotificationService.java",
+        "../Motor_Payment_Policy_Journey.md#6-guardrails-for-downstream-agents"
+      ],
+      "open_gates": ["exact route/source owner", "consumer identity and effects", "deduplication/idempotency", "incident runbook and authorization"]
+    }
+  ],
+  "required_but_unverified_bindings": [
+    {
+      "journey_step": "inspection_decision",
+      "binding": "Authoritative inspection status read and the event/command that schedules or resolves inspection.",
+      "owner_role_candidate": "Inspection Operations / service owner",
+      "status": "not_bound",
+      "policy": "No inspection API or event trigger is exposed until source, auth, side effects, and deployed contract are verified."
+    },
+    {
+      "journey_step": "policy_issuance_and_fulfilment",
+      "binding": "Authoritative policy ledger/status probe and verified policy-writer deployment.",
+      "owner_role_candidate": "Motor Policy Issuance Owner",
+      "status": "not_bound",
+      "policy": "Do not retry policy issuance based only on proposal state or an absent/stale snapshot."
+    },
+    {
+      "journey_step": "refund_completion",
+      "binding": "Authoritative PSP/bank settlement status read and a verified correlation to the captured payment and full amount.",
+      "owner_role_candidate": "Refund Operations / Finance",
+      "status": "not_bound",
+      "policy": "A warehouse refunded record is not settlement proof; do not close the refund arm on proposal refund_issued alone."
+    }
+  ],
+  "journeys_without_verified_action_bindings": [
+    {
+      "journey": "retail-health-payment-to-policy-issued",
+      "status": "no operational recovery API/event verified in the health journey map",
+      "policy": "Do not infer route or criticality from motor; keep recovery actions disabled pending health service source review."
+    }
+  ]
+}

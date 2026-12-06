@@ -9,3 +9,6 @@ __pycache__/
 # MCP server local runtime (venvs and secrets stay local)
 .venv/
 .env
+.local-tools/
+/journey-manager/live-case.local.json
+/journey-manager/owner-suggestions.local.json
