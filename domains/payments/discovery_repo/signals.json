@@ -1,0 +1,21 @@
+{
+  "version": "motor-signals-1",
+  "observations": [
+    ["demo-order-a", "payment.initiated", "Checkout events", "checkout-001"],
+    ["demo-order-a", "payment.captured", "Gateway ledger", "capture-001"],
+    ["demo-order-a", "policy.issued", "Policy database", "policy-001"],
+    ["demo-order-b", "payment.initiated", "Checkout events", "checkout-002"],
+    ["demo-order-b", "payment.captured", "Gateway ledger", "capture-002"],
+    ["demo-order-c", "payment.initiated", "Checkout events", "checkout-003"],
+    ["demo-order-c", "payment.captured", "Gateway ledger", "capture-003"],
+    ["demo-order-c", "policy.issued", "Policy database", "policy-003"],
+    ["demo-order-c", "document.accessible", "Document access events", "access-003"],
+    ["demo-order-declined", "payment.initiated", "Checkout events", "checkout-004"],
+    ["demo-order-declined", "payment.failed", "Gateway ledger", "decline-004"]
+  ],
+  "calls": [
+    ["demo-order-a", "call-001", "Customer reported that no policy document link arrived."],
+    ["demo-order-b", "call-002", "Customer reported waiting for the policy document after payment."],
+    ["demo-order-c", "call-003", "Customer reported difficulty finding the policy in their account."]
+  ]
+}

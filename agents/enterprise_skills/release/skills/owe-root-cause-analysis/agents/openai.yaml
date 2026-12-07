@@ -1,0 +1,4 @@
+interface:
+  display_name: "Owe Root Cause Analysis"
+  short_description: "An issue cluster requires causal hypotheses and investigation."
+  default_prompt: "Use $owe-root-cause-analysis to an issue cluster requires causal hypotheses and investigation."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Owe Bigquery Query Analysis"
+  short_description: "A complex or slow query needs explanation, safety and optimization."
+  default_prompt: "Use $owe-bigquery-query-analysis to a complex or slow query needs explanation, safety and optimization."

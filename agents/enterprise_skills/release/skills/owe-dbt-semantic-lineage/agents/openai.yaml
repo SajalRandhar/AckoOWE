@@ -1,0 +1,4 @@
+interface:
+  display_name: "Owe Dbt Semantic Lineage"
+  short_description: "Analytical models and metrics obscure true business state meaning."
+  default_prompt: "Use $owe-dbt-semantic-lineage to analytical models and metrics obscure true business state meaning."

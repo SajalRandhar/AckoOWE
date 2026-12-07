@@ -1,0 +1,4 @@
+interface:
+  display_name: "Owe Github Code Intelligence"
+  short_description: "An authorized investigation needs repo structure, owners and recent code changes."
+  default_prompt: "Use $owe-github-code-intelligence to an authorized investigation needs repo structure, owners and recent code changes."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Ux Intent To Spec"
+  short_description: "Turn an employee intent or portfolio goal into a concrete, reviewable UX br"
+  default_prompt: "Apply owe-ux-intent-to-spec to the current authorized investigation and return evidence-backed artifacts."

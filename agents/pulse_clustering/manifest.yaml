@@ -1,0 +1,9 @@
+id: pulse_clustering
+version: pulse-classification-1
+owner: OWE Engineering
+input: synthetic narrative IDs and approved path IDs
+output: JSON object mapping every narrative ID to one approved path ID
+toolkit:
+  - integrations/bifrost.py#BifrostGateway.complete
+scope: synthetic policy document complaint grouping
+failure_mode: reject candidate and retain last published snapshot

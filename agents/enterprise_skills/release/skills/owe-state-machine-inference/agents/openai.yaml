@@ -1,0 +1,4 @@
+interface:
+  display_name: "Owe State Machine Inference"
+  short_description: "OWE needs a coherent state graph from partial code and history."
+  default_prompt: "Use $owe-state-machine-inference to oWE needs a coherent state graph from partial code and history."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Ui Design Critic"
+  short_description: "Audit OWE interfaces for clarity, task efficiency, cognitive load, error pr"
+  default_prompt: "Apply owe-ui-design-critic to the current authorized investigation and return evidence-backed artifacts."

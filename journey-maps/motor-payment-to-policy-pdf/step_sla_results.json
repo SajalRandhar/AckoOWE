@@ -1,0 +1,74 @@
+[
+  {
+    "label": "01 payment success to policy issued",
+    "starting_cases": 0,
+    "valid_duration": 0,
+    "missing_end": 0,
+    "negative_order": 0,
+    "p50_s": null,
+    "p80_s": null,
+    "p90_s": null,
+    "p95_s": null,
+    "p99_s": null
+  },
+  {
+    "label": "02 policy issued to policy PDF generated",
+    "starting_cases": 0,
+    "valid_duration": 0,
+    "missing_end": 0,
+    "negative_order": 0,
+    "p50_s": null,
+    "p80_s": null,
+    "p90_s": null,
+    "p95_s": null,
+    "p99_s": null
+  },
+  {
+    "label": "03 PDF generated to customer delivery",
+    "starting_cases": 0,
+    "valid_duration": 0,
+    "missing_end": 0,
+    "negative_order": 0,
+    "p50_s": null,
+    "p80_s": null,
+    "p90_s": null,
+    "p95_s": null,
+    "p99_s": null
+  },
+  {
+    "label": "04 customer delivery to document accessible",
+    "starting_cases": 0,
+    "valid_duration": 0,
+    "missing_end": 0,
+    "negative_order": 0,
+    "p50_s": null,
+    "p80_s": null,
+    "p90_s": null,
+    "p95_s": null,
+    "p99_s": null
+  },
+  {
+    "label": "05 payment success to document accessible",
+    "starting_cases": 0,
+    "valid_duration": 0,
+    "missing_end": 0,
+    "negative_order": 0,
+    "p50_s": null,
+    "p80_s": null,
+    "p90_s": null,
+    "p95_s": null,
+    "p99_s": null
+  },
+  {
+    "label": "06 payment success to refund evidence (candidate arm)",
+    "starting_cases": 0,
+    "valid_duration": 0,
+    "missing_end": 0,
+    "negative_order": 0,
+    "p50_s": null,
+    "p80_s": null,
+    "p90_s": null,
+    "p95_s": null,
+    "p99_s": null
+  }
+]

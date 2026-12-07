@@ -1,0 +1,112 @@
+{
+  "schema_version": 1,
+  "id": "code:kyc-service/src/kyc/service.py",
+  "kind": "code",
+  "ref": "kyc-service/src/kyc/service.py",
+  "title": "py",
+  "description": "Demo KYC callback writer; confirms SUCCESS means complete and emits kyc.verified.",
+  "lob": [
+    "auto",
+    "health"
+  ],
+  "tags": [
+    "code",
+    "kyc"
+  ],
+  "layer": null,
+  "status": "candidate",
+  "proves": [
+    {
+      "state": "kyc.decided",
+      "how": "on_provider_callback sets VERIFICATION_PENDING on timeout, SUCCESS and publishes kyc.verified when match_score >= 0.8 and documents_ok, PARTIAL_SUCCESS when score matches but documents are not ok, else FAILED. Writes table kyc_request.",
+      "key": "reference_id",
+      "confidence": 0.85,
+      "case": "c261206-0dd767",
+      "at": "2026-12-06T13:26:29Z"
+    },
+    {
+      "state": "kyc.verified",
+      "how": "on_provider_callback sets status SUCCESS and publish('kyc.verified', reference_id) only when match_score >= 0.8 and documents_ok. PARTIAL_SUCCESS is match without documents and does not publish.",
+      "key": "reference_id",
+      "confidence": 0.86,
+      "case": "c261207-617c79",
+      "at": "2026-12-07T07:16:06Z"
+    },
+    {
+      "state": "kyc.approved",
+      "how": "on_provider_callback sets SUCCESS and publish('kyc.verified') only if match_score >= 0.8 and documents_ok (lines 21-23). PARTIAL_SUCCESS at line 25 is not complete.",
+      "key": "reference_id",
+      "confidence": 0.7,
+      "case": "c261207-21ea1a",
+      "at": "2026-12-07T10:10:54Z"
+    }
+  ],
+  "facts": {},
+  "usage": {},
+  "caveats": [
+    "Bundled demo repo (OWE_DEMO=1), not a GitHub production checkout. GitHub connector is off.",
+    "Demo local clone only. Does not define what reference_id points to.",
+    "Demo/bundled service. Does not set REJECTED or any manual_review status.",
+    "Does not name a health issuance worker.",
+    "Does not show an auto-specific KYC path.",
+    "No health product branch in this file."
+  ],
+  "owners": [],
+  "comments": [],
+  "provenance": {
+    "first_seen": "2026-12-06T13:26:29Z",
+    "last_verified": "2026-12-07T10:10:54Z",
+    "verified_by": "source-discovery agent",
+    "cases": [
+      "c261206-0dd767",
+      "c261207-617c79",
+      "c261207-21ea1a"
+    ],
+    "evidence": [
+      {
+        "what": "proves kyc.decided",
+        "steps": [
+          85,
+          142
+        ],
+        "at": "2026-12-06T13:26:29Z",
+        "case": "c261206-0dd767"
+      },
+      {
+        "what": "proves kyc.verified",
+        "steps": [
+          83,
+          100
+        ],
+        "at": "2026-12-07T07:16:06Z",
+        "case": "c261207-617c79"
+      },
+      {
+        "what": "proves kyc.approved",
+        "steps": [
+          133
+        ],
+        "at": "2026-12-07T10:10:54Z",
+        "case": "c261207-21ea1a"
+      }
+    ]
+  },
+  "ttl_days": 30,
+  "history": [
+    {
+      "at": "2026-12-06T13:26:29Z",
+      "by": "source-discovery agent",
+      "change": "status\u2192candidate, description, tags, lob, caveats, proves kyc.decided"
+    },
+    {
+      "at": "2026-12-07T07:16:06Z",
+      "by": "source-discovery agent",
+      "change": "description, lob, caveats, proves kyc.verified"
+    },
+    {
+      "at": "2026-12-07T10:10:54Z",
+      "by": "source-discovery agent",
+      "change": "description, caveats, proves kyc.approved"
+    }
+  ]
+}

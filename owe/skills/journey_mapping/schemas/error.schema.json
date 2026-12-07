@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["code", "detail", "source_gaps"],
+  "properties": {
+    "code": {"enum": ["needs_sources", "permission_denied", "ambiguous", "budget_exceeded", "invalid_input"]},
+    "detail": {"type": "string"},
+    "source_gaps": {"type": "array", "items": {"type": "string"}}
+  },
+  "additionalProperties": false
+}

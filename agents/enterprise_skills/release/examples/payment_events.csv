@@ -1,0 +1,12 @@
+occurred_at,source,event_type,payment_attempt_id,order_id,business_status
+2026-12-01T09:00:00Z,ui,pay_clicked,attempt_001,order_100,
+2026-12-01T09:00:01Z,backend,attempt_created,attempt_001,order_100,initiated
+2026-12-01T09:00:02Z,provider,gateway_pending,attempt_001,order_100,pending
+2026-12-01T09:00:07Z,provider,payment_captured,attempt_001,order_100,captured
+2026-12-01T09:00:08Z,backend,capture_recorded,attempt_001,order_100,captured
+2026-12-01T09:00:15Z,backend,issuance_requested,attempt_001,order_100,issuance_pending
+2026-12-01T09:15:00Z,backend,issuance_still_pending,attempt_001,order_100,issuance_pending
+2026-12-01T09:16:00Z,support,customer_contacted,attempt_001,order_100,
+2026-12-01T09:20:00Z,provider,duplicate_payment_webhook,attempt_001,order_100,captured
+2026-12-01T09:22:00Z,backend,issuance_confirmed,attempt_001,order_100,issued
+2026-12-01T09:23:00Z,policy,document_customer_accessible,attempt_001,order_100,accessible

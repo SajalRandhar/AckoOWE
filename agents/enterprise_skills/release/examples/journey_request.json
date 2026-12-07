@@ -1,0 +1,12 @@
+{
+  "investigation_id": "inv_payments_001",
+  "intent": "Discover motor policy checkout-to-document payment journey including retry, callbacks, refund and issuance gap",
+  "sources": [
+    "github:pinned_sha",
+    "amplitude:tracking_plan",
+    "bigquery:jobs_metadata",
+    "payment-provider:simulated_events"
+  ],
+  "persona": "PM",
+  "mode": "shadow"
+}

@@ -1,0 +1,136 @@
+{
+  "graph_id": "owe_agentic_payment_investigation",
+  "graph_version": "1.0.0",
+  "kind": "agent-workflow",
+  "nodes": [
+    {
+      "id": "intent",
+      "label": "PM asks about payment failure",
+      "kind": "intent",
+      "status": "business_approved",
+      "evidence_refs": [
+        "brief://synthetic"
+      ]
+    },
+    {
+      "id": "discovery",
+      "label": "Journey discovery agent",
+      "kind": "agent",
+      "status": "as_coded",
+      "evidence_refs": [
+        "skill://owe-journey-discovery"
+      ]
+    },
+    {
+      "id": "rca",
+      "label": "RCA and data analyst",
+      "kind": "agent",
+      "status": "as_coded",
+      "evidence_refs": [
+        "skill://owe-root-cause-analysis"
+      ]
+    },
+    {
+      "id": "policy",
+      "label": "Action policy gate",
+      "kind": "guard",
+      "status": "business_approved",
+      "evidence_refs": [
+        "policy://synthetic/action_policy_v1"
+      ]
+    },
+    {
+      "id": "pr",
+      "label": "Create reviewable PR",
+      "kind": "action",
+      "status": "as_coded",
+      "evidence_refs": [
+        "tool://synthetic/git_pr"
+      ]
+    },
+    {
+      "id": "human",
+      "label": "Engineer approval",
+      "kind": "approval",
+      "status": "business_approved",
+      "evidence_refs": [
+        "policy://synthetic/reviewer"
+      ]
+    },
+    {
+      "id": "verify",
+      "label": "Verify customer outcome",
+      "kind": "verification",
+      "status": "business_approved",
+      "evidence_refs": [
+        "skill://owe-outcome-monitor"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "handoff_1",
+      "source": "intent",
+      "target": "discovery",
+      "label": "scope + auth",
+      "status": "business_approved",
+      "evidence_refs": [
+        "brief://synthetic"
+      ]
+    },
+    {
+      "id": "handoff_2",
+      "source": "discovery",
+      "target": "rca",
+      "label": "evidence references",
+      "status": "as_coded",
+      "evidence_refs": [
+        "skill://owe-journey-discovery"
+      ]
+    },
+    {
+      "id": "handoff_3",
+      "source": "rca",
+      "target": "policy",
+      "label": "proposed action",
+      "status": "as_coded",
+      "evidence_refs": [
+        "skill://owe-resolution-planner"
+      ]
+    },
+    {
+      "id": "handoff_4",
+      "source": "policy",
+      "target": "pr",
+      "label": "auto-draft approved",
+      "status": "business_approved",
+      "evidence_refs": [
+        "policy://synthetic/action_policy_v1"
+      ]
+    },
+    {
+      "id": "handoff_5",
+      "source": "pr",
+      "target": "human",
+      "label": "review before merge",
+      "status": "business_approved",
+      "evidence_refs": [
+        "policy://synthetic/reviewer"
+      ]
+    },
+    {
+      "id": "handoff_6",
+      "source": "human",
+      "target": "verify",
+      "label": "check actual outcome after deployment",
+      "status": "business_approved",
+      "evidence_refs": [
+        "policy://synthetic/reviewer"
+      ]
+    }
+  ],
+  "metadata": {
+    "synthetic": true,
+    "no_live_effects": true
+  }
+}

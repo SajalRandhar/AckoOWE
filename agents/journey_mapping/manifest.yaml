@@ -1,0 +1,17 @@
+id: journey_mapping
+version: git-mapper-4
+owner: OWE Engineering
+mode: deterministic
+input: core/contracts.py#IssueScope
+output: schemas/result.md
+toolkit:
+  - integrations/journey_sources.py#JourneySources.read
+scope: pinned, registered Git sources and labeled synthetic runtime extracts
+budget: at most 24 selected Python files per repository and 5 seconds per Git operation
+failure_mode: needs_sources if no matching evidence
+product_review:
+  version: product-journey-review-v1
+  skill: product-journey-mapper
+  renderer: agents/journey_mapping/product_mapper.py#build_review
+  additional_source: agents/journey_mapping/github_source.py#PinnedJourneySources.read
+  activation: disabled

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Owe Policy Authorization"
+  short_description: "An agent wants to use a tool, query data or cause a side effect."
+  default_prompt: "Use $owe-policy-authorization to an agent wants to use a tool, query data or cause a side effect."

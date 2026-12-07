@@ -1,0 +1,145 @@
+{
+  "schema_version": 1,
+  "id": "table:central_kyc_prod_silver.ckyc_details",
+  "kind": "table",
+  "ref": "central_kyc_prod_silver.ckyc_details",
+  "title": "ckyc details",
+  "description": "",
+  "lob": [],
+  "tags": [],
+  "layer": "silver",
+  "status": "observed",
+  "proves": [],
+  "facts": {
+    "columns": [
+      {
+        "column": "id",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "status",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "created_at",
+        "type": "TIMESTAMP",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "updated_at",
+        "type": "TIMESTAMP",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "_PARTITIONTIME",
+        "type": "TIMESTAMP",
+        "partition": true,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      }
+    ],
+    "partition_column": "_PARTITIONTIME",
+    "clustering": [],
+    "time_columns": [
+      "created_at",
+      "updated_at"
+    ],
+    "status_columns": [
+      "status"
+    ],
+    "key_columns": [
+      "id"
+    ],
+    "pii_columns": [],
+    "row_count": 5200000,
+    "size_gb": 2.6,
+    "last_modified": "2026-12-06 05:40:12",
+    "status_values": {
+      "status": [
+        {
+          "value": "CHARGED",
+          "n": 182330
+        },
+        {
+          "value": "PENDING_VBV",
+          "n": 22301
+        },
+        {
+          "value": "AUTHORIZATION_FAILED",
+          "n": 9120
+        },
+        {
+          "value": "AUTO_REFUNDED",
+          "n": 1220
+        }
+      ]
+    },
+    "profile_bytes": {
+      "status": 167772160
+    }
+  },
+  "usage": {
+    "readers_7d": 21,
+    "queries_7d": 137,
+    "last_read": "2026-12-06 11:01:02"
+  },
+  "caveats": [],
+  "owners": [],
+  "comments": [],
+  "provenance": {
+    "first_seen": "2026-12-06T13:25:31Z",
+    "last_verified": "2026-12-07T10:11:07Z",
+    "verified_by": "source-discovery agent",
+    "cases": [
+      "c261206-0dd767",
+      "c261207-21ea1a"
+    ],
+    "evidence": [
+      {
+        "what": "schema",
+        "sql": "SELECT c.column_name AS column, c.data_type, c.is_partitioning_column = 'YES' AS is_partition,\n       c.clustering_ordinal_position AS cluster_pos, d.description\nFROM `storm-wall-185017.central_kyc_prod_silver.INFORMATION_SCHEMA.COLUMNS` c\nLEFT JOIN `storm-wall-185017.central_kyc_prod_silver.INFORMATION_SCHEMA.COLUMN_FIELD_PATHS` d\n  ON d.table_name = c.table_name AND d.field_path = c.column_name\nWHERE c.table_name = 'ckyc_details' ORDER BY c.ordinal_position",
+        "at": "2026-12-06T13:25:31Z",
+        "case": "c261206-0dd767"
+      },
+      {
+        "what": "profile status",
+        "sql": "SELECT CAST(status AS STRING) AS value, COUNT(*) AS n\nFROM `storm-wall-185017.central_kyc_prod_silver.ckyc_details` WHERE _PARTITIONTIME >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 7 DAY)\nGROUP BY value ORDER BY n DESC LIMIT 40",
+        "at": "2026-12-07T10:10:11Z",
+        "case": "c261207-21ea1a"
+      }
+    ]
+  },
+  "ttl_days": 7,
+  "history": [
+    {
+      "at": "2026-12-06T13:25:31Z",
+      "by": "source-discovery agent",
+      "change": "facts.columns, facts.partition_column, facts.clustering, facts.time_columns, facts.status_columns, facts.key_columns, facts.pii_columns, facts.row_count, facts.size_gb, facts.last_modified, layer"
+    },
+    {
+      "at": "2026-12-07T10:10:11Z",
+      "by": "source-discovery agent",
+      "change": "facts.status_values, facts.profile_bytes"
+    },
+    {
+      "at": "2026-12-07T10:11:07Z",
+      "by": "source-discovery agent",
+      "change": "usage"
+    }
+  ]
+}

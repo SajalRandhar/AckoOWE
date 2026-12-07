@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "id": "table:Stage.payinservice_payment",
+  "kind": "table",
+  "ref": "Stage.payinservice_payment",
+  "title": "payinservice payment",
+  "description": "",
+  "lob": [],
+  "tags": [
+    "knowledge-pack",
+    "payments"
+  ],
+  "layer": null,
+  "status": "candidate",
+  "proves": [],
+  "facts": {
+    "observations": [
+      "Earlier candidate; payinservice_silver.payment_flat is the richer silver table (statuses, webhook_status, pg, method)."
+    ],
+    "trust": "candidate"
+  },
+  "usage": {},
+  "caveats": [],
+  "owners": [],
+  "comments": [],
+  "provenance": {
+    "first_seen": "2026-12-06T13:08:39Z",
+    "last_verified": "2026-12-06T13:08:39Z",
+    "verified_by": "knowledge pack 2026-12-05",
+    "cases": [],
+    "evidence": [
+      {
+        "what": "knowledge pack 2026-12-05",
+        "source_id": "payin.legacy_stage",
+        "at": "2026-12-06T13:08:39Z",
+        "case": null
+      }
+    ]
+  },
+  "ttl_days": 7,
+  "history": [
+    {
+      "at": "2026-12-06T13:08:39Z",
+      "by": "knowledge pack 2026-12-05",
+      "change": "facts.observations, facts.trust, status\u2192candidate, tags"
+    }
+  ]
+}

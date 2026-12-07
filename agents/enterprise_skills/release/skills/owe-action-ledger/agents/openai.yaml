@@ -1,0 +1,4 @@
+interface:
+  display_name: "Owe Action Ledger"
+  short_description: "Any automated or human-initiated action is proposed, attempted or completed."
+  default_prompt: "Use $owe-action-ledger to any automated or human-initiated action is proposed, attempted or completed."

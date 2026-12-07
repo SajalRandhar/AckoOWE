@@ -1,0 +1,5 @@
+[
+  {"id": "upi-dead-end", "expect": {"state": "payment.captured", "signature": "payment.captured|payment_method=upi_intent", "class": "code_defect", "root_cause_fn": "on_upi_webhook"}},
+  {"id": "pdf-timeout", "expect": {"state": "policy.issued", "signature": "policy.issued|error=TimeoutError in generate_pdf()", "segment": "add_ons=2+", "class": "code_defect", "root_cause_error": "TimeoutError"}},
+  {"id": "kyc-exception", "expect": {"state": "policy.issuance_blocked", "signature": "policy.issuance_blocked|kyc_status=mismatch", "class": "operational"}}
+]

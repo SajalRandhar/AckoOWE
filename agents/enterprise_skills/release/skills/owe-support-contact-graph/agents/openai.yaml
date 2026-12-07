@@ -1,0 +1,4 @@
+interface:
+  display_name: "Owe Support Contact Graph"
+  short_description: "Freshdesk merges, calls and chats obscure distinct customer problems."
+  default_prompt: "Use $owe-support-contact-graph to freshdesk merges, calls and chats obscure distinct customer problems."

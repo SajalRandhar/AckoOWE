@@ -1,0 +1,32 @@
+{
+  "version": "support-journey-demo-1",
+  "observations": [
+    ["demo-claim-status", "claim.status_requested", "Claim timeline events", "claim-status-001"],
+    ["demo-claim-status", "claim.status_loaded", "Claims database extract", "motor-claim-001"],
+    ["demo-renewal-change", "renewal.quote_requested", "Renewal events", "renewal-request-001"],
+    ["demo-renewal-change", "renewal.coverage_loaded", "Renewal offers extract", "renewal-offer-001"],
+    ["demo-renewal-change", "renewal.quote_available", "Rating events", "renewal-rating-001"],
+    ["demo-refund-pending", "refund.requested", "Payments database extract", "refund-request-001"],
+    ["demo-refund-failed", "refund.requested", "Payments database extract", "refund-request-002"],
+    ["demo-refund-failed", "refund.failed", "Gateway refund extract", "refund-rejection-002"],
+    ["demo-policy-correction", "correction.request_received", "Policy servicing events", "correction-request-001"],
+    ["demo-policy-correction", "correction.endorsement_recorded", "Endorsement service extract", "endorsement-001"],
+    ["demo-health-documents", "documents.received", "Claim upload events", "health-upload-001"],
+    ["demo-health-documents", "documents.matched_to_claim", "Health claims extract", "health-document-001"],
+    ["demo-health-cashless", "cashless.request_received", "Preauthorization intake events", "cashless-request-001"],
+    ["demo-travel-change", "travel.change_requested", "Travel policy servicing events", "travel-change-001"],
+    ["demo-travel-change", "travel.endorsement_issued", "Travel endorsement extract", "travel-endorsement-001"],
+    ["demo-unknown-motor", "support.ticket_received", "Support intake extract", "support-intake-001"],
+    ["demo-unknown-motor", "support.reason_checked", "Support classification events", "triage-review-001"]
+  ],
+  "calls": [
+    ["demo-claim-status", "demo-call-claim-status", "Customer asked for a claim status update."],
+    ["demo-renewal-change", "demo-call-renewal", "Customer asked why the renewal coverage had changed."],
+    ["demo-refund-pending", "demo-call-refund", "Customer reported waiting for a refund to reach their payment method."],
+    ["demo-policy-correction", "demo-call-correction", "Customer requested a correction to the policy details."],
+    ["demo-health-documents", "demo-call-health-documents", "Customer reported that documents were requested again."],
+    ["demo-health-cashless", "demo-call-cashless", "Customer asked whether cashless treatment was approved."],
+    ["demo-travel-change", "demo-call-travel", "Customer requested a change to their travel policy."],
+    ["demo-unknown-motor", "demo-call-unclassified", "The support report does not identify the affected customer journey."]
+  ]
+}

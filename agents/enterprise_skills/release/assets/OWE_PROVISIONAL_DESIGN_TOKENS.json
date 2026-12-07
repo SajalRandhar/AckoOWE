@@ -1,0 +1,54 @@
+{
+  "status": "PROVISIONAL_NOT_ACKO_BRAND",
+  "type": "owe-semantic-ui-token-sample",
+  "themes": {
+    "light": {
+      "surface": "#FFFFFF",
+      "surface_muted": "#F5F7FA",
+      "text": "#17202A",
+      "text_secondary": "#526071",
+      "focus": "#245EC7",
+      "border": "#CAD3DD",
+      "unknown": "#667085",
+      "danger": "#B42318",
+      "success": "#18794E"
+    },
+    "dark": {
+      "surface": "#111827",
+      "surface_muted": "#1F2937",
+      "text": "#F9FAFB",
+      "text_secondary": "#C3CBD7",
+      "focus": "#91BCFF",
+      "border": "#475467",
+      "unknown": "#B7C0CB",
+      "danger": "#FCA5A5",
+      "success": "#86E4AD"
+    }
+  },
+  "tokens": {
+    "spacing": [
+      4,
+      8,
+      12,
+      16,
+      24,
+      32,
+      48
+    ],
+    "radius": [
+      4,
+      8,
+      12,
+      16
+    ],
+    "font_sizes_px": [
+      12,
+      14,
+      16,
+      20,
+      24,
+      30
+    ]
+  },
+  "rule": "Never use color as only status indicator"
+}

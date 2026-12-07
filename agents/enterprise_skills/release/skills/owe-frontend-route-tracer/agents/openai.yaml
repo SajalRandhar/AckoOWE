@@ -1,0 +1,4 @@
+interface:
+  display_name: "Owe Frontend Route Tracer"
+  short_description: "Map UI navigation and click-to-service calls for a product surface."
+  default_prompt: "Use $owe-frontend-route-tracer to map UI navigation and click-to-service calls for a product surface."

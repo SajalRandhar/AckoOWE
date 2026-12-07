@@ -1,0 +1,4 @@
+interface:
+  display_name: "Owe Api Contract Mapper"
+  short_description: "Trace synchronous and asynchronous service contract dependencies."
+  default_prompt: "Use $owe-api-contract-mapper to trace synchronous and asynchronous service contract dependencies."

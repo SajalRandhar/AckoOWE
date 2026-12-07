@@ -1,0 +1,27 @@
+[
+  {
+    "table_schema": "Stage",
+    "table_name": "ackore_proposal",
+    "table_type": "TABLE"
+  },
+  {
+    "table_schema": "Stage",
+    "table_name": "payinservice_payment",
+    "table_type": "TABLE"
+  },
+  {
+    "table_schema": "Stage",
+    "table_name": "ackore_policy",
+    "table_type": "TABLE"
+  },
+  {
+    "table_schema": "Stage",
+    "table_name": "ackore_policy_refund",
+    "table_type": "TABLE"
+  },
+  {
+    "table_schema": "acko_readonly_replica_silver",
+    "table_name": "ackore_policy",
+    "table_type": "TABLE"
+  }
+]

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Api Sequence Timeline"
+  short_description: "Generate sequence and timing diagrams linking UI, API, queue, webhooks, dat"
+  default_prompt: "Apply owe-api-sequence-timeline to the current authorized investigation and return evidence-backed artifacts."

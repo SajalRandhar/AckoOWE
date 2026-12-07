@@ -1,0 +1,5 @@
+[
+  {"id": "doer-first", "expect": {"state": "payment.captured", "executor": "doer", "action": "republish_issuance_request"}},
+  {"id": "exception-to-human", "expect": {"state": "policy.issuance_blocked", "executor": "human", "team": "Policy Operations"}},
+  {"id": "doer-exhausted-to-human", "expect": {"after_doer_failures": 2, "executor": "human", "action": "escalated_recovery"}}
+]

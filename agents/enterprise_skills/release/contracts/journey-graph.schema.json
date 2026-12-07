@@ -1,0 +1,40 @@
+{
+  "type": "object",
+  "required": [
+    "journey_id",
+    "graph_version",
+    "nodes",
+    "edges",
+    "discovery_status"
+  ],
+  "properties": {
+    "journey_id": {
+      "type": "string"
+    },
+    "graph_version": {
+      "type": "string"
+    },
+    "nodes": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "edges": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "discovery_status": {
+      "enum": [
+        "draft",
+        "technical_reviewed",
+        "business_approved",
+        "retired"
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false
+}

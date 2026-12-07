@@ -1,0 +1,4 @@
+interface:
+  display_name: "Owe Journey Drift Detection"
+  short_description: "A release or new data suggests behavior diverged from approved journey."
+  default_prompt: "Use $owe-journey-drift-detection to a release or new data suggests behavior diverged from approved journey."

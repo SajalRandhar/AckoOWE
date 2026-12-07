@@ -1,0 +1,5 @@
+[
+  {"id": "blocks-without-approval", "expect": {"ok": false, "error_contains": "approval"}},
+  {"id": "blocks-missing-sla", "expect": {"ok": false, "error_contains": "SLA"}},
+  {"id": "publishes-approved-draft", "expect": {"ok": true, "version": "v1"}}
+]

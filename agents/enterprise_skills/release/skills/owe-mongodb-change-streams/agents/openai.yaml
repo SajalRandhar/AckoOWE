@@ -1,0 +1,4 @@
+interface:
+  display_name: "Owe Mongodb Change Streams"
+  short_description: "MongoDB document updates reveal journey state shifts."
+  default_prompt: "Use $owe-mongodb-change-streams to mongoDB document updates reveal journey state shifts."

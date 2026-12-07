@@ -1,0 +1,1 @@
+-- BLOCKED REVIEW SCAFFOLD: no event timestamp pairs have been validated for this customer journey. Do not infer edge durations from updated_on snapshots.

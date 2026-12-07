@@ -1,0 +1,4 @@
+interface:
+  display_name: "Owe Human Approval"
+  short_description: "OWE prepares an action requiring responsible human judgment."
+  default_prompt: "Use $owe-human-approval to oWE prepares an action requiring responsible human judgment."

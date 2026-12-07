@@ -1,0 +1,4 @@
+interface:
+  display_name: "Owe Event Correlation"
+  short_description: "Join UI, API, queue, payment, DB and support events into the same journey."
+  default_prompt: "Use $owe-event-correlation to join UI, API, queue, payment, DB and support events into the same journey."

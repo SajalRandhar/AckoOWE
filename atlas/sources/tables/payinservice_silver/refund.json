@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "id": "table:payinservice_silver.refund",
+  "kind": "table",
+  "ref": "payinservice_silver.refund",
+  "title": "refund",
+  "description": "one row per refund",
+  "lob": [],
+  "tags": [
+    "knowledge-pack",
+    "payments"
+  ],
+  "layer": null,
+  "status": "candidate",
+  "proves": [
+    {
+      "state": "refund.initiated",
+      "how": "row exists",
+      "confidence": 0.8,
+      "case": null,
+      "at": "2026-12-06T13:08:39Z"
+    },
+    {
+      "state": "refund.settled",
+      "how": "arn present",
+      "confidence": 0.8,
+      "case": null,
+      "at": "2026-12-06T13:08:39Z"
+    }
+  ],
+  "facts": {
+    "partition_column": "updated_on",
+    "row_count": 501047,
+    "grain": "one row per refund",
+    "key_columns": [
+      "id",
+      "payment_id",
+      "parent_refund_id",
+      "pg_payment_id"
+    ],
+    "observations": [
+      "arn (acquirer reference number) is the settlement proof: a refund without an ARN is initiated, not settled."
+    ],
+    "trust": "system_of_record"
+  },
+  "usage": {},
+  "caveats": [],
+  "owners": [],
+  "comments": [],
+  "provenance": {
+    "first_seen": "2026-12-06T13:08:39Z",
+    "last_verified": "2026-12-06T13:08:39Z",
+    "verified_by": "knowledge pack 2026-12-05",
+    "cases": [],
+    "evidence": [
+      {
+        "what": "knowledge pack 2026-12-05",
+        "source_id": "payin.refund",
+        "at": "2026-12-06T13:08:39Z",
+        "case": null
+      }
+    ]
+  },
+  "ttl_days": 7,
+  "history": [
+    {
+      "at": "2026-12-06T13:08:39Z",
+      "by": "knowledge pack 2026-12-05",
+      "change": "facts.partition_column, facts.row_count, facts.grain, facts.key_columns, facts.observations, facts.trust, status\u2192candidate, description, tags, proves refund.initiated, proves refund.settled"
+    }
+  ]
+}

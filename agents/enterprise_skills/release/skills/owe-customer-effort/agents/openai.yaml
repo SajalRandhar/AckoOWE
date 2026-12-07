@@ -1,0 +1,4 @@
+interface:
+  display_name: "Owe Customer Effort"
+  short_description: "Support ticket SLA looks good while customer repeatedly chases."
+  default_prompt: "Use $owe-customer-effort to support ticket SLA looks good while customer repeatedly chases."

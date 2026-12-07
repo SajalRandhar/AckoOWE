@@ -1,0 +1,1 @@
+-- BLOCKED REVIEW SCAFFOLD: payment capture, fulfillment evidence, compensation amount coverage and settlement authority are not joined or validated. No promise classification query was submitted.

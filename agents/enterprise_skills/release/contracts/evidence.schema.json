@@ -1,0 +1,35 @@
+{
+  "type": "object",
+  "required": [
+    "claim_id",
+    "classification",
+    "source_ref",
+    "source_version",
+    "recorded_at"
+  ],
+  "properties": {
+    "claim_id": {
+      "type": "string"
+    },
+    "classification": {
+      "enum": [
+        "code_verified",
+        "runtime_observed",
+        "business_approved",
+        "inferred",
+        "unknown"
+      ]
+    },
+    "source_ref": {
+      "type": "string"
+    },
+    "source_version": {
+      "type": "string"
+    },
+    "recorded_at": {
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false
+}

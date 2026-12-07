@@ -1,0 +1,4 @@
+interface:
+  display_name: "Owe Issue Taxonomy"
+  short_description: "Classify mixed customer symptoms and backend failures consistently."
+  default_prompt: "Use $owe-issue-taxonomy to classify mixed customer symptoms and backend failures consistently."

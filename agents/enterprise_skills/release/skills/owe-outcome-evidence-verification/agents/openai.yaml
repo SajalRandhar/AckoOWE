@@ -1,0 +1,4 @@
+interface:
+  display_name: "Owe Outcome Evidence Verification"
+  short_description: "A fix or case says completed but OWE must prove the customer outcome."
+  default_prompt: "Use $owe-outcome-evidence-verification to a fix or case says completed but OWE must prove the customer outcome."

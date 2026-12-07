@@ -1,0 +1,572 @@
+{
+  "schema_version": 1,
+  "id": "table:central_kyc_prod_silver.kyc_request_flat",
+  "kind": "table",
+  "ref": "central_kyc_prod_silver.kyc_request_flat",
+  "title": "kyc request flat",
+  "description": "KYC complete only when kyc_request_flat.status = SUCCESS.",
+  "lob": [
+    "auto",
+    "health"
+  ],
+  "tags": [
+    "auto",
+    "decision",
+    "health",
+    "kyc",
+    "proposal",
+    "silver"
+  ],
+  "layer": "silver",
+  "status": "candidate",
+  "proves": [
+    {
+      "state": "kyc.decided",
+      "how": "status = 'REJECTED' AND kyc_purpose = 'PROPOSAL'. Time column updated_on. Enum comment says ops rejected after manual review. 7-day volume 235. The provider callback in kyc-service does not set REJECTED.",
+      "key": "reference_id",
+      "confidence": 0.6,
+      "case": "c261206-0dd767",
+      "at": "2026-12-06T13:26:29Z"
+    },
+    {
+      "state": "kyc.verified",
+      "how": "status = 'SUCCESS' and kyc_purpose = 'PROPOSAL' on updated_on (partition updated_on). PARTIAL_SUCCESS is not verified.",
+      "key": "reference_id",
+      "confidence": 0.74,
+      "case": "c261207-617c79",
+      "at": "2026-12-07T07:16:06Z"
+    },
+    {
+      "state": "kyc.initiated",
+      "how": "status = 'INITIATED' (code: customer redirected to the provider). CREATED means the request exists but KYC has not started. Time column updated_on; partition updated_on. kyc_purpose = 'PROPOSAL' excludes endorsements but is not a LOB.",
+      "key": "reference_id",
+      "confidence": 0.7,
+      "case": "c261207-21ea1a",
+      "at": "2026-12-07T10:10:54Z"
+    },
+    {
+      "state": "kyc.approved",
+      "how": "status = 'SUCCESS' on updated_on. Code sets SUCCESS only when match_score >= 0.8 and documents_ok, then publishes kyc.verified on reference_id. PARTIAL_SUCCESS is identity matched with document pending and is NOT complete. REJECTED is an ops rejection, not approval.",
+      "key": "reference_id",
+      "confidence": 0.76,
+      "case": "c261207-21ea1a",
+      "at": "2026-12-07T10:10:54Z"
+    }
+  ],
+  "facts": {
+    "columns": [
+      {
+        "column": "_link",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "tenant_id",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "document_group_id",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "status",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "id",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "input_name",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": true,
+        "description": null
+      },
+      {
+        "column": "config_id",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "phone_hashed",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": true,
+        "description": null
+      },
+      {
+        "column": "updated_on",
+        "type": "TIMESTAMP",
+        "partition": true,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "kyc_id",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "name",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": true,
+        "description": null
+      },
+      {
+        "column": "created_on",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "kyc_purpose",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "meta_data",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": true,
+        "description": null
+      },
+      {
+        "column": "dob",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": true,
+        "description": null
+      },
+      {
+        "column": "user_id",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "pan",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": true,
+        "description": null
+      },
+      {
+        "column": "reference_id",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "phone",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": true,
+        "description": null
+      },
+      {
+        "column": "created_for",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "combine_id",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "reuse_existing_kyc",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      }
+    ],
+    "partition_column": "updated_on",
+    "clustering": [],
+    "time_columns": [
+      "updated_on",
+      "created_on"
+    ],
+    "status_columns": [
+      "status"
+    ],
+    "key_columns": [
+      "tenant_id",
+      "document_group_id",
+      "id",
+      "config_id",
+      "kyc_id",
+      "user_id",
+      "reference_id",
+      "combine_id"
+    ],
+    "pii_columns": [
+      "input_name",
+      "phone_hashed",
+      "name",
+      "meta_data",
+      "dob",
+      "pan",
+      "phone"
+    ],
+    "row_count": 8136698,
+    "size_gb": 4.07,
+    "last_modified": "2026-12-06 05:40:12",
+    "status_values": {
+      "status": [
+        {
+          "value": "SUCCESS",
+          "n": 50608
+        },
+        {
+          "value": "PARTIAL_SUCCESS",
+          "n": 6358
+        },
+        {
+          "value": "FAILED",
+          "n": 4657
+        },
+        {
+          "value": "CREATED",
+          "n": 4461
+        },
+        {
+          "value": "INITIATED",
+          "n": 4222
+        },
+        {
+          "value": "REJECTED",
+          "n": 235
+        },
+        {
+          "value": "VERIFICATION_PENDING",
+          "n": 2
+        }
+      ],
+      "kyc_purpose": [
+        {
+          "value": "PROPOSAL",
+          "n": 61102
+        },
+        {
+          "value": "ENDORSEMENT",
+          "n": 9440
+        }
+      ],
+      "created_for": [
+        {
+          "value": "UNKNOWN",
+          "n": 1
+        }
+      ],
+      "tenant_id": [
+        {
+          "value": "UNKNOWN",
+          "n": 1
+        }
+      ],
+      "config_id": [
+        {
+          "value": "UNKNOWN",
+          "n": 1
+        }
+      ]
+    },
+    "profile_bytes": {
+      "status": 167772160,
+      "kyc_purpose": 167772160,
+      "created_for": 167772160,
+      "tenant_id": 167772160,
+      "config_id": 167772160
+    },
+    "latest_event": "2026-12-06 11:02:44",
+    "rows_7d": 412330,
+    "freshness_column": "updated_on"
+  },
+  "usage": {
+    "readers_7d": 6,
+    "queries_7d": 737,
+    "last_read": "2026-12-06 11:01:02"
+  },
+  "caveats": [
+    "7-day counts: INITIATED 4222, CREATED 4461, SUCCESS 50608.",
+    "Cannot scope to health retail.",
+    "Code writes central_kyc_prod.kyc_request; this silver flat is the analytical copy.",
+    "Customers already in SUCCESS/REJECTED/FAILED are not in this predicate even if they started KYC.",
+    "Demo code writes central_kyc_prod.kyc_request; silver flat is the queryable copy.",
+    "Do not treat PARTIAL_SUCCESS or VERIFICATION_PENDING as approved.",
+    "Does not prove a manual-review queue row existed before rejection.",
+    "FAILED (4657/7d) is provider match failure, not ops approved/rejected.",
+    "Gold fact_kyc_request status profile returned Juspay-like values (CHARGED/PENDING_VBV) and must not be used.",
+    "Live as of 2026-12-06 11:02:44 (412330 rows/7d), but that freshness figure matched other tables exactly.",
+    "No Segment kyc_approved or kyc.verified event table was found.",
+    "No health/LOB column proven. tenant_id and created_for profiles returned UNKNOWN.",
+    "No tenant, config, or lob value identifies health retail (profiles were UNKNOWN).",
+    "Not scoped to health retail.",
+    "Not scoped to health.",
+    "PARTIAL_SUCCESS (6358/7d) is document-pending and not a decision.",
+    "Writer of REJECTED is not in the bundled kyc-service callback.",
+    "created_on is STRING; use updated_on for time.",
+    "kyc_history status vocabulary was payment-like (CHARGED, PENDING_VBV) and must not be used to reconstruct prior KYC states.",
+    "kyc_purpose is PROPOSAL vs ENDORSEMENT, not LOB, so auto cannot be filtered here.",
+    "reference_id is the code join key but is not proven equal to a health proposal_id.",
+    "reference_id is the only business key, and code does not say it equals proposal_id or order_id.",
+    "user_id exists but auto_ackore_silver.policy has no user_id."
+  ],
+  "owners": [],
+  "comments": [],
+  "provenance": {
+    "first_seen": "2026-12-06T13:23:17Z",
+    "last_verified": "2026-12-07T10:11:07Z",
+    "verified_by": "source-discovery agent",
+    "cases": [
+      "c261206-0dd767",
+      "c261207-617c79",
+      "c261207-21ea1a"
+    ],
+    "evidence": [
+      {
+        "what": "profile created_for",
+        "sql": "SELECT CAST(created_for AS STRING) AS value, COUNT(*) AS n\nFROM `storm-wall-185017.central_kyc_prod_silver.kyc_request_flat` WHERE updated_on >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 7 DAY)\nGROUP BY value ORDER BY n DESC LIMIT 40",
+        "at": "2026-12-06T13:23:30Z",
+        "case": "c261206-0dd767"
+      },
+      {
+        "what": "profile tenant_id",
+        "sql": "SELECT CAST(tenant_id AS STRING) AS value, COUNT(*) AS n\nFROM `storm-wall-185017.central_kyc_prod_silver.kyc_request_flat` WHERE updated_on >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 7 DAY)\nGROUP BY value ORDER BY n DESC LIMIT 40",
+        "at": "2026-12-06T13:23:35Z",
+        "case": "c261206-0dd767"
+      },
+      {
+        "what": "profile config_id",
+        "sql": "SELECT CAST(config_id AS STRING) AS value, COUNT(*) AS n\nFROM `storm-wall-185017.central_kyc_prod_silver.kyc_request_flat` WHERE updated_on >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 7 DAY)\nGROUP BY value ORDER BY n DESC LIMIT 40",
+        "at": "2026-12-06T13:23:35Z",
+        "case": "c261206-0dd767"
+      },
+      {
+        "what": "freshness",
+        "sql": "SELECT MAX(updated_on) AS latest, COUNT(*) AS rows_7d\nFROM `storm-wall-185017.central_kyc_prod_silver.kyc_request_flat` WHERE updated_on >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 7 DAY)",
+        "at": "2026-12-06T13:24:45Z",
+        "case": "c261206-0dd767"
+      },
+      {
+        "what": "proves kyc.initiated",
+        "steps": [
+          37,
+          49,
+          51,
+          76,
+          82,
+          85,
+          128
+        ],
+        "at": "2026-12-06T13:26:29Z",
+        "case": "c261206-0dd767"
+      },
+      {
+        "what": "proves kyc.decided",
+        "steps": [
+          37,
+          49,
+          51,
+          85,
+          142
+        ],
+        "at": "2026-12-06T13:26:29Z",
+        "case": "c261206-0dd767"
+      },
+      {
+        "what": "proves kyc.decided",
+        "steps": [
+          49,
+          51,
+          85,
+          92,
+          142
+        ],
+        "at": "2026-12-06T13:26:29Z",
+        "case": "c261206-0dd767"
+      },
+      {
+        "what": "freshness",
+        "sql": "SELECT MAX(updated_on) AS latest, COUNT(*) AS rows_7d\nFROM `storm-wall-185017.central_kyc_prod_silver.kyc_request_flat` WHERE updated_on >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 7 DAY)",
+        "at": "2026-12-06T13:31:54Z",
+        "case": "c261206-0dd767"
+      },
+      {
+        "what": "proves kyc.verified",
+        "steps": [
+          41,
+          67,
+          83,
+          103,
+          110
+        ],
+        "at": "2026-12-07T07:16:06Z",
+        "case": "c261207-617c79"
+      },
+      {
+        "what": "freshness",
+        "sql": "SELECT MAX(updated_on) AS latest, COUNT(*) AS rows_7d\nFROM `storm-wall-185017.central_kyc_prod_silver.kyc_request_flat` WHERE updated_on >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 7 DAY)",
+        "at": "2026-12-07T10:09:36Z",
+        "case": "c261207-21ea1a"
+      },
+      {
+        "what": "proves kyc.initiated",
+        "steps": [
+          49,
+          52,
+          70,
+          94,
+          133
+        ],
+        "at": "2026-12-07T10:10:54Z",
+        "case": "c261207-21ea1a"
+      },
+      {
+        "what": "proves kyc.approved",
+        "steps": [
+          52,
+          133,
+          94
+        ],
+        "at": "2026-12-07T10:10:54Z",
+        "case": "c261207-21ea1a"
+      }
+    ]
+  },
+  "ttl_days": 7,
+  "history": [
+    {
+      "at": "2026-12-06T13:23:17Z",
+      "by": "source-discovery agent",
+      "change": "facts.columns, facts.partition_column, facts.clustering, facts.time_columns, facts.status_columns, facts.key_columns, facts.pii_columns, facts.row_count, facts.size_gb, facts.last_modified, layer"
+    },
+    {
+      "at": "2026-12-06T13:23:30Z",
+      "by": "source-discovery agent",
+      "change": "facts.status_values, facts.profile_bytes"
+    },
+    {
+      "at": "2026-12-06T13:23:30Z",
+      "by": "source-discovery agent",
+      "change": "facts.status_values, facts.profile_bytes"
+    },
+    {
+      "at": "2026-12-06T13:23:30Z",
+      "by": "source-discovery agent",
+      "change": "facts.status_values, facts.profile_bytes"
+    },
+    {
+      "at": "2026-12-06T13:23:35Z",
+      "by": "source-discovery agent",
+      "change": "facts.status_values, facts.profile_bytes"
+    },
+    {
+      "at": "2026-12-06T13:23:35Z",
+      "by": "source-discovery agent",
+      "change": "facts.status_values, facts.profile_bytes"
+    },
+    {
+      "at": "2026-12-06T13:24:45Z",
+      "by": "source-discovery agent",
+      "change": "facts.latest_event, facts.rows_7d, facts.freshness_column"
+    },
+    {
+      "at": "2026-12-06T13:26:29Z",
+      "by": "source-discovery agent",
+      "change": "status\u2192candidate, description, tags, lob, caveats, proves kyc.initiated"
+    },
+    {
+      "at": "2026-12-06T13:26:29Z",
+      "by": "source-discovery agent",
+      "change": "description, tags, caveats, proves kyc.decided"
+    },
+    {
+      "at": "2026-12-06T13:26:29Z",
+      "by": "source-discovery agent",
+      "change": "description, caveats, proves kyc.decided"
+    },
+    {
+      "at": "2026-12-06T13:26:38Z",
+      "by": "source-discovery agent",
+      "change": "usage"
+    },
+    {
+      "at": "2026-12-07T07:16:06Z",
+      "by": "source-discovery agent",
+      "change": "description, tags, lob, caveats, proves kyc.verified"
+    },
+    {
+      "at": "2026-12-07T07:16:16Z",
+      "by": "source-discovery agent",
+      "change": "usage"
+    },
+    {
+      "at": "2026-12-07T10:10:54Z",
+      "by": "source-discovery agent",
+      "change": "description, tags, caveats, proves kyc.initiated"
+    },
+    {
+      "at": "2026-12-07T10:10:54Z",
+      "by": "source-discovery agent",
+      "change": "description, caveats, proves kyc.approved"
+    },
+    {
+      "at": "2026-12-07T10:11:07Z",
+      "by": "source-discovery agent",
+      "change": "usage"
+    }
+  ]
+}

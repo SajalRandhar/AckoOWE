@@ -1,0 +1,4 @@
+interface:
+  display_name: "Owe Warehouse Job Patterns"
+  short_description: "An analyst supplies a table of GBQ jobs, query fingerprints and user/job patterns."
+  default_prompt: "Use $owe-warehouse-job-patterns to an analyst supplies a table of GBQ jobs, query fingerprints and user/job patterns."

@@ -1,0 +1,12 @@
+id: trace_conversation
+version: 1.2.0
+owner: OWE Engineering
+mode: model-assisted
+input: README.md#contract
+output: README.md#contract
+toolkit:
+  - core/model_access.py#ModelAccess.complete
+  - integrations/trace_code.py#inspect_checkout
+scope: Employee-owned Trace, supplied code or approved Git excerpts, and recent turns from the same run
+budget: One model call, 40 state references, one attachment and up to four Git excerpts per turn
+failure_mode: Persist the question and mark the reply unavailable if the output cannot be validated

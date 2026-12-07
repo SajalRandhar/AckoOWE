@@ -1,0 +1,4 @@
+interface:
+  display_name: "Persona Workspace Experience"
+  short_description: "Compose role-aware PM, design, engineering, support, brand and leadership w"
+  default_prompt: "Apply owe-persona-workspace-experience to the current authorized investigation and return evidence-backed artifacts."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Owe Investigation Router"
+  short_description: "A user asks OWE to investigate a product experience or operational anomaly."
+  default_prompt: "Use $owe-investigation-router to a user asks OWE to investigate a product experience or operational anomaly."

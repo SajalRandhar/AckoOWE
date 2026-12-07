@@ -1,0 +1,4 @@
+interface:
+  display_name: "Owe Communications Agent"
+  short_description: "A human or customer needs a timely accurate communication."
+  default_prompt: "Use $owe-communications-agent to a human or customer needs a timely accurate communication."

@@ -1,0 +1,113 @@
+{
+  "graph_id": "synthetic_motor_payment",
+  "graph_version": "1.0.0",
+  "kind": "customer-statechart",
+  "nodes": [
+    {
+      "id": "click_pay",
+      "label": "Customer clicks Pay",
+      "kind": "ui",
+      "status": "as_observed",
+      "evidence_refs": [
+        "event://synthetic/pay_click"
+      ]
+    },
+    {
+      "id": "attempt_created",
+      "label": "Attempt created",
+      "kind": "api",
+      "status": "as_coded",
+      "evidence_refs": [
+        "git://synthetic/payments/handler@v1"
+      ]
+    },
+    {
+      "id": "pending",
+      "label": "Awaiting gateway callback",
+      "kind": "state",
+      "status": "as_observed",
+      "evidence_refs": [
+        "db://synthetic/payment_attempt_1"
+      ]
+    },
+    {
+      "id": "captured",
+      "label": "Funds captured",
+      "kind": "business-state",
+      "status": "as_observed",
+      "evidence_refs": [
+        "provider://synthetic/capture_1"
+      ]
+    },
+    {
+      "id": "policy_issued",
+      "label": "Policy issuance expected (not confirmed)",
+      "kind": "approved-obligation",
+      "status": "business_approved",
+      "evidence_refs": [
+        "policy://synthetic/issuance_rule_v1"
+      ]
+    },
+    {
+      "id": "unknown",
+      "label": "Issuance proof missing",
+      "kind": "unknown",
+      "status": "unknown",
+      "evidence_refs": []
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge_1",
+      "source": "click_pay",
+      "target": "attempt_created",
+      "label": "initiate attempt",
+      "status": "as_coded",
+      "evidence_refs": [
+        "git://synthetic/payments/ui@v1"
+      ]
+    },
+    {
+      "id": "edge_2",
+      "source": "attempt_created",
+      "target": "pending",
+      "label": "gateway pending",
+      "status": "as_observed",
+      "evidence_refs": [
+        "db://synthetic/payment_attempt_1"
+      ]
+    },
+    {
+      "id": "edge_3",
+      "source": "pending",
+      "target": "captured",
+      "label": "late callback confirms",
+      "status": "as_observed",
+      "evidence_refs": [
+        "provider://synthetic/capture_1"
+      ]
+    },
+    {
+      "id": "edge_4",
+      "source": "captured",
+      "target": "policy_issued",
+      "label": "expected contract, outcome unverified",
+      "status": "business_approved",
+      "evidence_refs": [
+        "policy://synthetic/issuance_rule_v1"
+      ]
+    },
+    {
+      "id": "edge_5",
+      "source": "captured",
+      "target": "unknown",
+      "label": "missing proof path",
+      "status": "unknown",
+      "evidence_refs": []
+    }
+  ],
+  "metadata": {
+    "synthetic": true,
+    "source_notice": "Example demonstrates graph format, not ACKO payment behavior"
+  }
+}

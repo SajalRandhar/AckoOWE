@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "id": "table:firefly_silver.claim_stages",
+  "kind": "table",
+  "ref": "firefly_silver.claim_stages",
+  "title": "claim stages",
+  "description": "one row per claim stage (stage, stage_no, status, is_completed, time_spent)",
+  "lob": [],
+  "tags": [
+    "claims",
+    "knowledge-pack"
+  ],
+  "layer": null,
+  "status": "candidate",
+  "proves": [],
+  "facts": {
+    "partition_column": "updated_date",
+    "row_count": 14755730,
+    "grain": "one row per claim stage (stage, stage_no, status, is_completed, time_spent)",
+    "key_columns": [
+      "id",
+      "claim_id",
+      "claim_id_a",
+      "task_id",
+      "associated_id"
+    ],
+    "observations": [
+      "30-day window: ~20k Close Claim Completed, 15k Payment Completed, 3.6k Payment Rejected, 130 Payment Failed, 18.5k Document Requested Pending."
+    ],
+    "trust": "system_of_record (stage log)"
+  },
+  "usage": {},
+  "caveats": [],
+  "owners": [],
+  "comments": [],
+  "provenance": {
+    "first_seen": "2026-12-06T13:08:39Z",
+    "last_verified": "2026-12-06T13:08:39Z",
+    "verified_by": "knowledge pack 2026-12-05",
+    "cases": [],
+    "evidence": [
+      {
+        "what": "knowledge pack 2026-12-05",
+        "source_id": "claims.stages",
+        "at": "2026-12-06T13:08:39Z",
+        "case": null
+      }
+    ]
+  },
+  "ttl_days": 7,
+  "history": [
+    {
+      "at": "2026-12-06T13:08:39Z",
+      "by": "knowledge pack 2026-12-05",
+      "change": "facts.partition_column, facts.row_count, facts.grain, facts.key_columns, facts.observations, facts.trust, status\u2192candidate, description, tags"
+    }
+  ]
+}

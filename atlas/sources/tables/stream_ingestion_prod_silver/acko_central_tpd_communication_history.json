@@ -1,0 +1,185 @@
+{
+  "schema_version": 1,
+  "id": "table:stream_ingestion_prod_silver.acko_central_tpd_communication_history",
+  "kind": "table",
+  "ref": "stream_ingestion_prod_silver.acko_central_tpd_communication_history",
+  "title": "acko central tpd communication history",
+  "description": "one row per provider event (request_id unique per row)",
+  "lob": [],
+  "tags": [
+    "communications",
+    "knowledge-pack"
+  ],
+  "layer": "silver",
+  "status": "candidate",
+  "proves": [
+    {
+      "state": "document.sent",
+      "how": "Send",
+      "confidence": 0.8,
+      "case": null,
+      "at": "2026-12-06T13:08:39Z"
+    },
+    {
+      "state": "document.delivered",
+      "how": "Delivery",
+      "confidence": 0.8,
+      "case": null,
+      "at": "2026-12-06T13:08:39Z"
+    },
+    {
+      "state": "document.opened",
+      "how": "Open / Click (closest proof of customer access)",
+      "confidence": 0.8,
+      "case": null,
+      "at": "2026-12-06T13:08:39Z"
+    },
+    {
+      "state": "document.bounced",
+      "how": "Bounce",
+      "confidence": 0.8,
+      "case": null,
+      "at": "2026-12-06T13:08:39Z"
+    }
+  ],
+  "facts": {
+    "partition_column": "_PARTITIONTIME",
+    "row_count": 980000000,
+    "grain": "one row per provider event (request_id unique per row)",
+    "status_values": {
+      "status": [
+        {
+          "value": "Send",
+          "n": null
+        },
+        {
+          "value": "Delivery",
+          "n": null
+        },
+        {
+          "value": "Open",
+          "n": null
+        },
+        {
+          "value": "Click",
+          "n": null
+        },
+        {
+          "value": "Bounce",
+          "n": null
+        }
+      ]
+    },
+    "observations": [
+      "4 Dec: 3,267 Send, 1,541 Delivery, 4,198 Open, 214 Bounce for motor policy email.",
+      "failure_cause empty on Bounce rows; ~38% of rows lack user_id.",
+      "0 of 58,191 request_ids matched SureOS ids \u2014 link by user_id + time window."
+    ],
+    "freshness": "silver lag p50 ~3.6 days on settled partitions",
+    "trust": "provider events",
+    "columns": [
+      {
+        "column": "id",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "status",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "created_at",
+        "type": "TIMESTAMP",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "updated_at",
+        "type": "TIMESTAMP",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "_PARTITIONTIME",
+        "type": "TIMESTAMP",
+        "partition": true,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      }
+    ],
+    "clustering": [],
+    "time_columns": [
+      "created_at",
+      "updated_at"
+    ],
+    "status_columns": [
+      "status"
+    ],
+    "key_columns": [
+      "id"
+    ],
+    "pii_columns": [],
+    "size_gb": 490.0,
+    "last_modified": "2026-12-06 05:40:12"
+  },
+  "usage": {
+    "readers_7d": 15,
+    "queries_7d": 377,
+    "last_read": "2026-12-06 11:01:02"
+  },
+  "caveats": [],
+  "owners": [],
+  "comments": [],
+  "provenance": {
+    "first_seen": "2026-12-06T13:08:39Z",
+    "last_verified": "2026-12-07T07:16:16Z",
+    "verified_by": "source-discovery agent",
+    "cases": [
+      "c261207-617c79"
+    ],
+    "evidence": [
+      {
+        "what": "knowledge pack 2026-12-05",
+        "source_id": "comms.ses_events",
+        "at": "2026-12-06T13:08:39Z",
+        "case": null
+      },
+      {
+        "what": "schema",
+        "sql": "SELECT c.column_name AS column, c.data_type, c.is_partitioning_column = 'YES' AS is_partition,\n       c.clustering_ordinal_position AS cluster_pos, d.description\nFROM `storm-wall-185017.stream_ingestion_prod_silver.INFORMATION_SCHEMA.COLUMNS` c\nLEFT JOIN `storm-wall-185017.stream_ingestion_prod_silver.INFORMATION_SCHEMA.COLUMN_FIELD_PATHS` d\n  ON d.table_name = c.table_name AND d.field_path = c.column_name\nWHERE c.table_name = 'acko_central_tpd_communication_history' ORDER BY c.ordinal_position",
+        "at": "2026-12-07T07:14:29Z",
+        "case": "c261207-617c79"
+      }
+    ]
+  },
+  "ttl_days": 7,
+  "history": [
+    {
+      "at": "2026-12-06T13:08:39Z",
+      "by": "knowledge pack 2026-12-05",
+      "change": "facts.partition_column, facts.row_count, facts.grain, facts.status_values, facts.observations, facts.freshness, facts.trust, status\u2192candidate, description, tags, proves document.sent, proves document.delivered, proves document.opened, proves document.bounced"
+    },
+    {
+      "at": "2026-12-07T07:14:29Z",
+      "by": "source-discovery agent",
+      "change": "facts.columns, facts.partition_column, facts.clustering, facts.time_columns, facts.status_columns, facts.key_columns, facts.pii_columns, facts.row_count, facts.size_gb, facts.last_modified, layer"
+    },
+    {
+      "at": "2026-12-07T07:16:16Z",
+      "by": "source-discovery agent",
+      "change": "usage"
+    }
+  ]
+}

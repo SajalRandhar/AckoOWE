@@ -1,0 +1,4 @@
+interface:
+  display_name: "Graph Diff Review Workbench"
+  short_description: "Compare discovery graph versions, visualize release drift and support evide"
+  default_prompt: "Apply owe-graph-diff-review-workbench to the current authorized investigation and return evidence-backed artifacts."

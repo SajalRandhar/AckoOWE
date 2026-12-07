@@ -1,0 +1,4 @@
+interface:
+  display_name: "Service Blueprint Bpmn"
+  short_description: "Create service blueprint and BPMN-style diagrams connecting customer touchp"
+  default_prompt: "Apply owe-service-blueprint-bpmn to the current authorized investigation and return evidence-backed artifacts."

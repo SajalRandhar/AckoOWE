@@ -1,0 +1,4 @@
+interface:
+  display_name: "Owe Skill Routing"
+  short_description: "The runtime has many skills and must select the smallest effective set."
+  default_prompt: "Use $owe-skill-routing to the runtime has many skills and must select the smallest effective set."

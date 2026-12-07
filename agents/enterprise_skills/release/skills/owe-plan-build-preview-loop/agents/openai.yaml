@@ -1,0 +1,4 @@
+interface:
+  display_name: "Plan Build Preview Loop"
+  short_description: "Implement a Lovable-style plan, build, preview, critique and PR iteration l"
+  default_prompt: "Apply owe-plan-build-preview-loop to the current authorized investigation and return evidence-backed artifacts."

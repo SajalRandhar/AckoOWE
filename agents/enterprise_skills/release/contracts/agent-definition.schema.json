@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:owe:agent-definition:v1",
+  "type": "object",
+  "required": [
+    "name",
+    "version",
+    "mission",
+    "risk_tier",
+    "skills",
+    "capability_ids",
+    "max_steps",
+    "max_tool_calls",
+    "timeout_seconds",
+    "owner",
+    "evaluation_suite_ref"
+  ],
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "version": {
+      "type": "string"
+    },
+    "mission": {
+      "type": "string"
+    },
+    "risk_tier": {
+      "enum": [
+        "L0",
+        "L1",
+        "L2",
+        "L3",
+        "L4"
+      ],
+      "description": "Legacy name; describes autonomy ceiling L0-L4, not operation risk"
+    },
+    "skills": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "capability_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "max_steps": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "max_tool_calls": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "timeout_seconds": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "owner": {
+      "type": "string"
+    },
+    "evaluation_suite_ref": {
+      "type": "string"
+    },
+    "action_risk": {
+      "enum": [
+        "low",
+        "medium",
+        "high",
+        "critical"
+      ]
+    }
+  }
+}

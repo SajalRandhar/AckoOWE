@@ -1,0 +1,12 @@
+[
+  {"name":"Motor","connected":true},
+  {"name":"Health","connected":true},
+  {"name":"Travel","connected":true},
+  {"name":"Life","connected":false},
+  {"name":"Embedded","connected":false},
+  {"name":"Electronics","connected":false},
+  {"name":"Health GMC","connected":false},
+  {"name":"Credit Life","connected":false},
+  {"name":"ADSC","connected":false},
+  {"name":"Acko Drive","connected":false}
+]

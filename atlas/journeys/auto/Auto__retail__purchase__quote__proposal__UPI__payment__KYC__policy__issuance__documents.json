@@ -1,0 +1,76 @@
+{
+  "lob": "auto",
+  "journey": "Auto retail purchase: quote \u2192 proposal \u2192 UPI payment \u2192 KYC \u2192 policy issuance \u2192 documents",
+  "states": {
+    "proposal.created": {
+      "status": "gap",
+      "sources": []
+    },
+    "payment.initiated": {
+      "status": "gap",
+      "sources": []
+    },
+    "payment.captured": {
+      "status": "partial",
+      "sources": [
+        {
+          "kind": "table",
+          "ref": "payinservice_silver.payment_flat",
+          "how": "status = 'success' on updated_at (partition ingested_date). Gateway callback corroboration, not a substitute: webhook_status in ('ORDER_SUCCEEDED', 'paid') or webhook_status = 'payment.captured (razorpay)' as returned by Atlas. Do not filter payment_method, gateway, or lob \u2014 7-day profiles returned only UNKNOWN.",
+          "key": "order_id",
+          "confidence": 0.68
+        },
+        {
+          "kind": "event",
+          "ref": "sg_central_payment_acko_prod.payment_success",
+          "how": "Event row exists. Volume about 2100/day through 2026-12-05, no drop; 2026-12-06 is a partial day (1126). Schema has no order_id, method, or gateway.",
+          "key": "id",
+          "confidence": 0.28
+        }
+      ]
+    },
+    "kyc.verified": {
+      "status": "proven",
+      "sources": [
+        {
+          "kind": "code",
+          "ref": "kyc-service/src/kyc/service.py",
+          "how": "on_provider_callback sets status SUCCESS and publish('kyc.verified', reference_id) only when match_score >= 0.8 and documents_ok. PARTIAL_SUCCESS is match without documents and does not publish.",
+          "key": "reference_id",
+          "confidence": 0.86
+        },
+        {
+          "kind": "table",
+          "ref": "central_kyc_prod_silver.kyc_request_flat",
+          "how": "status = 'SUCCESS' and kyc_purpose = 'PROPOSAL' on updated_on (partition updated_on). PARTIAL_SUCCESS is not verified.",
+          "key": "reference_id",
+          "confidence": 0.74
+        }
+      ]
+    },
+    "policy.issued": {
+      "status": "proven",
+      "sources": [
+        {
+          "kind": "table",
+          "ref": "auto_ackore_silver.policy",
+          "how": "policy_status = 'ISSUED' and issued_on is not null (partition ingested_date). policy_status = 'PENDING_ISSUANCE' means a policy row exists but cover is not issued.",
+          "key": "proposal_id",
+          "confidence": 0.82
+        }
+      ]
+    },
+    "policy.documents_delivered": {
+      "status": "gap",
+      "sources": []
+    },
+    "payment.captured.auto_upi": {
+      "status": "gap",
+      "sources": []
+    }
+  },
+  "cases": [
+    "c261207-617c79"
+  ],
+  "updated": "2026-12-07T07:16:29Z"
+}

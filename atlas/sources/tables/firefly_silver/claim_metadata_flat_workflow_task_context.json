@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "id": "table:firefly_silver.claim_metadata_flat_workflow_task_context_*",
+  "kind": "table",
+  "ref": "firefly_silver.claim_metadata_flat_workflow_task_context_*",
+  "title": "claim metadata flat workflow task context *",
+  "description": "one row per workflow task",
+  "lob": [],
+  "tags": [
+    "claims",
+    "knowledge-pack"
+  ],
+  "layer": null,
+  "status": "candidate",
+  "proves": [],
+  "facts": {
+    "partition_column": "root_updated_at",
+    "grain": "one row per workflow task",
+    "trust": "system_of_record"
+  },
+  "usage": {},
+  "caveats": [],
+  "owners": [],
+  "comments": [],
+  "provenance": {
+    "first_seen": "2026-12-06T13:08:39Z",
+    "last_verified": "2026-12-06T13:08:39Z",
+    "verified_by": "knowledge pack 2026-12-05",
+    "cases": [],
+    "evidence": [
+      {
+        "what": "knowledge pack 2026-12-05",
+        "source_id": "claims.workflow_tasks",
+        "at": "2026-12-06T13:08:39Z",
+        "case": null
+      }
+    ]
+  },
+  "ttl_days": 7,
+  "history": [
+    {
+      "at": "2026-12-06T13:08:39Z",
+      "by": "knowledge pack 2026-12-05",
+      "change": "facts.partition_column, facts.grain, facts.trust, status\u2192candidate, description, tags"
+    }
+  ]
+}

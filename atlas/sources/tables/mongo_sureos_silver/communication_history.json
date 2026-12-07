@@ -1,0 +1,227 @@
+{
+  "schema_version": 1,
+  "id": "table:mongo_sureos_silver.communication_history",
+  "kind": "table",
+  "ref": "mongo_sureos_silver.communication_history",
+  "title": "communication history",
+  "description": "one row per outbound/inbound message with its latest status",
+  "lob": [],
+  "tags": [
+    "communications",
+    "knowledge-pack"
+  ],
+  "layer": "silver",
+  "status": "candidate",
+  "proves": [
+    {
+      "state": "document.sent",
+      "how": "SENT / SENT_TO_PROVIDER",
+      "confidence": 0.8,
+      "case": null,
+      "at": "2026-12-06T13:08:39Z"
+    },
+    {
+      "state": "document.delivered",
+      "how": "DELIVERED / READ",
+      "confidence": 0.8,
+      "case": null,
+      "at": "2026-12-06T13:08:39Z"
+    },
+    {
+      "state": "document.bounced",
+      "how": "NOT_DELIVERED / HARD_BOUNCE / SOFT_BOUNCE / COMPLAINT",
+      "confidence": 0.8,
+      "case": null,
+      "at": "2026-12-06T13:08:39Z"
+    }
+  ],
+  "facts": {
+    "partition_column": "_PARTITIONTIME",
+    "row_count": 410000000,
+    "grain": "one row per outbound/inbound message with its latest status",
+    "key_columns": [
+      "id"
+    ],
+    "status_values": {
+      "status": [
+        {
+          "value": "SENT_TO_PROVIDER",
+          "n": null
+        },
+        {
+          "value": "SENT",
+          "n": null
+        },
+        {
+          "value": "DELIVERED",
+          "n": null
+        },
+        {
+          "value": "READ",
+          "n": null
+        },
+        {
+          "value": "NOT_DELIVERED",
+          "n": null
+        },
+        {
+          "value": "HARD_BOUNCE",
+          "n": null
+        },
+        {
+          "value": "SOFT_BOUNCE",
+          "n": null
+        },
+        {
+          "value": "COMPLAINT",
+          "n": null
+        },
+        {
+          "value": "ANSWERED",
+          "n": null
+        },
+        {
+          "value": "NOT_ANSWERED",
+          "n": null
+        }
+      ],
+      "channel": [
+        {
+          "value": "WHATSAPP",
+          "n": null
+        },
+        {
+          "value": "SMS",
+          "n": null
+        },
+        {
+          "value": "EMAIL",
+          "n": null
+        },
+        {
+          "value": "PUSH_NOTIFICATION",
+          "n": null
+        },
+        {
+          "value": "CALL",
+          "n": null
+        },
+        {
+          "value": "AI_CALL",
+          "n": null
+        },
+        {
+          "value": "WEB_CHAT_SUMMARY",
+          "n": null
+        }
+      ]
+    },
+    "observations": [
+      "~3.8 M outbound messages/day; WhatsApp dominates.",
+      "No lob/journey columns; the template is inside communication_data (heavy) \u2014 avoid."
+    ],
+    "freshness": "silver lag ~1\u20136 h",
+    "trust": "system_of_record (latest status)",
+    "columns": [
+      {
+        "column": "id",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "status",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "created_at",
+        "type": "TIMESTAMP",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "updated_at",
+        "type": "TIMESTAMP",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "_PARTITIONTIME",
+        "type": "TIMESTAMP",
+        "partition": true,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      }
+    ],
+    "clustering": [],
+    "time_columns": [
+      "created_at",
+      "updated_at"
+    ],
+    "status_columns": [
+      "status"
+    ],
+    "pii_columns": [],
+    "size_gb": 205.0,
+    "last_modified": "2026-12-06 05:40:12"
+  },
+  "usage": {
+    "readers_7d": 18,
+    "queries_7d": 257,
+    "last_read": "2026-12-06 11:01:02"
+  },
+  "caveats": [],
+  "owners": [],
+  "comments": [],
+  "provenance": {
+    "first_seen": "2026-12-06T13:08:39Z",
+    "last_verified": "2026-12-07T07:16:16Z",
+    "verified_by": "source-discovery agent",
+    "cases": [
+      "c261207-617c79"
+    ],
+    "evidence": [
+      {
+        "what": "knowledge pack 2026-12-05",
+        "source_id": "comms.sureos",
+        "at": "2026-12-06T13:08:39Z",
+        "case": null
+      },
+      {
+        "what": "schema",
+        "sql": "SELECT c.column_name AS column, c.data_type, c.is_partitioning_column = 'YES' AS is_partition,\n       c.clustering_ordinal_position AS cluster_pos, d.description\nFROM `storm-wall-185017.mongo_sureos_silver.INFORMATION_SCHEMA.COLUMNS` c\nLEFT JOIN `storm-wall-185017.mongo_sureos_silver.INFORMATION_SCHEMA.COLUMN_FIELD_PATHS` d\n  ON d.table_name = c.table_name AND d.field_path = c.column_name\nWHERE c.table_name = 'communication_history' ORDER BY c.ordinal_position",
+        "at": "2026-12-07T07:14:30Z",
+        "case": "c261207-617c79"
+      }
+    ]
+  },
+  "ttl_days": 7,
+  "history": [
+    {
+      "at": "2026-12-06T13:08:39Z",
+      "by": "knowledge pack 2026-12-05",
+      "change": "facts.partition_column, facts.row_count, facts.grain, facts.key_columns, facts.status_values, facts.observations, facts.freshness, facts.trust, status\u2192candidate, description, tags, proves document.sent, proves document.delivered, proves document.bounced"
+    },
+    {
+      "at": "2026-12-07T07:14:30Z",
+      "by": "source-discovery agent",
+      "change": "facts.columns, facts.partition_column, facts.clustering, facts.time_columns, facts.status_columns, facts.key_columns, facts.pii_columns, facts.row_count, facts.size_gb, facts.last_modified, layer"
+    },
+    {
+      "at": "2026-12-07T07:16:16Z",
+      "by": "source-discovery agent",
+      "change": "usage"
+    }
+  ]
+}

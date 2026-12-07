@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "id": "table:firefly_silver.escalation_details",
+  "kind": "table",
+  "ref": "firefly_silver.escalation_details",
+  "title": "escalation details",
+  "description": "",
+  "lob": [],
+  "tags": [
+    "claims",
+    "knowledge-pack"
+  ],
+  "layer": null,
+  "status": "candidate",
+  "proves": [],
+  "facts": {
+    "partition_column": "updated_at",
+    "row_count": 2476
+  },
+  "usage": {},
+  "caveats": [],
+  "owners": [],
+  "comments": [],
+  "provenance": {
+    "first_seen": "2026-12-06T13:08:39Z",
+    "last_verified": "2026-12-06T13:08:39Z",
+    "verified_by": "knowledge pack 2026-12-05",
+    "cases": [],
+    "evidence": [
+      {
+        "what": "knowledge pack 2026-12-05",
+        "source_id": "claims.escalations",
+        "at": "2026-12-06T13:08:39Z",
+        "case": null
+      }
+    ]
+  },
+  "ttl_days": 7,
+  "history": [
+    {
+      "at": "2026-12-06T13:08:39Z",
+      "by": "knowledge pack 2026-12-05",
+      "change": "facts.partition_column, facts.row_count, status\u2192candidate, tags"
+    }
+  ]
+}

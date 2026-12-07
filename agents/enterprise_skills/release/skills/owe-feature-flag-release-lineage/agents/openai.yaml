@@ -1,0 +1,4 @@
+interface:
+  display_name: "Owe Feature Flag Release Lineage"
+  short_description: "Compare observed journey for different deployments or exposed cohorts."
+  default_prompt: "Use $owe-feature-flag-release-lineage to compare observed journey for different deployments or exposed cohorts."

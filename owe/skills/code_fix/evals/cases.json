@@ -1,0 +1,4 @@
+[
+  {"id": "upi-learn-from-412", "expect": {"introducing_subject_contains": "#412", "problem_state": "payment.captured", "introducing_subject_contains": "#412", "tests_reproduced": true, "tests_after_ok": true}},
+  {"id": "pdf-learn-from-431", "expect": {"problem_state": "policy.issued", "introducing_subject_contains": "#431", "diff_contains": "PDF_TIMEOUT_S = 12"}}
+]

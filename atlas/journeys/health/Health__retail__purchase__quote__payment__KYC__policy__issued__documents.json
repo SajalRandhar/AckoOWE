@@ -1,0 +1,79 @@
+{
+  "lob": "health",
+  "journey": "Health retail purchase: quote \u2192 payment \u2192 KYC \u2192 policy issued \u2192 documents",
+  "states": {
+    "quote.created": {
+      "status": "gap",
+      "sources": []
+    },
+    "payment.captured": {
+      "status": "partial",
+      "sources": [
+        {
+          "kind": "table",
+          "ref": "payinservice_silver.payment_flat",
+          "how": "status = 'success' (profiled vocabulary pending/success/failure). Time column updated_at; partition ingested_date. webhook_status and gateway were not usable (gateway profile returned UNKNOWN).",
+          "key": "order_id",
+          "confidence": 0.58
+        },
+        {
+          "kind": "event",
+          "ref": "sg_central_payment_acko_prod.payment_success",
+          "how": "Event row exists. Schema stub has id/status/timestamps only; no lob or order_id. Volume stable (~2100/day, no drop through 2026-12-05).",
+          "key": "id",
+          "confidence": 0.32
+        }
+      ]
+    },
+    "kyc.initiated": {
+      "status": "proven",
+      "sources": [
+        {
+          "kind": "table",
+          "ref": "central_kyc_prod_silver.kyc_request_flat",
+          "how": "status = 'INITIATED' (code: customer redirected to the provider). CREATED means the request exists but KYC has not started. Time column updated_on; partition updated_on. kyc_purpose = 'PROPOSAL' excludes endorsements but is not a LOB.",
+          "key": "reference_id",
+          "confidence": 0.7
+        },
+        {
+          "kind": "event",
+          "ref": "sg_health_retail_acko_prod_ios.tap_upload_kyc_document",
+          "how": "Event row exists for an iOS document-upload tap. Not a backend initiation. Last full day 2026-12-05 was 992 vs 12-day mean 1995 (~50% drop from 2026-12-04).",
+          "key": "id",
+          "confidence": 0.28
+        }
+      ]
+    },
+    "kyc.manual_review": {
+      "status": "gap",
+      "sources": []
+    },
+    "kyc.approved": {
+      "status": "proven",
+      "sources": [
+        {
+          "kind": "table",
+          "ref": "central_kyc_prod_silver.kyc_request_flat",
+          "how": "status = 'SUCCESS' on updated_on. Code sets SUCCESS only when match_score >= 0.8 and documents_ok, then publishes kyc.verified on reference_id. PARTIAL_SUCCESS is identity matched with document pending and is NOT complete. REJECTED is an ops rejection, not approval.",
+          "key": "reference_id",
+          "confidence": 0.76
+        },
+        {
+          "kind": "code",
+          "ref": "kyc-service/src/kyc/service.py",
+          "how": "on_provider_callback sets SUCCESS and publish('kyc.verified') only if match_score >= 0.8 and documents_ok (lines 21-23). PARTIAL_SUCCESS at line 25 is not complete.",
+          "key": "reference_id",
+          "confidence": 0.7
+        }
+      ]
+    },
+    "policy.issued": {
+      "status": "gap",
+      "sources": []
+    }
+  },
+  "cases": [
+    "c261207-21ea1a"
+  ],
+  "updated": "2026-12-07T10:11:18Z"
+}

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Design To Code Remediator"
+  short_description: "Produce a safe tested UI code patch and PR for a verified UX defect."
+  default_prompt: "Apply owe-design-to-code-remediator to the current authorized investigation and return evidence-backed artifacts."

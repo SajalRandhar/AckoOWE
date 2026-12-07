@@ -1,0 +1,4 @@
+interface:
+  display_name: "Owe Identity Portfolio"
+  short_description: "SSO user opens OWE and expects role-aware portfolio views."
+  default_prompt: "Use $owe-identity-portfolio to sSO user opens OWE and expects role-aware portfolio views."

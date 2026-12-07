@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+
+cd "$(dirname "$0")"
+port=${1:-8776}
+case "$port" in
+    ''|*[!0-9]*) printf 'Usage: %s [port]\n' "$0" >&2; exit 2 ;;
+esac
+
+# Legacy Pulse/Trace workspace (pre-OWE platform). Use synthetic data and keep the demo separate from local live configuration.
+exec env -i PATH="$PATH" HOME="$HOME" \
+    OWE_PORT="$port" OWE_STATE_DB=.owe/demo.sqlite3 \
+    python3 -m apps.workspace.server --env-file /dev/null

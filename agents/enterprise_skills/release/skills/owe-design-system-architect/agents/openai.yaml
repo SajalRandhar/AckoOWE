@@ -1,0 +1,4 @@
+interface:
+  display_name: "Design System Architect"
+  short_description: "Define and enforce a reusable enterprise OWE design system with semantic to"
+  default_prompt: "Apply owe-design-system-architect to the current authorized investigation and return evidence-backed artifacts."

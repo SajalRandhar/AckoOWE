@@ -1,0 +1,4 @@
+interface:
+  display_name: "Owe Payment Duplicate Safety"
+  short_description: "Retries, callbacks or reconciliation risk double charges, refunds or issuance."
+  default_prompt: "Use $owe-payment-duplicate-safety to retries, callbacks or reconciliation risk double charges, refunds or issuance."

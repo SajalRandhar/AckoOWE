@@ -1,0 +1,196 @@
+{
+  "id": "motor-payment-to-policy-pdf",
+  "version": "discovery-draft-2026-12-05-metadata-and-code-review",
+  "activate": false,
+  "approval": null,
+  "scope": {
+    "project": "storm-wall-185017",
+    "location": "asia-south1",
+    "product": "ACKO motor purchase; policy document delivery",
+    "journey_key": "proposal_ekey (reported prior replay key; current source mapping unresolved)",
+    "attempt_key": "PayIn payment id (candidate; cross-source identity join unverified)"
+  },
+  "warehouse_bindings": {
+    "proposal_candidate": "storm-wall-185017.Stage.ackore_proposal",
+    "payment_candidate": "storm-wall-185017.Stage.payinservice_payment",
+    "policy_candidate": "storm-wall-185017.Stage.ackore_policy",
+    "refund_candidate": "storm-wall-185017.Stage.ackore_policy_refund",
+    "silver_lineage_candidate": "storm-wall-185017.acko_readonly_replica_silver.ackore_policy"
+  },
+  "production_bindings": {
+    "proposal_source": null,
+    "payment_capture_authority": null,
+    "policy_issuance_authority": null,
+    "pdf_generation_service": null,
+    "customer_delivery_channel": null,
+    "customer_access_evidence": null,
+    "refund_settlement_authority": null
+  },
+  "promise": {
+    "definition": "Primary fulfillment is a policy issued after verified payment and the policy PDF accessible to the customer. Refund is an unapproved candidate alternative and is provisional without settlement proof.",
+    "policy_document_accessible_arm": "Policy issued, PDF generated and delivered/access verified using approved customer outcome evidence.",
+    "refund_arm": "Candidate compensation only; must cover full captured amount and have independent settlement proof; not approved by this conversation.",
+    "closure_requires_settlement_evidence": true,
+    "no_recorded_capture_caveat": "No recorded capture is not proof that no value moved; reconcile with authorized payment evidence before treating the case as obligation-free.",
+    "breach_condition": "Verified value captured, no policy/document fulfillment and no approved, evidenced compensation by a future owner-approved deadline; no deadline is currently approved.",
+    "monitoring_classes_zero_in_sample": [
+      "value_captured_no_policy_issuance",
+      "policy_issued_pdf_not_generated",
+      "pdf_generated_delivery_unverified",
+      "delivery_without_customer_access_proof",
+      "refund_record_without_settlement_proof"
+    ],
+    "statistics_file": "promise_outcomes_results.json",
+    "per_case_file": "promise_case_classification.json"
+  },
+  "states": [
+    {
+      "id": "purchase_started",
+      "kind": "start",
+      "evidence": "Customer starts motor purchase; production start signal and timestamp unverified.",
+      "owner_recommendation": "Motor product"
+    },
+    {
+      "id": "payment_attempt_initiated",
+      "kind": "intermediate",
+      "evidence": "Synthetic local fixture only; production event contract unverified.",
+      "owner_recommendation": "Payments"
+    },
+    {
+      "id": "payment_failed",
+      "kind": "attempt_exception",
+      "evidence": "Synthetic fixture; retry and finality rules unverified.",
+      "owner_recommendation": "Payments"
+    },
+    {
+      "id": "payment_success_verified",
+      "kind": "intermediate",
+      "evidence": "Capture authority and meaning of user-facing successful payment unverified.",
+      "owner_recommendation": "Payments operations"
+    },
+    {
+      "id": "policy_issuance_pending",
+      "kind": "intermediate",
+      "evidence": "Inferred waiting state; no production status mapping or timer approved.",
+      "owner_recommendation": "Policy operations"
+    },
+    {
+      "id": "paid_policy_unissued",
+      "kind": "promise_risk",
+      "evidence": "User describes this case; existence in production sample not independently replayed.",
+      "owner_recommendation": "Payments and policy operations"
+    },
+    {
+      "id": "policy_issued",
+      "kind": "intermediate",
+      "evidence": "Policy issuance should be independently corroborated; exact source authority unverified.",
+      "owner_recommendation": "Policy operations"
+    },
+    {
+      "id": "policy_pdf_generated",
+      "kind": "intermediate",
+      "evidence": "User confirms policy PDF after issuance; generation system and timestamp unverified.",
+      "owner_recommendation": "Document service owner unconfirmed"
+    },
+    {
+      "id": "policy_pdf_sent",
+      "kind": "intermediate",
+      "evidence": "Customer delivery channel and receipt evidence unverified.",
+      "owner_recommendation": "Customer operations"
+    },
+    {
+      "id": "policy_document_accessible",
+      "kind": "fulfilled",
+      "evidence": "Desired primary outcome; customer-access evidence authority to be approved.",
+      "owner_recommendation": "Business owner"
+    },
+    {
+      "id": "refund_evidence_provisional",
+      "kind": "fulfilled_via_refund",
+      "evidence": "Existing use-case candidate only; refund record does not prove settlement or approved substitute promise.",
+      "owner_recommendation": "Payments operations"
+    },
+    {
+      "id": "pdf_delivery_exception",
+      "kind": "exception",
+      "evidence": "Inferred operational exception; no production event mapping.",
+      "owner_recommendation": "Document/customer operations"
+    }
+  ],
+  "correlation": [
+    {
+      "from": "proposal_ekey",
+      "to": "payment id",
+      "status": "reported_validated_for_prior_sample_not_independently_rerun_or_universal"
+    },
+    {
+      "from": "proposal payment_id",
+      "to": "PayIn client_reference_id/client_id",
+      "status": "metadata_candidate_join_unverified"
+    },
+    {
+      "from": "payment id/payment_id",
+      "to": "policy payment_id",
+      "status": "candidate_join_from_metadata_unverified"
+    },
+    {
+      "from": "policy number",
+      "to": "document_link or PDF artifact",
+      "status": "API example at pinned commit only; production correlation unverified"
+    }
+  ],
+  "sla": {
+    "customer_sla_seconds": null,
+    "step_deadlines": null,
+    "recovery_task_sla_seconds": null,
+    "status": "not_approved",
+    "percentiles": [
+      50,
+      80,
+      90,
+      95,
+      99
+    ],
+    "statistics_file": "step_sla_results.json",
+    "per_case_file": "all_case_timings.json",
+    "workflow_edge_statistic": "No timestamp evidence (n=0); no duration values inferred from snapshot updated_on.",
+    "end_to_end": {
+      "policy_document_accessible": {
+        "p50": null,
+        "p95": null,
+        "n": 0
+      },
+      "refund_candidate": {
+        "p50": null,
+        "p95": null,
+        "n": 0
+      }
+    }
+  },
+  "safety": {
+    "execute_write_operations": false,
+    "read_only_discovery_only": true,
+    "query_customer_rows": false,
+    "call_application_apis": false,
+    "replay_webhooks": false,
+    "issue_policy_or_publish_document": false,
+    "initiate_or_update_refund": false,
+    "send_customer_document": false
+  },
+  "guardrails": {
+    "enforcement_status": "proposed_not_deployed",
+    "default_policy": "deny all application APIs and side effects; allow only explicitly scoped metadata reads; require runtime authorization for every data query or action",
+    "dangerous_gets": [
+      "Payment verify/reconcile GET routes may mutate state or invoke callbacks; no safe route verified."
+    ],
+    "restricted_operations": [
+      "payment capture or reconciliation writes",
+      "policy issuance",
+      "document publication or customer delivery",
+      "webhook/callback replay",
+      "refund initiation or update",
+      "customer data extraction"
+    ],
+    "policy_details": "This discovery draft is not a runtime permission grant. Enforce principal, scope, purpose, field minimization, approval, idempotency, audit, reconciliation and fresh customer-outcome evidence in code."
+  }
+}

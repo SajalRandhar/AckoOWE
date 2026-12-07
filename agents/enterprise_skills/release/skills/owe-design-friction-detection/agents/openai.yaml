@@ -1,0 +1,4 @@
+interface:
+  display_name: "Owe Design Friction Detection"
+  short_description: "Design team needs to separate discoverability, usability and backend failures."
+  default_prompt: "Use $owe-design-friction-detection to design team needs to separate discoverability, usability and backend failures."

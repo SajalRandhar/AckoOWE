@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ACKO OWE Workspace</title>
+  <link rel="icon" href="/brand/acko-symbol.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/pulse.css">
+  <link rel="stylesheet" href="/trace.css">
+  <link rel="stylesheet" href="/settings.css">
+  <link rel="stylesheet" href="/home.css">
+  <script defer src="/vendor/dagre-3.1.4.min.js"></script>
+  <script defer src="/trace.js"></script>
+  <script defer src="/model-selection.js"></script>
+  <script defer src="/trace-conversation.js"></script>
+  <script defer src="/settings.js"></script>
+  <script defer src="/pulse.js"></script>
+</head>
+<body>
+  <div class="mobile-bar"><button class="secondary" id="sidebar-toggle" type="button" aria-controls="workspace-sidebar" aria-expanded="false">Workspace menu</button><span class="brand"><img src="/brand/acko-symbol.svg" alt="ACKO"><b>OWE</b></span></div>
+  <button class="sidebar-scrim" id="sidebar-scrim" type="button" aria-label="Close workspace menu" hidden></button>
+  <aside class="shell" id="workspace-sidebar" aria-label="OWE workspace">
+    <div class="brand"><img src="/brand/acko-wordmark.svg" alt="ACKO"><b>OWE</b></div>
+    <span class="demo">Pulse · synthetic data</span>
+    <nav aria-label="Workspace">
+      <button class="nav-tab" id="home-tab" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10H3zM9 20v-6h6v6"/></svg>Home</button>
+      <button class="nav-tab" id="pulse-tab" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-6 4 12 3-6h4"/></svg>Pulse</button>
+      <button class="nav-tab" id="trace-tab" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-4h12v4"/></svg>Trace</button>
+    </nav>
+    <div class="sidebar-account">
+      <a class="profile-link" id="agents-tab" href="#settings/profile" title="Account settings" hidden>
+        <span class="profile-avatar" id="profile-initial" aria-hidden="true">P</span>
+        <span class="account-label"><strong id="sidebar-name">Profile</strong><small id="sidebar-email"></small><span class="account-action">Settings</span></span>
+      </a>
+      <form action="/auth/logout" method="post" id="logout" hidden><button class="secondary">Sign out</button></form>
+    </div>
+  </aside>
+  <main>
+    <section class="panel sign-in" id="sign-in" hidden>
+      <h1>Open OWE</h1>
+      <p id="sign-in-message"></p>
+      <a id="sign-in-link" class="primary" href="/auth/login">Continue with Google</a>
+    </section>
+    <section class="owe-home" id="home-workspace" aria-labelledby="home-heading" hidden>
+      <div class="owe-home-hero">
+        <div class="owe-home-mark"><img src="/brand/acko-symbol.svg" width="36" alt=""></div>
+        <h1 id="home-heading">Welcome to OWE</h1>
+        <p>Own the problem. Prove the fix.</p>
+      </div>
+      <form class="owe-home-intake" data-discovery-form>
+        <label for="home-intent">Describe a customer problem</label>
+        <textarea id="home-intent" name="intent" minlength="12" maxlength="1200" rows="2" required
+          placeholder="e.g. Customers paid for a motor policy but can’t open their document."></textarea>
+        <button type="submit" class="primary">Start Trace <span aria-hidden="true">↗</span></button>
+      </form>
+      <nav class="owe-home-links" aria-label="Explore OWE">
+        <a href="#pulse"><div><strong>Explore Pulse</strong><span>See why customers contact us.</span></div><span class="owe-home-arrow" aria-hidden="true">→</span></a>
+        <a href="#trace"><div><strong>Resume a Trace</strong><span>Return to your investigations.</span></div><span class="owe-home-arrow" aria-hidden="true">→</span></a>
+      </nav>
+      <a id="home-bigquery" class="owe-home-source" href="#settings/connections" hidden></a>
+    </section>
+    <section id="agent-setup" class="settings" aria-labelledby="settings-heading" hidden>
+      <header class="settings-header">
+        <div><p class="settings-kicker">OWE workspace</p><h1 id="settings-heading">Settings</h1></div>
+        <button class="secondary" id="settings-home" type="button">Back to Home</button>
+      </header>
+      <nav class="settings-nav" aria-label="Settings">
+        <a href="#settings/profile" data-settings-nav="profile">Profile</a>
+        <a href="#settings/keys" data-settings-nav="keys">API keys<span class="settings-nav-dot" id="key-required" aria-label="No model key connected" hidden></span></a>
+        <a href="#settings/connections" data-settings-nav="connections">Connections</a>
+        <a href="#settings/access" data-settings-nav="access">People &amp; access</a>
+      </nav>
+      <div id="settings-content"></div>
+    </section>
+    <div id="pulse-workspace" hidden>
+    <div class="heading">
+      <div><h1>Pulse</h1><p>See what customers contact us about and where to investigate next.</p></div>
+      <div class="filters"><label for="portfolio">L0 · Portfolio</label><select id="portfolio"><option>Motor</option></select><span class="period" id="period"></span><button class="secondary" id="refresh">Update Pulse</button><span class="snapshot-time" id="snapshot-time"></span><span class="snapshot-time" id="update-status" role="status" hidden></span><a id="pulse-add-key" class="secondary" href="#settings/keys" hidden>Add API key</a></div>
+    </div>
+    <div class="metrics" id="metrics" aria-live="polite"></div>
+    <section class="panel" id="missing-source" hidden><h2>Source not connected</h2><p id="missing-source-detail"></p></section>
+    <div class="workspace" id="portfolio-workspace">
+      <section class="panel" aria-labelledby="rank-title">
+        <div class="panel-title"><div><h2 id="rank-title">L1 problems</h2><p id="rank-description">Ranked by eligible support tickets.</p></div>
+          <div class="switch" role="group" aria-label="Rank by"><button id="ticket-mode" aria-pressed="true">Tickets</button><button id="escalation-mode" aria-pressed="false">Escalations</button></div></div>
+        <div id="ranks"></div>
+      </section>
+      <aside class="panel detail" id="detail" aria-label="Selected problem" aria-live="polite"></aside>
+    </div>
+    <p class="pulse-custom-link">Looking for a different problem? <a href="#home/new-trace">Describe it on Home <span aria-hidden="true">→</span></a></p>
+    </div>
+    <section id="trace-workspace" hidden aria-labelledby="trace-heading" tabindex="-1">
+      <details class="trace-history panel" open>
+        <summary>Trace history</summary>
+        <a class="trace-new" href="#home/new-trace">New Trace</a>
+        <nav id="trace-history-list" aria-label="Saved traces"></nav>
+      </details>
+      <div id="trace-content"></div>
+    </section>
+    <p id="error" role="alert" hidden></p>
+  </main>
+</body>
+</html>

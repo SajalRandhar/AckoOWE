@@ -1,0 +1,4 @@
+interface:
+  display_name: "Owe Backend Api Action"
+  short_description: "OWE wants to execute a preapproved low-risk backend operation."
+  default_prompt: "Use $owe-backend-api-action to oWE wants to execute a preapproved low-risk backend operation."

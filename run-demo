@@ -1,0 +1,20 @@
+#!/bin/sh
+# OWE Journey Resolution — local demo. Python 3.10+ and git; no packages to install.
+set -eu
+cd "$(dirname "$0")"
+port=${1:-8776}
+case "$port" in
+    ''|*[!0-9]*) printf 'Usage: %s [port]\n' "$0" >&2; exit 2 ;;
+esac
+# A previous OWE server left running on this port keeps serving old Python code next to new static files,
+# which shows up as a stuck UI. Stop only OWE servers (never other programs) before starting.
+if command -v lsof >/dev/null 2>&1; then
+    for pid in $(lsof -ti "tcp:$port" -sTCP:LISTEN 2>/dev/null || true); do
+        if ps -o command= -p "$pid" 2>/dev/null | grep -q 'owe.server'; then
+            printf 'Stopping the previous OWE server on port %s (pid %s)\n' "$port" "$pid"
+            kill "$pid" 2>/dev/null || true
+            sleep 1
+        fi
+    done
+fi
+exec python3 -m owe.server --port "$port" --state .owe/studio

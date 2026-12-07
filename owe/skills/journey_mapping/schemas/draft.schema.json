@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["sha", "intent", "states", "edges", "findings", "sample"],
+  "properties": {
+    "sha": {"type": "string"},
+    "intent": {"type": "string"},
+    "states": {"type": "array", "items": {"type": "object", "required": ["id", "label", "kind", "sla_basis", "guardrail", "approval", "lineage", "clock_start", "stop_condition", "race_condition"], "properties": {"id": {"type": "string"}, "label": {"type": "string"}, "kind": {"type": "string"}, "sla_min": {"type": ["number", "null"]}, "sla_value": {"type": ["number", "null"]}, "sla_unit": {"enum": ["seconds", "minutes", "days", null]}, "sla_basis": {"type": "string"}, "guardrail": {"type": "object"}, "approval": {"type": ["object", "null"]}, "lineage": {"type": "object"}, "clock_start": {"type": "string"}, "stop_condition": {"type": "string"}, "race_condition": {"type": "string"}}, "additionalProperties": true}},
+    "edges": {"type": "array", "items": {"type": "object", "required": ["from", "to", "evidence", "observed"]}},
+    "findings": {"type": "array"},
+    "sample": {"type": "object", "required": ["cases", "window_min"]}
+  },
+  "additionalProperties": true
+}

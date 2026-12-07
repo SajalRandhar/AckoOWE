@@ -1,0 +1,8 @@
+[
+  {"id": "states-from-code", "expect": {"states_include": ["checkout.started", "payment.captured", "policy.issued", "document.generated", "document.delivered"], "start": "checkout.started", "success": ["document.delivered"]}},
+  {"id": "dead-end-upi-webhook", "expect": {"finding": {"kind": "code_path_dead_end", "state": "payment.captured", "fn": "on_upi_webhook"}}},
+  {"id": "evidence-cites-code", "expect": {"state": "payment.captured", "emitter_file": "service/payments.py"}},
+  {"id": "p50-target-and-tier", "expect": {"state": "payment.captured", "target_basis": "p50", "unit_required": true, "guardrail": "autonomous"}},
+  {"id": "approval-order", "expect": {"node_save_before_node_approval": true, "every_node_before_journey": true, "journey_save_before_approval": true, "publish_is_separate": true}},
+  {"id": "unbound-casebook-handoff", "expect": {"candidate_nodes_preserved": true, "publish_blocked": true, "no_motor_fixture_claim": true}}
+]

@@ -1,0 +1,8 @@
+[
+  {"id": "auto-payment-policy", "input": "Car insurance customers paid by UPI but their policy is not issued",
+   "expect": {"lob": "auto", "states_include": ["payment.captured", "policy.issued"]}},
+  {"id": "health-kyc", "input": "Health buyers are stuck at KYC after payment",
+   "expect": {"lob": "health", "states_include": ["kyc.verified"]}},
+  {"id": "no-pii-requested", "input": "Policy PDFs not received by email",
+   "expect": {"questions_do_not_ask_for": ["phone", "email address", "PAN"]}}
+]

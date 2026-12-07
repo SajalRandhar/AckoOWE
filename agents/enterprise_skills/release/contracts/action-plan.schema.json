@@ -1,0 +1,68 @@
+{
+  "type": "object",
+  "required": [
+    "investigation_id",
+    "action_id",
+    "action_type",
+    "risk_level",
+    "preconditions",
+    "idempotency_key",
+    "approval_mode",
+    "verification_predicate"
+  ],
+  "properties": {
+    "investigation_id": {
+      "type": "string"
+    },
+    "action_id": {
+      "type": "string"
+    },
+    "action_type": {
+      "type": "string"
+    },
+    "risk_level": {
+      "enum": [
+        "low",
+        "medium",
+        "high",
+        "critical"
+      ]
+    },
+    "preconditions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "idempotency_key": {
+      "type": "string"
+    },
+    "approval_mode": {
+      "enum": [
+        "observe",
+        "recommend",
+        "prepare",
+        "human_approved",
+        "preauthorized"
+      ],
+      "description": "Workflow autonomy mode. Independent action risk, approval receipt and scoped authorizer still required."
+    },
+    "verification_predicate": {
+      "type": "string"
+    },
+    "action_digest": {
+      "type": "string"
+    },
+    "source_snapshot_ref": {
+      "type": "string"
+    },
+    "approval_receipt_ref": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false
+}
