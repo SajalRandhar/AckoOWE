@@ -184,3 +184,32 @@ class MonitorTest(unittest.TestCase):
         next_stage = self.assess_at(180)
         self.assertEqual(next_stage["next_check"]["escalation_node_id"], second["id"])
         self.assertEqual(next_stage["next_check_at"], stamp(self.start + timedelta(seconds=510)))
+
+    def test_mapper_api_intake_and_state_rechecks(self):
+        from analyst_agent.monitor.__main__ import discover
+        self.config["start_node_api"] = "list_starts"
+        policy = Policy(self.config)
+        ids = ["list_starts", *policy.probes.values()]
+        api = NodeAPIs(policy, {k: {"url": "https://example.invalid/" + k, "method": "GET",
+                                    "side_effect_free_verified": True} for k in ids})
+        now = self.start
+        calls = []
+        def response(key, query):
+            calls.append((key, query))
+            if key == "list_starts":
+                cases = [] if query.get("cursor") else [dict(case_ref=self.ref, started_at=stamp(self.start))]
+                return dict(journey_name=policy.journey, version=policy.version, node_id=policy.start,
+                            cases=cases, next_cursor="event-1")
+            node = "issued" if key == "issue_status" else "captured"
+            return dict(case_ref=query["case_ref"], node_id=node, state="pending", observed_at=stamp(now))
+        with patch.object(api, "read", side_effect=response), redirect_stdout(StringIO()):
+            discover(self.db, policy, api, lambda: now, api.starts)
+            discover(self.db, policy, api, lambda: now, api.starts)
+            now = self.start + timedelta(seconds=360)
+            item, = store.scheduled(self.db, policy, due_at=stamp(now))
+            assess(self.db, policy, item, api, lambda: now)
+        self.assertEqual([key for key, _ in calls],
+                         ["list_starts", "issue_status", "capture_status", "list_starts",
+                          "issue_status", "capture_status"])
+        self.assertEqual(calls[3][1]["cursor"], "event-1")
+        self.assertEqual(self.db.execute("SELECT count(*) FROM history").fetchone()[0], 2)

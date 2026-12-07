@@ -69,6 +69,7 @@ class Policy:
         self.journey = name(data["journey_name"])
         self.version = name(data["version"])
         self.start = name(data["start_node"])
+        self.start_node_api = name(data["start_node_api"]) if "start_node_api" in data else None
         self.goal = name(data["goal_node"])
         self.freshness = seconds(data["max_evidence_age_s"])
         self.probes = {}

@@ -36,9 +36,27 @@ Supply S1 instances as an array of `case_ref` (a stable salted pseudonym for thi
 
 Provide one binding per Node API in the approved export. The adapter receives `?case_ref=...` and returns `case_ref`, `node_id`, `observed_at`, `state` (`pending`, `reached`, or `not_applicable`), and the original `reached_at` for a reached milestone. The adapter owns the source-specific lookup and branch logic. Register only status reads whose side effects have been checked. HTTPS redirects are disabled. The optional bearer token comes from the named environment variable.
 
+### Discover cases through the Mapper start-node API
+
+For API-driven intake the approved Mapper export supplies `start_node_api` (for example `"start_node_api": "list_initiations"`). Bind this identifier to a verified read-only HTTPS GET using the same binding format as the state probes. The adapter must list eligible S1 instances for the requested `journey_name`, `version` and `node_id`. The first request omits the cursor. Subsequent requests include the last processed cursor.
+
+Example adapter response (synthetic):
+
+```json
+{"journey_name":"example_issuance","version":"v1","node_id":"initiated","cases":[{"case_ref":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","started_at":"2026-12-01T12:00:00Z"}],"next_cursor":"event-101"}
+```
+
+Return an advancing opaque cursor on each nonempty page. An empty page may return a null cursor to retain the current position. The worker polls one page per cycle, saves its cursor in SQLite after processing the page, and deduplicates repeated starts by journey and case reference. Every initial assessment and scheduled recheck calls the status APIs referenced by `node_info[].node_api`, checking the goal first. The start listing supplies the S1 identity and occurrence time.
+
+Run the worker once per approved journey version with its config and bindings:
+
+```sh
+python3 -m analyst_agent.monitor watch --db "$db" --config "$approved_export" --bindings "$status_bindings"
+```
+
 ### Start proactive monitoring
 
-Start one long-running Analyst worker per approved journey version. Supply a persistent SQLite path and an intake JSON file containing eligible S1 instances. The worker assesses new cases automatically, including ones subsequently added to that file. Update the file by atomic replacement. Alternatively, omit `--cases` if an S1 intake process already enrolls cases via `assess`.
+For file-based intake, supply the running worker with a persistent SQLite path and an intake JSON file containing eligible S1 instances. The worker assesses new cases automatically, including ones subsequently added to that file. Update the file by atomic replacement. Alternatively, omit `--cases` if an S1 intake process already enrolls cases via `assess`.
 
 ```sh
 python3 -m analyst_agent.monitor watch --db "$db" --config "$approved_export" \

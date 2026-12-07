@@ -7,6 +7,9 @@ from .policy import BREACH, RISK
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS database_mode (id INTEGER PRIMARY KEY CHECK(id=1), mode TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS intake_cursor (
+    journey TEXT, version TEXT, cursor TEXT, PRIMARY KEY(journey, version)
+);
 CREATE TABLE IF NOT EXISTS policies (
     journey TEXT, version TEXT, digest TEXT NOT NULL, PRIMARY KEY(journey, version)
 );

@@ -122,12 +122,36 @@ def intake(path):
     return cases
 
 
-def watch(db, policy, probe, clock, manifest, poll_seconds):
+def discover(db, policy, probe, clock, read_page):
+    key = (policy.journey, policy.version)
+    with db:
+        db.execute("INSERT OR IGNORE INTO intake_cursor VALUES(?,?,NULL)", key)
+    cursor = db.execute("SELECT cursor FROM intake_cursor WHERE journey=? AND version=?", key).fetchone()[0]
+    page = read_page(policy, cursor)
+    if not isinstance(page, dict) or any(page.get(k) != v for k, v in
+            (("journey_name", policy.journey), ("version", policy.version), ("node_id", policy.start))):
+        raise ValueError("start-node response does not match the approved journey")
+    cases, after = page.get("cases"), page.get("next_cursor")
+    if not isinstance(cases, list) or (after is not None and (not isinstance(after, str) or not after)):
+        raise ValueError("invalid start-node page")
+    if cases and (not after or after == cursor):
+        raise ValueError("a nonempty start-node page requires an advancing cursor")
+    if process_cases(db, policy, cases, probe, clock, new_only=True):
+        return
+    if after is not None and after != cursor:
+        with db:
+            db.execute("UPDATE intake_cursor SET cursor=? WHERE journey=? AND version=? AND cursor IS ?",
+                       (after, *key, cursor))
+
+
+def watch(db, policy, probe, clock, manifest, poll_seconds, read_page=None):
     """Follow a journey until shutdown, even when there are no cases yet."""
     seen_manifest = None
     while True:
         # A temporary intake error must not block checks for known cases.
         try:
+            if read_page:
+                discover(db, policy, probe, clock, read_page)
             if manifest:
                 info = Path(manifest).stat()
                 revision = (info.st_ino, info.st_mtime_ns, info.st_size)
@@ -191,6 +215,7 @@ def main():
         return at or datetime.now(timezone.utc)
 
     bindings = None
+    read_page = None
     if args.fixtures:
         def probe(key, ref):
             try:
@@ -200,12 +225,14 @@ def main():
     else:
         bindings = read_json(args.bindings)
         probe = NodeAPIs(policy, bindings)
+        if policy.start_node_api:
+            read_page = probe.starts
     digest = hashlib.sha256(json.dumps([config, bindings], sort_keys=True).encode()).hexdigest()
     db = store.connect(args.db, mode)
     store.pin(db, policy, digest)
     if args.cmd == "watch":
         try:
-            watch(db, policy, probe, clock, args.cases, args.poll_seconds)
+            watch(db, policy, probe, clock, args.cases, args.poll_seconds, read_page)
         except KeyboardInterrupt:
             pass
         finally:

@@ -72,3 +72,7 @@ defines the published policy projection with node and escalation spans, P50
 recommendations, approved overrides, risk windows, next deadlines, actionable
 owners, and Node API references. The reviewer approves the version before
 publication. Recovery operations are delivered directly to Supervisor/Doer.
+
+For automatic case discovery include `start_node_api` in the approved export.
+It identifies the paginated S1 listing described in the monitoring contract.
+Supply each destination's verified `node_info[].node_api` for initial and repeated state checks.

@@ -29,7 +29,10 @@ class NodeAPIs:
     def __init__(self, policy, bindings):
         self.bindings = {}
         self.http = build_opener(NoRedirect())
-        for key in policy.probes.values():
+        keys = set(policy.probes.values())
+        if policy.start_node_api:
+            keys.add(policy.start_node_api)
+        for key in keys:
             binding = bindings[key]
             url = urlsplit(binding["url"])
             if (url.scheme != "https" or not url.hostname or url.username is not None
@@ -41,11 +44,20 @@ class NodeAPIs:
             self.bindings[key] = (url.geturl(), token)
 
     def __call__(self, key, ref):
+        return self.read(key, {"case_ref": ref})
+
+    def starts(self, policy, cursor):
+        query = {"journey_name": policy.journey, "version": policy.version, "node_id": policy.start}
+        if cursor is not None:
+            query["cursor"] = cursor
+        return self.read(policy.start_node_api, query)
+
+    def read(self, key, query):
         url, token = self.bindings[key]
         headers = {"Accept": "application/json"}
         if token:
             headers["Authorization"] = "Bearer " + token
-        request = Request(url + "?" + urlencode({"case_ref": ref}), headers=headers)
+        request = Request(url + "?" + urlencode(query), headers=headers)
         try:
             with self.http.open(request, timeout=5) as response:
                 body = response.read(65537)
