@@ -5,6 +5,7 @@ its reason exactly as the agent would; the UI labels the run "rule-based".
 """
 from __future__ import annotations
 
+import json
 import re
 
 from .guards import dataset_layer
@@ -22,9 +23,12 @@ def run_rules(runner):
     terms = list(dict.fromkeys(st.get("tables", []) + st.get("events", [])))[:5]
 
     runner.call_tool("set_plan", {"why": "Lay out the rule-based plan.", "steps": [
-        "Check the Source Atlas for known sources", "Search warehouse tables and status columns",
-        "Describe and profile the best candidates", "Find frontend events and their volume",
-        "Look for the code that writes these states", "Map sources to journey states; record gaps"]})
+        "Check the Source Atlas for known sources",
+        "Search the code that writes these states (GitHub first) and mine its warehouse tables",
+        "Resolve the code-linked warehouse tables and their status columns",
+        "Describe and profile the best candidates",
+        "Find frontend events and their volume",
+        "Map sources to journey states; record gaps"]})
 
     runner.call_tool("update_plan", {"why": "Starting.", "index": 0, "status": "in_progress"})
     atlas_res, _ = runner.call_tool("atlas_search", {"why": "Earlier cases may already have verified sources.",
@@ -33,19 +37,41 @@ def run_rules(runner):
                                      "note": f"{len(atlas_res.get('hits', []))} known"})
 
     runner.call_tool("update_plan", {"why": "Next.", "index": 1, "status": "in_progress"})
-    candidates = []
-    for t in st.get("tables", [])[:3]:
-        _say(runner, f"Looking for tables named like '{t}'.")
-        res, ok = runner.call_tool("warehouse_find_tables", {"why": f"'{t}' is a key term in the problem.", "pattern": t})
-        if ok:
-            candidates += [r for r in res.get("tables", []) if r["layer"] in {"silver", "gold"}][:3]
-    for c in st.get("columns", [])[:2]:
-        runner.call_tool("warehouse_find_columns", {"why": f"Status columns like '{c}' usually encode journey state.",
-                                                    "pattern": c})
-    runner.call_tool("update_plan", {"why": "Searched.", "index": 1, "status": "done",
-                                     "note": f"{len(candidates)} silver/gold candidates"})
+    code_ok = False
+    code_tables: list[str] = []
+    if st.get("code"):
+        res, code_ok = runner.call_tool("code_search", {
+            "why": "GitHub first: find where the state is written and which warehouse tables the code links, "
+                   "before any warehouse catalog is touched.",
+            "query": st["code"][0]})
+        if code_ok:
+            blob = json.dumps(res.get("hits", []))
+            code_tables = list(dict.fromkeys(re.findall(r"[a-z][a-z0-9_]+\.[a-z][a-z0-9_]+\.[a-z][a-z0-9_]+", blob)))[:3]
+            if code_tables:
+                _say(runner, f"Code links these warehouse tables: {', '.join(code_tables)}. "
+                             "Only these will be resolved in the warehouse (cost control).")
+    runner.call_tool("update_plan", {"why": "Code step.", "index": 1, "status": "done" if code_ok else "skipped",
+                                     "note": f"{len(code_tables)} code-linked table(s)" if code_ok
+                                     else "no code source configured"})
 
     runner.call_tool("update_plan", {"why": "Next.", "index": 2, "status": "in_progress"})
+    candidates = []
+    table_terms = code_tables or st.get("tables", [])[:3]
+    for t in table_terms:
+        _say(runner, f"Looking for tables named like '{t}'.")
+        res, ok = runner.call_tool("warehouse_find_tables", {
+            "why": f"'{t}' is linked by code" if code_tables else f"'{t}' is a key term in the problem.",
+            "pattern": t})
+        if ok:
+            candidates += [r for r in res.get("tables", []) if r["layer"] in {"silver", "gold"}][:3]
+    if not code_tables:
+        for c in st.get("columns", [])[:2]:
+            runner.call_tool("warehouse_find_columns", {"why": f"Status columns like '{c}' usually encode journey state.",
+                                                        "pattern": c})
+    runner.call_tool("update_plan", {"why": "Searched.", "index": 2, "status": "done",
+                                     "note": f"{len(candidates)} silver/gold candidates"})
+
+    runner.call_tool("update_plan", {"why": "Next.", "index": 3, "status": "in_progress"})
     seen, described = set(), []
     for c in candidates:
         ref = f"{c['dataset']}.{c['table']}"
@@ -60,23 +86,16 @@ def run_rules(runner):
             if status_cols:
                 runner.call_tool("warehouse_profile_column", {"why": f"Learn the real values of {status_cols[0]}.",
                                                               "table": ref, "column": status_cols[0], "days": 7})
-    runner.call_tool("update_plan", {"why": "Described.", "index": 2, "status": "done"})
+    runner.call_tool("update_plan", {"why": "Described.", "index": 3, "status": "done"})
 
-    runner.call_tool("update_plan", {"why": "Next.", "index": 3, "status": "in_progress"})
+    runner.call_tool("update_plan", {"why": "Next.", "index": 4, "status": "in_progress"})
     ev_pat = "|".join(st.get("events", [])[:4]) or "checkout"
     evs, ok = runner.call_tool("events_search", {"why": "Frontend events show what customers saw and tapped.",
                                                  "pattern": ev_pat})
     top_events = (evs.get("warehouse") or [])[:2] if ok else []
     for e in top_events:
         runner.call_tool("event_volume", {"why": f"Is {e['event']} still firing at normal volume?", "event": e["ref"]})
-    runner.call_tool("update_plan", {"why": "Events done.", "index": 3, "status": "done"})
-
-    runner.call_tool("update_plan", {"why": "Next.", "index": 4, "status": "in_progress"})
-    code_ok = False
-    if st.get("code"):
-        res, code_ok = runner.call_tool("code_search", {"why": "Find where the state is written.", "query": st["code"][0]})
-    runner.call_tool("update_plan", {"why": "Code step.", "index": 4, "status": "done" if code_ok else "skipped",
-                                     "note": "" if code_ok else "no code source configured"})
+    runner.call_tool("update_plan", {"why": "Events done.", "index": 4, "status": "done"})
 
     runner.call_tool("update_plan", {"why": "Next.", "index": 5, "status": "in_progress"})
     covered = set()
@@ -102,8 +121,9 @@ def run_rules(runner):
             covered.add(st_name)
     for st_name in states:
         if st_name not in covered:
-            runner.call_tool("record_gap", {"why": "No candidate matched this state.", "state": st_name,
-                                            "missing": "no table or event matched by name", "tried": "name search",
+            runner.call_tool("record_gap", {"why": "No code-linked source matched this state.", "state": st_name,
+                                            "missing": "no code-linked table or event matched by name",
+                                            "tried": "code search first, then name search on code-linked terms",
                                             "suggestion": "connect the AI gateway for deeper search, or name the owning service"})
     runner.call_tool("update_plan", {"why": "Mapped.", "index": 5, "status": "done"})
     runner.call_tool("finish", {"why": "Rule-based pass complete.",
