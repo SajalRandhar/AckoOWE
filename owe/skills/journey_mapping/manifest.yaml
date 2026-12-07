@@ -1,5 +1,5 @@
 id: journey-mapping
-version: 2.0.0
+version: 2.1.0
 owner: OWE Engineering
 mode: read-only-agent
 entrypoint: owe.skills.journey_mapping.agent:run
@@ -9,6 +9,8 @@ error_schema: schemas/error.schema.json
 allowed_tools:
   - git.read
   - events.read
+  - ops.read
+  - deployments.read
 timeout_seconds: 30
 abstention: return a partial draft or needs_sources with exact source gaps; never infer authorization
 approval_gate: node configuration approvals, then journey approval, then explicit publish

@@ -1,10 +1,10 @@
 ---
 name: journey-mapping
-version: 2.0.0
+version: 2.1.0
 title: Journey Mapping Agent
 role: agent
 hld_box: Journey Mapping Agent
-description: Draft a versioned customer-promise journey from authorized Git, events and bounded warehouse evidence. Use when a journey is first discovered or its evidence changes.
+description: Draft a versioned customer-promise journey from authorized Git, events and bounded warehouse evidence. Every node carries an interactive property set with product defaults — SLA percentile basis, escalation, next-best SLA, recovery automation, verification/recovery cURLs — each with its evidence tier. Use when a journey is first discovered or its evidence changes.
 maintainers:
   - Sajal (author)
   - Vijeta (repository merge)
@@ -12,8 +12,10 @@ autonomy: draft-only
 tools:
   - git.read
   - events.read
+  - ops.read
+  - deployments.read
 outputs:
-  - journey draft (states, edges, findings, code and sample evidence)
+  - journey draft (states with per-node properties, edges with per-edge percentiles, findings, code and sample evidence)
   - decision record
 abstains_when:
   - No route entry point is found in the service code
@@ -24,12 +26,15 @@ guardrails:
   - Every node configuration needs approval before journey approval.
   - Journey approval is separate from publishing and never authorizes recovery.
   - Every state and edge cites the file, line and commit that produce it.
+  - Verification and recovery cURLs are documentation only: the platform never executes them, and a dangerous GET (a read that mutates or fires callbacks) never qualifies as a verification curl.
+  - Hosts come only from the infrastructure registry scan; a missing host is a gap, never a guess.
 ---
 
 # Journey Mapping Agent
 
 Turns an intent ("customer pays for a motor policy and receives the PDF") into a
-reviewable state graph that is grounded in code and observed behaviour.
+reviewable state graph that is grounded in code and observed behaviour, with a
+complete, defaulted property set on every node.
 
 ## Procedure
 
@@ -46,9 +51,12 @@ reviewable state graph that is grounded in code and observed behaviour.
    with an evidence gap if sources cannot verify them. Split only where a distinct status, timestamp, joinable
    record, promise implication or recovery decision supports the distinction. The deterministic demo currently
    parses emitted states; process-enumerated gaps require explicit owner input before production approval.
-7. **Calibrate with sample cases** (`events.read`): dwell p50/p95, sample count and unobserved exits. Display the
-   proposed state target from p50 with seconds, minutes or days and a `*` footnote. With no measured exit, use a
-   labeled provisional estimate. Neither is a documented customer SLA. Keep a separate reviewed alert threshold.
+7. **Calibrate with sample cases** (`events.read`): per-node dwell and **per-edge hop times** — every edge
+   carries `{p50, p60, p90, p95, n}`. The node's proposed target defaults to the observed **p50**
+   (`sla_percentile: p50`); the Journey Manager may switch the basis to p60/p90 (recomputing the target
+   from the observed sample) or `custom`. Display the target with seconds, minutes or days and a `*` footnote.
+   With no measured exit, use a labeled provisional estimate. Neither is a documented customer SLA. Keep a
+   separate reviewed alert threshold.
 8. **Propose owners** from `CODEOWNERS`, top five scoped Git contributors and the last three relevant commits.
    Commit activity is advisory; a Journey Manager confirms the owner.
 9. **Recommend a guardrail tier** per state from the handler that a recovery would re-run:
@@ -60,6 +68,26 @@ reviewable state graph that is grounded in code and observed behaviour.
    missing idempotency and unverified actions → Restricted; customer-facing actions → at least Assisted. The Journey
    Manager may make a node stricter, never looser; the engine and the Publisher both reject a tier below the floor.
 10. **Classify states**: `start`, `step`, `success` (delivered/accessible), `closed` (no obligation), `exception`.
+11. **Default the per-node property set** (all defaults are versioned policies in
+    [`properties.py`](properties.py); the Journey Manager can change any of them per node and the
+    engine records the change and resets that node's approval):
+    * **Escalation** (rule v1): promise-met terminals (`success`), stranded-customer states
+      (exception/closed with a recovery queue) and money-touching steps (an emitting handler calls the
+      gateway/ledger/refund) default to `escalation_node: true`, each with an `escalation_reason`;
+      everything else defaults to false. The Analyst re-checks stuck runs at escalation nodes on the
+      node's SLA cadence, then on the **next-best SLA** (defaults to the primary SLA; escalation nodes only).
+    * **Recovery automation** (policy v1): a write-method recovery curl defaults to `human`, a read-only
+      one to `ai_agent`; the rubric floor can only make this stricter. A supervisor may flip an
+      autonomous-floor node to the AI agent per node; the engine enforces the floor in code.
+    * **Retry safety**: idempotency and money facts from the emitting handler, with `safe_to_repeat`
+      derived from the rubric floor.
+12. **Compose verification and recovery cURLs** ([`curls.py`](curls.py)): the route is a code fact
+    at the pinned commit (`file:line@sha`); the host is an infrastructure fact from the **host registry**
+    (`deployments.read` — kubernetes manifests scanned across all branches; prod branch host in the curl,
+    other environments recorded as alternates). A verification curl must be a passive read probe —
+    dangerous GETs are filtered in code. A recovery curl comes from the owning service first, then the
+    internal ops console (`ops.read`; ops-sourced curls are candidate-tier). A missing route or host is
+    an explicit gap, never a guess. Every property carries its evidence tier.
 
 For authorized BigQuery, inspect partitions and dry-run a trailing-30-day read. If too slow or costly, try a
 partitioned two-day window. If neither is suitable, mark timing unmeasured. The demo has only synthetic
@@ -76,26 +104,32 @@ reject activation. The motor fixture is never presented as proof of a health or 
 
 ## Output contract
 
-`states[]`: id, label, actor, kind, sla_min, sla_value, sla_unit, sla_basis,
-breach_threshold_min, owner, owner_candidates, recovery_owner, emitters[{fn,file,line}],
-source{name,table}, lineage{incoming,outgoing,summary}, stats{entered,p50,p95,n,stalled_pct},
-clock_start, stop_condition, race_condition, guardrail, confidence, notes, approval.
-`edges[]`: from, to, evidence[{fn,file,line}], observed.
+`states[]`: id, node_id, journey_id, label, actor, kind, sla_min, sla_value, sla_unit, sla_basis,
+sla_percentile (p50|p60|p90|custom), sla_percentiles{p50,p60,p90,p95,n}, breach_threshold_min, owner,
+owner_candidates, recovery_owner, escalation_node, escalation_reason, next_best_sla, recovery_automation,
+recovery_automation_basis, retry_safety{...}, verification_curl{value,tier,method,path,host,...},
+recovery_curl{...}, evidence_tiers{per-property}, emitters[{fn,file,line}], source{name,table},
+lineage{incoming,outgoing,summary}, stats{entered,p50,p95,n,stalled_pct}, clock_start, stop_condition,
+race_condition, guardrail, confidence, notes, approval.
+`edges[]`: from, to, evidence[{fn,file,line}], observed, stats{p50,p60,p90,p95,n}.
 `findings[]`: kind, state, title, detail, at, sibling.
 
 ## Explainability
 
-The decision record lists the files parsed, how states and hops were derived, the p50 rule, owner source and
-every code risk. Each state in the UI links to its emitting line.
+The decision record lists the files parsed, how states and hops were derived, the p50 rule, owner source,
+the escalation and recovery-automation policies applied, the host-registry origin, and every code risk.
+Each state in the UI links to its emitting line and shows the evidence tier of every property.
 
 ## Approval and execution boundary
 
-The platform computes a digest of each node configuration and source commit. A human node approval binds that
-digest. Any node edit clears its approval and the journey approval. Journey approval requires a matching receipt
-for every current node. A separate Publish CTA checks all receipts again. The mapper never invokes recovery,
-callback replay, payment or customer communication tools.
+The platform computes a digest of each node configuration (including every property above) and source
+commit. A human node approval binds that digest. Any node edit clears its approval and the journey approval.
+Journey approval requires a matching receipt for every current node. A separate Publish CTA checks all
+receipts again. The mapper never invokes recovery, callback replay, payment or customer communication tools,
+and never executes the cURLs it documents.
 
 ## Evals
 
-`evals/cases.json` — the draft must contain the motor states, the dead-end finding on `on_upi_webhook`, and
-cite `service/payments.py` for `payment.captured`.
+`evals/cases.json` — the draft must contain the motor states, the dead-end finding on `on_upi_webhook`,
+cite `service/payments.py` for `payment.captured`, carry the per-node property defaults (escalation rule,
+SLA percentile, recovery automation), per-edge percentiles, and composed cURLs from the fixture registry.

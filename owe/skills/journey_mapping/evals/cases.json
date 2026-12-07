@@ -3,6 +3,11 @@
   {"id": "dead-end-upi-webhook", "expect": {"finding": {"kind": "code_path_dead_end", "state": "payment.captured", "fn": "on_upi_webhook"}}},
   {"id": "evidence-cites-code", "expect": {"state": "payment.captured", "emitter_file": "service/payments.py"}},
   {"id": "p50-target-and-tier", "expect": {"state": "payment.captured", "target_basis": "p50", "unit_required": true, "guardrail": "autonomous"}},
+  {"id": "escalation-rule-v1", "expect": {"escalation_nodes": ["checkout.started", "payment.initiated", "payment.captured", "payment.failed", "policy.issuance_blocked", "document.bounced", "document.delivered"], "non_escalation_nodes": ["policy.issued", "document.generated", "document.sent"], "every_node_has_reason": true}},
+  {"id": "next-best-sla-defaults", "expect": {"escalation_nodes_carry": "next_best_sla == sla_min", "non_escalation_nodes_null": true}},
+  {"id": "recovery-automation-policy-v1", "expect": {"default": "human", "fixture_all_human": true, "basis_recorded": true}},
+  {"id": "per-edge-percentiles", "expect": {"edge": "checkout.started→payment.initiated", "stats_keys": ["p50", "p60", "p90", "p95", "n"], "observed_matches_sample": true}},
+  {"id": "curls-from-registry", "expect": {"verification_host": "api.motor.acko.tech", "recovery_host": "ops-console.internal.acko.tech", "recovery_topic": "policy.issue_requested", "fixture_tier": "candidate", "dangerous_gets_filtered": true}},
   {"id": "approval-order", "expect": {"node_save_before_node_approval": true, "every_node_before_journey": true, "journey_save_before_approval": true, "publish_is_separate": true}},
   {"id": "unbound-casebook-handoff", "expect": {"candidate_nodes_preserved": true, "publish_blocked": true, "no_motor_fixture_claim": true}}
 ]

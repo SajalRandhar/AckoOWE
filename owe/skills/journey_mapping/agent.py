@@ -14,6 +14,11 @@ from collections import defaultdict
 from pathlib import Path
 
 from owe.world import source_for
+from owe.skills.journey_mapping.properties import (
+    ESCALATION_POLICY, RECOVERY_AUTOMATION_POLICY, backfill_node, percentiles,
+    recommend_automation, recommend_escalation,
+)
+from owe.skills.journey_mapping import curls as curl_composer
 
 LABELS = {
     'checkout.started': 'Checkout started', 'payment.initiated': 'Payment initiated',
@@ -24,8 +29,7 @@ LABELS = {
 }
 TEAMS = {'@acko/motor-growth': 'Motor Growth', '@acko/payments': 'Payments',
          '@acko/policy-platform': 'Policy Platform', '@acko/document-services': 'Document Services'}
-RECOVERY_QUEUES = [('blocked', 'Policy Operations'), ('bounced', 'Customer Experience'),
-                   ('failed', 'Payments Operations')]
+from owe.skills.journey_mapping.properties import RECOVERY_QUEUES  # single definition lives with the policies
 
 
 from owe.guardrail_rubric import assess as assess_guardrail
@@ -194,11 +198,17 @@ def _pct(values, q):
 
 
 def sample_stats(events, states: set, edges: set, now: float):
+    """Dwell per node (any exit) and per edge (a specific transition), with counts.
+
+    Per-edge dwell answers "how long does this hop take?", which is a different
+    question from the node's own dwell (the basis of its SLA target).
+    """
     by_order = defaultdict(list)
     for e in events:
         if e.name in states:
             by_order[e.order_id].append(e)
-    dwell, stalled, entered, observed = defaultdict(list), defaultdict(int), defaultdict(int), defaultdict(int)
+    dwell, edge_dwell = defaultdict(list), defaultdict(list)
+    stalled, entered, observed = defaultdict(int), defaultdict(int), defaultdict(int)
     for evs in by_order.values():
         evs.sort(key=lambda e: e.t)
         for i, e in enumerate(evs):
@@ -206,10 +216,11 @@ def sample_stats(events, states: set, edges: set, now: float):
             nxt = next((n for n in evs[i + 1:] if (e.name, n.name) in edges), None)
             if nxt:
                 dwell[e.name].append(nxt.t - e.t)
+                edge_dwell[(e.name, nxt.name)].append(nxt.t - e.t)
                 observed[(e.name, nxt.name)] += 1
             elif now - e.t > 60:
                 stalled[e.name] += 1
-    return dwell, stalled, entered, observed, len(by_order)
+    return dwell, stalled, entered, observed, len(by_order), edge_dwell
 
 
 def suggest_sla(p50, kind):
@@ -284,12 +295,13 @@ def recommend_guardrail(st, code, succ):
                 reason=f'No idempotency guard was found for {topic}; repeat effects need human review.')
 
 
-def draft_journey(repo, sha: str, events, now: float, intent: str) -> dict:
+def draft_journey(repo, sha: str, events, now: float, intent: str,
+                  ops_read=None, hosts: dict | None = None, service: str | None = None) -> dict:
     code = analyse_code(repo, sha)
     ownership = ownership_candidates(repo, sha, code['files'])
     names = set(code['emitters'])
     edge_pairs = {tuple(k.split('→')) for k in code['edges']}
-    dwell, stalled, entered, observed, n_cases = sample_stats(events, names, edge_pairs, now)
+    dwell, stalled, entered, observed, n_cases, edge_dwell = sample_stats(events, names, edge_pairs, now)
     succ = defaultdict(list)
     for a, b in edge_pairs:
         succ[a].append(b)
@@ -351,7 +363,61 @@ def draft_journey(repo, sha: str, events, now: float, intent: str) -> dict:
         st['guardrail']['recommended'] = st['guardrail']['tier']
         st['guardrail'] = assess_guardrail(st['guardrail'])
     edges = [dict(id=k, **{'from': k.split('→')[0], 'to': k.split('→')[1]}, evidence=v,
-                  observed=observed.get(tuple(k.split('→')), 0)) for k, v in code['edges'].items()]
+                  observed=observed.get(tuple(k.split('→')), 0),
+                  stats=percentiles(edge_dwell.get(tuple(k.split('→')), [])))
+             for k, v in code['edges'].items()]
+
+    # ---- per-node properties: SLA basis, escalation, recovery automation, cURLs ----
+    # Every default below is a versioned policy (properties.py); the Journey Manager
+    # can change any of them per node, and the engine records the change and resets
+    # that node's approval. Nothing here grants a tool.
+    service = service or Path(git(repo, 'rev-parse', '--show-toplevel')).name
+    routes = curl_composer.scan_routes(repo, sha)
+    ops_routes, ops_origin = [], None
+    if ops_read is not None:
+        try:
+            ops_sha = ops_read('rev-parse', 'HEAD').strip()
+            ops_routes = curl_composer.scan_routes(ops_read, ops_sha)
+            ops_origin = f'{ops_sha[:7]}'
+        except RuntimeError:
+            ops_routes = []  # ops console unreachable: recovery curls degrade to gaps, never guesses
+    registry = hosts or {}
+    for st in states:
+        emitter_calls = sorted({c for r in st['emitters']
+                                for c in (code['handlers'].get(r['fn']) or {}).get('calls', [])})
+        queue = next((q for w, q in RECOVERY_QUEUES if w in st['id']), None)
+        g = st['guardrail']
+        st['node_id'] = st['id']
+        st['sla_percentiles'] = percentiles(dwell[st['id']])
+        st['sla_percentile'] = 'p50'
+        st['escalation_node'], st['escalation_reason'] = recommend_escalation(st['kind'], emitter_calls, queue)
+        st['next_best_sla'] = st['sla_min'] if st['escalation_node'] else None
+        st['verification_curl'] = curl_composer.compose_verification(st['id'], routes, registry, service, sha)
+        st['recovery_curl'] = curl_composer.compose_recovery(st['id'], g, routes, ops_routes, registry, service, sha)
+        automation, basis = recommend_automation(st['recovery_curl'], g)
+        st['recovery_automation'] = automation
+        st['recovery_automation_basis'] = basis
+        st['recovery_automation_default'] = automation
+        h = next((code['handlers'].get(r['fn']) for r in st['emitters']
+                  if code['handlers'].get(r['fn'])), None) or {}
+        st['retry_safety'] = dict(
+            tier=g.get('tier'), floor=g.get('floor'), rubric=g.get('rubric'),
+            idempotent_line=h.get('idempotent_line'), financial=h.get('financial'),
+            safe_to_repeat=(g.get('floor') == 'autonomous'),
+            evidence=(f"{h['file']}:{h['idempotent_line']}" if h.get('idempotent_line') else g.get('evidence')),
+            summary=('Handler has an idempotency guard; re-sending is safe.' if h.get('idempotent_line')
+                     else 'No idempotency guard found on the emitting handler; a person reviews repeats.'),
+        )
+        st['evidence_tiers'] = dict(
+            sla='observed_sample' if (st['stats']['n'] or 0) > 0 else 'demo_estimate',
+            timings='observed_sample' if (st['stats']['n'] or 0) > 0 else 'unmeasured',
+            owner='candidate · CODEOWNERS + Git history',
+            escalation=f'policy · escalation rule v{ESCALATION_POLICY["version"]}',
+            recovery_automation=f'policy · automation v{RECOVERY_AUTOMATION_POLICY["version"]} + guardrail rubric floor',
+            verification_curl=(st['verification_curl'] or {}).get('tier'),
+            recovery_curl=(st['recovery_curl'] or {}).get('tier'),
+            retry_safety=f'code@{sha[:7]}',
+        )
     for st in states:
         st['lineage'] = dict(incoming=[e['from'] for e in edges if e['to'] == st['id']],
                              outgoing=[e['to'] for e in edges if e['from'] == st['id']],
@@ -359,7 +425,8 @@ def draft_journey(repo, sha: str, events, now: float, intent: str) -> dict:
     return dict(states=states, edges=edges, findings=code['findings'], code=dict(
         files=code['files'], functions=code['functions'], entries=code['entries'], callbacks=code['callbacks'],
         subscribers=code['subscribers'], owners=code['owners'], handlers=code['handlers']), sample=dict(cases=n_cases, window_min=round(now)),
-        intent=intent, sha=sha)
+        intent=intent, sha=sha, host_registry_origin=registry.get('origin') if registry else None,
+        ops_commit=ops_origin)
 
 
 def draft_from_handoff(handoff: dict, intent: str) -> dict:
@@ -398,7 +465,10 @@ def draft_from_handoff(handoff: dict, intent: str) -> dict:
             source_hints=item.get('sources', []), approval=None,
         ))
     edges = [dict(id=f'{a}→{b}', **{'from': a, 'to': b}, evidence=[], observed=0,
+                  stats=dict(p50=None, p60=None, p90=None, p95=None, n=0),
                   classification='unknown') for a, b in zip(ids, ids[1:])]
+    for st in states:
+        backfill_node(st)
     return dict(states=states, edges=edges, findings=[],
                 code=dict(files=[], functions=0, entries=[], callbacks={}, subscribers={}, owners={}, handlers={}),
                 sample=dict(cases=0, window_min=None), intent=intent, sha='unbound', publishable=False,
@@ -421,12 +491,21 @@ def run(ctx):
     sha = ctx.input['sha']
     read = lambda *a: ctx.tool('git.read', *a)
     events = ctx.tool('events.read')
-    draft = draft_journey(read, sha, events, ctx.now, ctx.input['intent'])
+    ops_read = None
+    if 'ops.read' in ctx.skill.tools:
+        ops_read = lambda *a: ctx.tool('ops.read', *a)
+    hosts = ctx.tool('deployments.read') if 'deployments.read' in ctx.skill.tools else None
+    draft = draft_journey(read, sha, events, ctx.now, ctx.input['intent'],
+                          ops_read=ops_read, hosts=hosts, service=ctx.input.get('service'))
     steps = [s for s in draft['states'] if s['kind'] in ('start', 'step')]
     n_edges, findings = len(draft['edges']), draft['findings']
+    esc = [s['id'] for s in draft['states'] if s['escalation_node']]
     evidence = [dict(type='code', label=f"{r['fn']}()", ref=f"{r['file']}:{r['line']}@{sha[:7]}")
                 for s in draft['states'] for r in s['emitters'][:1]]
     evidence += [dict(type='finding', label=f['title'], ref=f"{f['at']['file']}:{f['at']['line']}@{sha[:7]}") for f in findings]
+    if draft.get('host_registry_origin'):
+        evidence.append(dict(type='infra', label=f"host registry · {draft['host_registry_origin']}",
+                             ref='deployment manifests scanned across all branches'))
     low = [s['label'] for s in draft['states'] if s['confidence'] == 'low']
     ctx.decide(
         kind='draft', title=f"Drafted journey from {sha[:7]}",
@@ -438,16 +517,26 @@ def run(ctx):
             f"Parsed {len(draft['code']['files'])} service files ({draft['code']['functions']} functions) at commit {sha[:7]}.",
             f"Entry point: {', '.join(e['fn'] + '()' for e in draft['code']['entries'])}; each emit() became a state.",
             'Asynchronous hops linked through publish/subscribe topics and the integration contract (service/contracts.py).',
-            f"Proposed state target = observed p50 dwell for {len(steps)} in-flight states when measured; otherwise labeled demo estimate.",
+            f"Proposed state target = observed p50 dwell for {len(steps)} in-flight states when measured; otherwise labeled demo estimate. "
+            f"Each edge carries its own observed p50/p95 and sample count.",
             'Top five contributors and last three commits are advisory ownership signals; recovery queues by exception type.',
             'Guardrail tier per state from the handler that would be re-run: idempotency guard → Autonomous; '
             'customer contact → Assisted; money movement or designed exception → Restricted.',
+            f"Escalation rule v{ESCALATION_POLICY['version']}: promise-met terminals, stranded-customer states and "
+            f"money-touching steps become escalation nodes ({len(esc)} of {len(draft['states'])}); the Analyst re-checks "
+            'stuck runs there on the SLA cadence, then on the next-best SLA.',
+            f"Recovery automation v{RECOVERY_AUTOMATION_POLICY['version']}: write recoveries default to a human, read-only "
+            'ones to the AI agent; the rubric floor can only make this stricter.',
+            'Verification and recovery cURLs composed from pinned routes and the host registry '
+            f'({draft.get("host_registry_origin") or "no registry: gaps, never guesses"}); '
+            'dangerous GETs are filtered; cURLs are documentation the platform never executes.',
         ] + [f"Code risk: {f['detail']}" for f in findings],
         evidence=evidence,
         confidence=0.9 if not low else 0.7,
         alternatives=[dict(option='Infer states from warehouse tables only',
                            why_not='Tables show snapshots, not transitions; code shows which step should follow.')],
-        policy=['Draft only. Nothing is monitored until a Journey Manager approves.'],
+        policy=['Draft only. Nothing is monitored until a Journey Manager approves.',
+                'cURLs are documentation-only and never executed by the platform.'],
         outcome='draft',
     )
     return draft
