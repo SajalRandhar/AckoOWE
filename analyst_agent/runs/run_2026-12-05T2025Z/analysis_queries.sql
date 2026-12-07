@@ -1,3 +1,0 @@
--- Retrospective run reused existing results files; no new BigQuery queries executed.
--- Inputs: promise_case_classification.json, all_case_timings.json, promise_outcomes_results.json
--- (produced by journey_replay_ctes.sql / promise_outcomes.sql / all_case_timings.sql / step_sla_analysis.sql)

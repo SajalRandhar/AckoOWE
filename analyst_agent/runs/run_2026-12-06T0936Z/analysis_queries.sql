@@ -1,4 +1,0 @@
--- Retrospective run reused existing results files; no new BigQuery queries executed.
--- Skill v1.1.0: adds optional problem-detection pass (Step 7) over the same inputs.
--- Inputs: promise_case_classification.json, all_case_timings.json, promise_outcomes_results.json, step_sla_results.json
--- (produced by journey_replay_ctes.sql / promise_outcomes.sql / all_case_timings.sql / step_sla_analysis.sql)
