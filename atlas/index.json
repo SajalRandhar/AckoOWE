@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-07T12:36:24Z",
+ "generated": "2026-12-07T13:46:31Z",
  "count": 31,
  "entries": [
   {
@@ -92,7 +92,7 @@
    "caveats": [],
    "comments": 0,
    "freshness": {
-    "age_days": 0.2,
+    "age_days": 0.3,
     "fresh": true,
     "ttl_days": 3
    },
@@ -150,12 +150,14 @@
    "description": "iOS health retail document-upload tap; volume dropped after 2026-12-04.",
    "status": "candidate",
    "tags": [
+    "document",
     "health",
     "ios",
     "kyc",
     "segment"
    ],
    "lob": [
+    "auto",
     "health"
    ],
    "layer": "frontend-events",
@@ -164,6 +166,16 @@
      "state": "kyc.initiated",
      "how": "Event row exists for an iOS document-upload tap. Not a backend initiation. Last full day 2026-12-05 was 992 vs 12-day mean 1995 (~50% drop from 2026-12-04).",
      "confidence": 0.28
+    },
+    {
+     "state": "document.sent",
+     "how": "event fired",
+     "confidence": 0.4
+    },
+    {
+     "state": "document.delivered",
+     "how": "event fired",
+     "confidence": 0.4
     }
    ],
    "facts": {
@@ -179,11 +191,11 @@
    ],
    "comments": 0,
    "freshness": {
-    "age_days": 0.1,
+    "age_days": 0.0,
     "fresh": true,
     "ttl_days": 3
    },
-   "cases": 2
+   "cases": 3
   },
   {
    "id": "table:Stage.ackore_policy",
@@ -275,7 +287,7 @@
    "caveats": [],
    "comments": 0,
    "freshness": {
-    "age_days": 0.2,
+    "age_days": 0.3,
     "fresh": true,
     "ttl_days": 7
    },
@@ -1164,7 +1176,7 @@
    "caveats": [],
    "comments": 0,
    "freshness": {
-    "age_days": 0.2,
+    "age_days": 0.3,
     "fresh": true,
     "ttl_days": 7
    },
@@ -1225,7 +1237,7 @@
    "caveats": [],
    "comments": 0,
    "freshness": {
-    "age_days": 0.1,
+    "age_days": 0.2,
     "fresh": true,
     "ttl_days": 7
    },
@@ -1472,7 +1484,7 @@
    "caveats": [],
    "comments": 0,
    "freshness": {
-    "age_days": 0.2,
+    "age_days": 0.3,
     "fresh": true,
     "ttl_days": 7
    },
@@ -1504,7 +1516,7 @@
    "caveats": [],
    "comments": 0,
    "freshness": {
-    "age_days": 0.2,
+    "age_days": 0.3,
     "fresh": true,
     "ttl_days": 7
    },
@@ -1648,7 +1660,7 @@
    "caveats": [],
    "comments": 0,
    "freshness": {
-    "age_days": 0.2,
+    "age_days": 0.3,
     "fresh": true,
     "ttl_days": 7
    },

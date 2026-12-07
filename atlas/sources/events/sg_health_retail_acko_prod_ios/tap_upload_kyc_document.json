@@ -6,9 +6,11 @@
   "title": "tap upload kyc document",
   "description": "iOS health retail document-upload tap; volume dropped after 2026-12-04.",
   "lob": [
+    "auto",
     "health"
   ],
   "tags": [
+    "document",
     "health",
     "ios",
     "kyc",
@@ -24,6 +26,22 @@
       "confidence": 0.28,
       "case": "c261207-21ea1a",
       "at": "2026-12-07T10:11:06Z"
+    },
+    {
+      "state": "document.sent",
+      "how": "event fired",
+      "key": "user_id / anonymous_id",
+      "confidence": 0.4,
+      "case": "c261207-120fed",
+      "at": "2026-12-07T13:46:31Z"
+    },
+    {
+      "state": "document.delivered",
+      "how": "event fired",
+      "key": "user_id / anonymous_id",
+      "confidence": 0.4,
+      "case": "c261207-120fed",
+      "at": "2026-12-07T13:46:31Z"
     }
   ],
   "facts": {
@@ -43,11 +61,12 @@
   "comments": [],
   "provenance": {
     "first_seen": "2026-12-06T13:24:25Z",
-    "last_verified": "2026-12-07T10:11:06Z",
+    "last_verified": "2026-12-07T13:46:31Z",
     "verified_by": "source-discovery agent",
     "cases": [
       "c261206-0dd767",
-      "c261207-21ea1a"
+      "c261207-21ea1a",
+      "c261207-120fed"
     ],
     "evidence": [
       {
@@ -82,6 +101,24 @@
         ],
         "at": "2026-12-07T10:11:06Z",
         "case": "c261207-21ea1a"
+      },
+      {
+        "what": "daily volume",
+        "sql": "SELECT DATE(_PARTITIONTIME) AS day, COUNT(*) AS events\nFROM `storm-wall-185017.sg_health_retail_acko_prod_ios.tap_upload_kyc_document`\nWHERE _PARTITIONTIME >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 14 DAY)\nGROUP BY day ORDER BY day",
+        "at": "2026-12-07T13:46:31Z",
+        "case": "c261207-120fed"
+      },
+      {
+        "what": "proves document.sent",
+        "steps": [],
+        "at": "2026-12-07T13:46:31Z",
+        "case": "c261207-120fed"
+      },
+      {
+        "what": "proves document.delivered",
+        "steps": [],
+        "at": "2026-12-07T13:46:31Z",
+        "case": "c261207-120fed"
       }
     ]
   },
@@ -101,6 +138,16 @@
       "at": "2026-12-07T10:11:06Z",
       "by": "source-discovery agent",
       "change": "description, caveats, proves kyc.initiated"
+    },
+    {
+      "at": "2026-12-07T13:46:31Z",
+      "by": "source-discovery agent",
+      "change": "tags, lob, proves document.sent"
+    },
+    {
+      "at": "2026-12-07T13:46:31Z",
+      "by": "source-discovery agent",
+      "change": "proves document.delivered"
     }
   ]
 }
