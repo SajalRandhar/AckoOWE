@@ -72,6 +72,9 @@ class Policy:
         self.start_node_api = name(data["start_node_api"]) if "start_node_api" in data else None
         self.goal = name(data["goal_node"])
         self.freshness = seconds(data["max_evidence_age_s"])
+        if data.get("schema_version") not in (None, "owe.mapper-analyst.v1"):
+            raise ValueError("unsupported Analyst policy schema version")
+        self.closed_probes = {name(k): name(v) for k, v in data.get("closed_node_apis", {}).items()}
         self.probes = {}
         self.rules = []
         # The Studio export orders milestones topologically. S1 comes from intake.
@@ -85,6 +88,8 @@ class Policy:
             ancestors[target] = ancestors[source] | {source}
             self.probes[target] = name(node["node_api"])
             self.rules.append(Rule.read(node, "node", source, target, target))
+        if self.closed_probes.keys() & seen:
+            raise ValueError("closed nodes must be separate from monitored milestones")
         if self.goal not in self.probes:
             raise ValueError("missing goal probe")
         for span in data["escalation_nodes"]:

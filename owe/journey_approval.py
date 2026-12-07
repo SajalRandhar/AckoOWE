@@ -26,7 +26,10 @@ def node_digest(node, sha):
 def journey_digest(draft):
     return digest({'sha': draft['sha'], 'intent': draft['intent'],
                    'nodes': {s['id']: node_digest(s, draft['sha']) for s in draft['states']},
-                   'edges': draft['edges']})
+                   'edges': draft['edges'],
+                   **({'analyst_monitor': draft['analyst_monitor'], 'journey_id': draft['journey_id'],
+                       'fixture_only': draft.get('monitor_fixture_only', True)}
+                      if draft.get('analyst_monitor') is not None else {})})
 
 
 def unapproved_nodes(draft):

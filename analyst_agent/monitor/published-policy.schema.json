@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Published Journey Mapper policy for the SQLite Analyst",
+  "type": "object",
+  "required": ["schema_version", "journey_name", "version", "activate", "fixture_only", "approval", "mapper_commit", "start_node", "start_node_api", "goal_node", "max_evidence_age_s", "node_info", "escalation_nodes", "customer_sla"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {"const": "owe.mapper-analyst.v1"},
+    "journey_name": {"$ref": "#/$defs/id"},
+    "version": {"$ref": "#/$defs/id"},
+    "mapper_commit": {"type": "string", "minLength": 1},
+    "activate": {"const": true},
+    "fixture_only": {"type": "boolean"},
+    "approval": {
+      "type": "object", "required": ["reviewer", "approved_at"], "additionalProperties": false,
+      "properties": {"reviewer": {"type": "string", "minLength": 1}, "approved_at": {"type": "string", "format": "date-time"}}
+    },
+    "start_node": {"$ref": "#/$defs/id"},
+    "start_node_api": {"$ref": "#/$defs/id"},
+    "goal_node": {"$ref": "#/$defs/id"},
+    "max_evidence_age_s": {"$ref": "#/$defs/seconds"},
+    "closed_node_apis": {"type": "object", "propertyNames": {"$ref": "#/$defs/id"}, "additionalProperties": {"$ref": "#/$defs/id"}},
+    "node_info": {"type": "array", "minItems": 1, "items": {
+      "allOf": [{"$ref": "#/$defs/rule"}], "unevaluatedProperties": false,
+      "required": ["node_id", "node_api", "from_node"],
+      "properties": {"node_id": {"$ref": "#/$defs/id"}, "node_api": {"$ref": "#/$defs/id"}, "from_node": {"$ref": "#/$defs/id"}}
+    }},
+    "escalation_nodes": {"type": "array", "minItems": 1, "items": {
+      "allOf": [{"$ref": "#/$defs/rule"}], "unevaluatedProperties": false,
+      "required": ["id", "from_node", "to_node", "next_deadline_s"],
+      "properties": {"id": {"$ref": "#/$defs/id"}, "from_node": {"$ref": "#/$defs/id"}, "to_node": {"$ref": "#/$defs/id"}, "next_deadline_s": {"$ref": "#/$defs/seconds"}}
+    }},
+    "customer_sla": {"allOf": [{"$ref": "#/$defs/rule"}], "unevaluatedProperties": false}
+  },
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[A-Za-z0-9_.-]{1,120}$"},
+    "seconds": {"type": "integer", "minimum": 1, "maximum": 315360000},
+    "rule": {
+      "type": "object", "required": ["risk_window_s", "owner"],
+      "anyOf": [{"required": ["approved_sla_s"]}, {"required": ["p50_s"], "properties": {"p50_s": {"$ref": "#/$defs/seconds"}}}],
+      "properties": {
+        "approved_sla_s": {"$ref": "#/$defs/seconds"}, "p50_s": {"type": ["integer", "null"], "minimum": 0, "maximum": 315360000},
+        "risk_window_s": {"type": "integer", "minimum": 0, "maximum": 315360000},
+        "owner": {"enum": ["Doer Agent", "Doer + Human Ticket", "Human Ticket"]}
+      }
+    }
+  }
+}

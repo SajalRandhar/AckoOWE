@@ -14,15 +14,17 @@ import hashlib
 import os
 import re
 import shutil
+import sqlite3
 import subprocess
 import sys
+from datetime import datetime, timezone
 import threading
 import time
 from collections import Counter, defaultdict
 from dataclasses import asdict
 from pathlib import Path
 
-from owe import fixture_repo
+from owe import fixture_monitor, fixture_repo
 from owe.discovery.connectors.deployments import HostRegistry
 from owe.journey_approval import journey_digest, node_digest, unapproved_nodes
 from owe.skills.publisher.agent import validate as validate_journey
@@ -59,6 +61,7 @@ class Engine:
         self.dir.mkdir(parents=True, exist_ok=True)
         self.artifacts = ArtifactStore(self.dir / 'agent_artifacts.sqlite3')
         self.lock = threading.RLock()
+        self.monitor_source = fixture_monitor.FixtureSource(EPOCH_LABEL)
         self.repo = fixture_repo.build(self.dir / 'repos' / 'motor-checkout-service')
         self.ops_repo = fixture_repo.build_ops(self.dir / 'repos' / 'acko-ops-console')
         self.k8s_repo = fixture_repo.build_kubernetes(self.dir / 'repos' / 'acko-kubernetes')
@@ -451,6 +454,13 @@ class Engine:
                     diff[k] = dict(before=st.get(k), after=v)
                     st[k] = v
             if diff:
+                if 'monitor_span_p50_s' in draft and set(diff) & {'kind', 'sla_min', 'sla_percentile',
+                        'next_best_sla', 'escalation_node', 'recovery_automation'}:
+                    if draft.get('monitor_customized'):
+                        draft['monitor_needs_review'] = True
+                    else:
+                        from owe.skills.journey_mapping.monitor import fixture_proposal
+                        draft['analyst_monitor'] = fixture_proposal(draft)
                 st['approval'] = None
                 st['review_checks'] = {}
                 st['draft_status'] = 'unsaved'
@@ -481,11 +491,18 @@ class Engine:
             self.save()
             return dict(ok=True, state=state_id, status='saved')
 
-    def save_journey(self):
+    def save_journey(self, analyst_monitor=None, expected_digest=None):
         with self.lock:
             draft = self.journey['draft']
             if not draft or draft['status'] == 'published':
                 return dict(ok=False, errors=['An editable journey draft is required.'])
+            if expected_digest is not None and expected_digest != journey_digest(draft):
+                raise ValueError('Journey changed. Reopen the current Analyst policy before saving.')
+            if analyst_monitor is not None and (analyst_monitor != draft.get('analyst_monitor') or draft.get('monitor_needs_review')):
+                from analyst_agent.monitor.handoff import compile_policy
+                compile_policy(draft, analyst_monitor, 'preview', 'review', datetime.now(timezone.utc).isoformat())
+                draft.update(analyst_monitor=analyst_monitor, monitor_customized=True, monitor_needs_review=False)
+                draft['journey_approval'] = None
             hash_ = journey_digest(draft)
             if draft.get('saved_digest') == hash_ and draft.get('journeybook_id'):
                 return dict(ok=True, id=draft['journeybook_id'], status=draft['status'], already_saved=True)
@@ -549,6 +566,8 @@ class Engine:
             draft = self.journey['draft']
             if not draft or draft['status'] == 'published':
                 return dict(ok=False, errors=['An editable journey draft is required.'])
+            if draft.get('monitor_needs_review'):
+                return dict(ok=False, errors=['Review and save the customized Analyst settings after editing the mapped nodes.'])
             pending = unapproved_nodes(draft)
             if pending:
                 return dict(ok=False, errors=[f'Approve every node configuration first: {", ".join(pending)}'], pending_nodes=pending)
@@ -567,7 +586,8 @@ class Engine:
                                     evidence=[dict(type='decision', ref=s['approval']['id'], label=s['label']) for s in draft['states']],
                                     confidence=None, alternatives=[], policy=['Journey approval requires every current node approval.'],
                                     outcome='approved', tool_calls=[])
-            draft['journey_approval'] = dict(id=rec['id'], digest=hash_, actor=rec['actor'])
+            draft['journey_approval'] = dict(id=rec['id'], digest=hash_, actor=rec['actor'],
+                                             approved_at=datetime.now(timezone.utc).isoformat())
             draft['status'] = 'approved'
             self.artifacts.update(draft['journeybook_id'], status='approved', payload=draft, at=self.now)
             self._dirty = True
@@ -596,7 +616,14 @@ class Engine:
             except Exception as exc:
                 self.log('system', f'Post-publish analysis needs retry ({type(exc).__name__}).')
                 out['warnings'] = ['Journey published; post-publish analysis needs retry.']
-            self.save()
+            self.save()  # persist the activated version before pinning it in the case database
+            try:
+                fixture_monitor.sweep(self)
+            except (ValueError, OSError, sqlite3.Error) as exc:
+                self.log('system', f'Analyst case monitor needs retry: {exc}')
+                out.setdefault('warnings', []).append('SQLite monitoring needs retry on the next tick.')
+            if not out['version'].get('analyst_policy'):
+                out.setdefault('warnings', []).append('No Analyst policy configured for this journey version.')
             return out
 
     def lag(self, source):
@@ -927,6 +954,7 @@ class Engine:
             self.world.advance(minutes)
             self.release_pending()
             self.check_sla()
+            fixture_monitor.sweep(self)
             self.analyse()
             self.supervise()
             self.do()

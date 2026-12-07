@@ -14,6 +14,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from owe.world import source_for
+from owe.skills.journey_mapping.monitor import fixture_proposal, measure_spans
 from owe.skills.journey_mapping.properties import (
     ESCALATION_POLICY, RECOVERY_AUTOMATION_POLICY, backfill_node, percentiles,
     recommend_automation, recommend_escalation,
@@ -497,6 +498,8 @@ def run(ctx):
     hosts = ctx.tool('deployments.read') if 'deployments.read' in ctx.skill.tools else None
     draft = draft_journey(read, sha, events, ctx.now, ctx.input['intent'],
                           ops_read=ops_read, hosts=hosts, service=ctx.input.get('service'))
+    draft['monitor_span_p50_s'] = measure_spans(draft, events)
+    draft['analyst_monitor'] = fixture_proposal(draft)
     steps = [s for s in draft['states'] if s['kind'] in ('start', 'step')]
     n_edges, findings = len(draft['edges']), draft['findings']
     esc = [s['id'] for s in draft['states'] if s['escalation_node']]

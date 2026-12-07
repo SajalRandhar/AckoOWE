@@ -27,7 +27,7 @@ def assess(db, policy, instance, probe, clock, *, expected_generation=None):
     if expected_generation is not None and expected_generation != (prior["generation"] if prior else 0):
         raise store.ConcurrentAssessment("case already checked by another worker")
     previous = json.loads(prior["latest"]) if prior else {}
-    if previous.get("state") in ("fulfilled", "fulfilled_late"):
+    if previous.get("state") in ("fulfilled", "fulfilled_late", "closed"):
         return previous
     now = clock()
     if start > now or (prior and instant(prior["checked_at"]) > now):
@@ -36,9 +36,10 @@ def assess(db, policy, instance, probe, clock, *, expected_generation=None):
     milestones[policy.start] = stamp(start)
     evidence, gaps, skipped = {}, {}, set()
     # Authoritative terminal proof closes a run even if intermediate events are missing.
-    nodes = [policy.goal] + [n for n in policy.probes if n != policy.goal]
+    probes = {**policy.closed_probes, **policy.probes}
+    nodes = [policy.goal, *policy.closed_probes, *(n for n in policy.probes if n != policy.goal)]
     for node in nodes:
-        key = policy.probes[node]
+        key = probes[node]
         try:
             raw = probe(key, ref)
             item = observation(raw, node, ref, start, clock(), policy.freshness)
@@ -47,7 +48,7 @@ def assess(db, policy, instance, probe, clock, *, expected_generation=None):
             evidence[node] = {**item, "node_api": key}
             if item["state"] == "reached":
                 milestones[node] = item["reached_at"]
-                if node == policy.goal:
+                if node == policy.goal or node in policy.closed_probes:
                     break
             elif item["state"] == "not_applicable":
                 if node == policy.goal:
@@ -63,7 +64,8 @@ def assess(db, policy, instance, probe, clock, *, expected_generation=None):
             gaps[node] = "evidence expired during assessment"
     label, deadlines, missed = None, [], []
     state = "monitoring"
-    if not gaps:
+    closed = bool(policy.closed_probes.keys() & milestones.keys()) and policy.goal not in milestones
+    if not gaps and not closed:
         try:
             label, deadlines, missed = policy.evaluate(
                 {key: instant(val) for key, val in milestones.items()}, skipped, now)
@@ -74,10 +76,12 @@ def assess(db, policy, instance, probe, clock, *, expected_generation=None):
         skipped = set(previous.get("skipped_nodes", []))
         # Preserve the last consistent set for follow-up on a conflicting read.
         milestones = previous.get("milestones", {policy.start: stamp(start)})
+    elif closed:
+        state = "closed"
     elif policy.goal in milestones:
         label = None
         state = "fulfilled_late" if "customer" in missed else "fulfilled"
-    schedule = policy.next_check({key: instant(val) for key, val in milestones.items()}, skipped, now)
+    schedule = None if state == "closed" else policy.next_check({key: instant(val) for key, val in milestones.items()}, skipped, now)
     trigger = deadlines[0] if label in (RISK, BREACH) else None
     result = dict(schema_version="analyst.monitor.v1", journey_name=policy.journey,
                   version=policy.version, approval=policy.approval, case_ref=ref, started_at=stamp(start),

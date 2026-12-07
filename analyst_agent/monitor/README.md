@@ -89,3 +89,46 @@ python3 -m analyst_agent.monitor ack --db "$db" --case-id "$case_id" --revision 
 A changed actionable deadline or severity publishes an updated revision. Duplicate reads and worker retries keep the same case ID. An acknowledged revision stays out of the inbox. New evidence of progress, completion, or an evidence gap withdraws outstanding work from the inbox. Before acting on a previously accepted case, the Supervisor can read its latest state from `runs.latest` by `case_id`. `history` retains the assessments, including earlier breaches. The Supervisor owns assignment and recovery.
 
 The existing retrospective `case_findings.json` format and validator continue to serve replay runs. The monitoring inbox adds an input path for approved operational SLAs, where a missed step and a breached customer promise have distinct meanings.
+
+### Journey Studio publication
+
+Discover a service journey, review its nodes, then save, approve, and publish it.
+The local motor simulator proposes a monitor for the unique path from start to
+customer success. It measures elapsed P50 across each escalation span directly
+from the synthetic cases. Alternate closed outcomes such as payment failure stop
+the clock without counting as fulfilment. Exception states can still recover.
+A candidate Casebook draft retains its existing publication gates.
+
+In Journey Manager, review **Analyst monitoring** before approval. Node targets
+apply to the transition leaving the Studio state. The arriving node supplies
+the status adapter and recovery owner. The fixture proposal uses a risk window
+of one fifth of the target and a 60-second evidence freshness limit. A terminal
+escalation with no retry target uses its measured span SLA. Reviewers can edit
+these proposed values. Changing a timing, routing or escalation field on a node
+regenerates the default fixture proposal. A customized policy keeps its values
+and requires a fresh review after these edits. Where no unique success path or
+measured escalation policy is available, configure the monitored path explicitly.
+
+The save API accepts an optional `analyst_monitor` object with the fields shown in
+the review panel. Saving a change invalidates journey approval. Publication adds
+the reviewer, approval time, Mapper source revision, stable journey ID and
+version to produce [the published policy schema](published-policy.schema.json). Get the current policy from
+`GET /api/journey/analyst-policy` or pin a specific version with `?version=v1`.
+Older publications without a policy return HTTP 404. Saving this JSON directly
+provides the worker's `--config`. Recovery cURLs stay in the published version's
+node index for Supervisor lookup. API identifiers in the policy refer to status
+adapters; a candidate cURL is never an executable binding.
+
+The running simulator drives intake and due checks against its authoritative
+synthetic service events. With the default demo state directory, inspect the
+worker's database and pending Supervisor handoffs with:
+
+```sh
+sqlite3 .owe/studio/analyst_cases.sqlite3 'SELECT classification, count(*) FROM assessment_history GROUP BY classification'
+python3 -m analyst_agent.monitor inbox --db .owe/studio/analyst_cases.sqlite3
+```
+
+Existing cases finish under their original policy version. New cases enter the
+active version. Studio's synthetic policy is fixture-only. Operational monitoring
+uses the existing `watch --bindings` entry point with an approved live policy,
+registered passive start/status adapters, and a separate database.

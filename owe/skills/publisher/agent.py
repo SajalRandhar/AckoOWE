@@ -71,10 +71,19 @@ def run(ctx):
             'owner', 'recovery_owner', 'source', 'emitters', 'guardrail', 'approval',
             'clock_start', 'stop_condition', 'race_condition',
             'node_id', 'sla_percentile', 'escalation_node', 'escalation_reason', 'next_best_sla',
-            'recovery_automation')
+            'recovery_automation', 'verification_curl', 'recovery_curl')
     states = [{k: s.get(k) for k in keep} for s in draft['states']]
     edges = [dict(id=e['id'], **{'from': e['from'], 'to': e['to']}) for e in draft['edges']]
-    body = json.dumps(dict(states=states, edges=edges), sort_keys=True)
+    version_id = f'v{len(journey["versions"]) + 1}'
+    policy = None
+    if draft.get('analyst_monitor') is not None:
+        from analyst_agent.monitor.handoff import compile_policy
+        try:
+            policy = compile_policy(draft, draft['analyst_monitor'], version_id, approval['actor'],
+                                    receipt['approved_at'])
+        except (KeyError, ValueError) as exc:
+            return dict(ok=False, errors=[f'Analyst handoff: {exc}'])
+    body = json.dumps(dict(states=states, edges=edges, analyst_policy=policy), sort_keys=True)
     prev = next((v for v in journey['versions'] if v['id'] == journey.get('active')), None)
     diff = []
     if prev:
@@ -87,7 +96,7 @@ def run(ctx):
             for k in ('sla_min', 'owner', 'recovery_owner', 'kind', 'guardrail'):
                 if o.get(k) != s.get(k):
                     diff.append(f'“{s["label"]}” {k}: {o.get(k)} → {s.get(k)}')
-    version = dict(id=f'v{len(journey["versions"]) + 1}', hash=hashlib.sha256(body.encode()).hexdigest()[:12],
+    version = dict(id=version_id, analyst_policy=policy, hash=hashlib.sha256(body.encode()).hexdigest()[:12],
                    states=states, edges=edges, index={s['id']: s for s in states}, edge_ids=[e['id'] for e in edges],
                    start=next(s['id'] for s in states if s['kind'] == 'start'), sha=draft['sha'],
                    approved_by=approval['actor'], approval=approval['id'], published_t=round(ctx.now, 3), diff=diff)

@@ -1,6 +1,6 @@
 ---
 name: journey-mapping
-version: 2.1.0
+version: 2.2.0
 title: Journey Mapping Agent
 role: agent
 hld_box: Journey Mapping Agent

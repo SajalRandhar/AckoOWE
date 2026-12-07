@@ -15,6 +15,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from owe.discovery import api as dx
+from owe.journey_approval import journey_digest
 from owe.engine import EPOCH_LABEL, Engine
 
 STATIC = Path(__file__).parent / 'static'
@@ -112,6 +113,7 @@ class Views:
                 flow[f'{a}→{b}'] += 1
         terminal = Counter(r['state'] for r in e.runs.values() if r['status'] in ('completed', 'closed'))
         return dict(journey={k: e.journey[k] for k in ('id', 'name', 'intent', 'active')}, draft=e.journey['draft'],
+                    review_digest=journey_digest(e.journey['draft']) if e.journey['draft'] else None,
                     versions=[{k: x[k] for k in x if k != 'index'} for x in e.journey['versions']], active=v and {k: v[k] for k in v if k != 'index'},
                     live=dict(live), overdue=dict(overdue), flow=dict(flow), terminal=dict(terminal),
                     sources=self.sources(), repo=self.repo(), rubric=_rubric(),
@@ -226,6 +228,12 @@ class Handler(BaseHTTPRequestHandler):
                 if p == '/api/guardrails':
                     from owe.guardrail_rubric import catalogue
                     return self._json({**catalogue(), 'review_checks': [dict(id=k, label=v) for k, v in e.REVIEW_CHECKS]})
+                if p == '/api/journey/analyst-policy':
+                    version = next((v for v in e.journey['versions'] if v['id'] == q.get('version', e.journey['active'])), {})
+                    policy = version.get('analyst_policy')
+                    if policy is None:
+                        return self._json(dict(error='No published Analyst policy for this version.'), 404)
+                    return self._json(policy)
                 if p == '/api/journeybook':
                     return self._json([x for x in e.journeybook])
                 if p == '/api/problems':
@@ -291,7 +299,7 @@ class Handler(BaseHTTPRequestHandler):
             if p == '/api/journey/node/save':
                 return self._json(e.save_node(b['state']))
             if p == '/api/journey/save':
-                return self._json(e.save_journey())
+                return self._json(e.save_journey(b.get('analyst_monitor'), b.get('expected_digest')))
             if p == '/api/journey/node/approve':
                 return self._json(e.approve_node(b['state'], b.get('who'), b.get('note', ''), b.get('checks')))
             if p == '/api/journey/approve':

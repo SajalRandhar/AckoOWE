@@ -395,6 +395,7 @@ P.studio = async () => {
   <div class="jm-bar card">
     <div class="jm-prog"><div class="row between"><b>${okN} of ${states.length} nodes approved</b><span class="small muted">${esc(next)}</span></div><div class="bar"><i style="width:${Math.round(okN * 100 / states.length)}%"></i></div></div>
     <div class="jm-acts">
+      <button class="btn" onclick="reviewMonitor()">Analyst monitoring</button>
       <button class="btn" onclick="saveJourney()" ${pub || (saved && d.journeybook_id) ? 'disabled' : ''}>${saved ? '✓ Saved' : 'Save journey'}</button>
       <button class="btn primary" onclick="approveJourney()" ${pub || approved || !all || !saved ? 'disabled' : ''}>${approved ? '✓ Journey approved' : 'Approve journey'}</button>
       <button class="btn ok" onclick="publishJourney()" ${pub || !approved ? 'disabled' : ''}>${pub ? '✓ Published' : 'Publish'}</button>
@@ -436,6 +437,32 @@ window.setTarget = (id, v, unit) => { const n = Number(v); if (!(n > 0)) return 
 window.doDiscover = () => act(() => api('/api/journey/discover', { intent: $('#intent').value }), 'Draft ready: review each node');
 window.editState = (id, field, value) => (delete JM.checks[id], act(() => api('/api/journey/edit', { state: id, changes: { [field]: field === 'sla_min' ? Number(value) : value } }), 'Change recorded on the draft · save or approve the node'));
 window.saveNode = id => act(() => api('/api/journey/node/save', { state: id }), r => r.ok ? 'Node saved as draft' : (r.errors || []).join('; '));
+window.reviewMonitor = () => {
+  const journey = S.data.journey, draft = journey.draft;
+  const dialog = document.createElement('dialog');
+  const published = draft.status === 'published';
+  dialog.innerHTML = `<h3>Analyst monitoring</h3>
+    <p>Review the monitored path, status adapters and deadlines in seconds.</p>
+    <label>Monitor settings<textarea rows="18" cols="72" spellcheck="false" ${published ? 'readonly' : ''}></textarea></label>
+    <div class="row"><button class="btn close">Close</button>
+    ${published ? '' : '<button class="btn primary save">Save settings</button>'}</div>`;
+  const field = dialog.querySelector('textarea');
+  field.value = JSON.stringify(draft.analyst_monitor || {}, null, 2);
+  dialog.querySelector('.close').onclick = () => dialog.close();
+  const save = dialog.querySelector('.save');
+  if (save) save.onclick = async () => {
+    try {
+      const settings = JSON.parse(field.value);
+      if (!settings || Array.isArray(settings) || typeof settings !== 'object') throw new Error('Enter a monitor settings object.');
+      const result = await api('/api/journey/save', {analyst_monitor: settings, expected_digest: journey.review_digest});
+      if (!result.ok) throw new Error(result.errors.join(', '));
+      dialog.close(); toast('Monitor settings saved for journey approval'); await refresh(true);
+    } catch (error) { toast(error.message, true); }
+  };
+  dialog.onclose = () => dialog.remove();
+  document.body.append(dialog);
+  dialog.showModal();
+};
 window.saveJourney = () => act(async () => { const r = await api('/api/journey/save', {}); const d = S.data.journey?.draft; if (r.ok && d && d.states.every(x => x.approval)) { await flow('manager', 'manager', 'Saved to Journeys'); go('journeys/' + r.id); } return r; }, r => r.ok ? `Journey saved as ${r.id}` : (r.errors || []).join('; '));
 window.approveNode = id => act(() => api('/api/journey/node/approve', { state: id, checks: JM.checks[id] || {} }), r => {
   if (!r.ok) return (r.errors || []).join('; ');

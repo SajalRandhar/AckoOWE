@@ -29,11 +29,13 @@ class NodeAPIs:
     def __init__(self, policy, bindings):
         self.bindings = {}
         self.http = build_opener(NoRedirect())
-        keys = set(policy.probes.values())
+        keys = set(policy.probes.values()) | set(policy.closed_probes.values())
         if policy.start_node_api:
             keys.add(policy.start_node_api)
         for key in keys:
-            binding = bindings[key]
+            binding = bindings.get(key)
+            if not isinstance(binding, dict):
+                raise ValueError(f"missing status binding: {key}")
             url = urlsplit(binding["url"])
             if (url.scheme != "https" or not url.hostname or url.username is not None
                     or url.password is not None or url.query or url.fragment
