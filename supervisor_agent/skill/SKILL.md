@@ -49,6 +49,17 @@ approved capabilities.
 run_2026-12-06T0936Z"* or *"assign the overdue queue for the motor journey"*.
 Step 0 collects missing inputs; anything unsupplied becomes an explicit gap.
 
+## Approved SLA monitoring inbox
+
+For an operational Analyst run, consume the [SQLite inbox](../../analyst_agent/monitor/README.md#analyst--supervisor)
+using the documented inbox command. Accept the `analyst.monitor.v1` schema.
+Fixture records are for draft review. Keep the supplied case ID and revision,
+node versus customer deadline, actionable owner, evidence, and next check.
+For Doer + Human Ticket, retain both responsibilities on the same case.
+Persist the accepted revision before acknowledgement and consult current case
+state before dispatch. Recovery bindings come directly from the approved map.
+Use the file-based steps below for retrospective Analyst runs.
+
 ## Compatibility contract
 
 - **Input contract:** `case_findings.json` (schema_version 1.0) from a

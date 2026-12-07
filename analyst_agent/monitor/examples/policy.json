@@ -1,0 +1,53 @@
+{
+  "journey_name": "example_issuance",
+  "version": "demo_v1",
+  "activate": true,
+  "fixture_only": true,
+  "approval": {
+    "reviewer": "fixture_reviewer",
+    "approved_at": "2026-11-01T00:00:00Z"
+  },
+  "start_node": "initiated",
+  "goal_node": "issued",
+  "max_evidence_age_s": 60,
+  "probe_retry_s": 30,
+  "node_info": [
+    {
+      "node_id": "captured",
+      "from_node": "initiated",
+      "node_api": "capture_status",
+      "p50_s": 90,
+      "approved_sla_s": 120,
+      "risk_window_s": 30,
+      "next_deadline_s": 45,
+      "owner": "Human Ticket"
+    },
+    {
+      "node_id": "issued",
+      "from_node": "captured",
+      "node_api": "issue_status",
+      "p50_s": 300,
+      "risk_window_s": 60,
+      "next_deadline_s": 90,
+      "owner": "Doer Agent"
+    }
+  ],
+  "escalation_nodes": [
+    {
+      "id": "issuance_escalation",
+      "from_node": "initiated",
+      "to_node": "issued",
+      "p50_s": 390,
+      "approved_sla_s": 420,
+      "risk_window_s": 60,
+      "next_deadline_s": 120,
+      "owner": "Doer + Human Ticket"
+    }
+  ],
+  "customer_sla": {
+    "approved_sla_s": 600,
+    "risk_window_s": 120,
+    "next_deadline_s": 60,
+    "owner": "Human Ticket"
+  }
+}

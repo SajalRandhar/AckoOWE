@@ -1,0 +1,104 @@
+"""SQLite case state, restartable timers and a transactional Supervisor inbox."""
+import json
+import sqlite3
+from uuid import uuid4
+
+from .policy import BREACH, RISK
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS database_mode (id INTEGER PRIMARY KEY CHECK(id=1), mode TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS policies (
+    journey TEXT, version TEXT, digest TEXT NOT NULL, PRIMARY KEY(journey, version)
+);
+CREATE TABLE IF NOT EXISTS runs (
+    journey TEXT, case_ref TEXT, version TEXT NOT NULL, started_at TEXT NOT NULL,
+    generation INTEGER NOT NULL, checked_at TEXT NOT NULL, next_check_at TEXT,
+    case_id TEXT UNIQUE, revision INTEGER NOT NULL, signature TEXT NOT NULL,
+    latest TEXT NOT NULL, PRIMARY KEY(journey,case_ref)
+);
+CREATE INDEX IF NOT EXISTS due ON runs(journey,version,next_check_at);
+CREATE TABLE IF NOT EXISTS history (
+    journey TEXT, case_ref TEXT, generation INTEGER, result TEXT NOT NULL,
+    PRIMARY KEY(journey,case_ref,generation)
+);
+CREATE TABLE IF NOT EXISTS supervisor_ack (
+    case_id TEXT, revision INTEGER, PRIMARY KEY(case_id, revision)
+);
+"""
+
+
+def connect(path, mode=None):
+    db = sqlite3.connect(path, timeout=15, uri=True)
+    db.row_factory = sqlite3.Row
+    if mode:
+        db.executescript(SCHEMA)
+        with db:
+            db.execute("INSERT OR IGNORE INTO database_mode VALUES(1,?)", (mode,))
+            if db.execute("SELECT mode FROM database_mode").fetchone()[0] != mode:
+                raise ValueError("use separate databases for fixture and live monitoring")
+    return db
+
+
+def pin(db, policy, digest):
+    key = (policy.journey, policy.version)
+    with db:
+        db.execute("INSERT OR IGNORE INTO policies VALUES(?,?,?)", (*key, digest))
+        if db.execute("SELECT digest FROM policies WHERE journey=? AND version=?", key).fetchone()[0] != digest:
+            raise ValueError("published policy changed under the same version")
+
+
+def read_run(db, journey, ref):
+    return db.execute("SELECT * FROM runs WHERE journey=? AND case_ref=?", (journey, ref)).fetchone()
+
+
+def save(db, result, prior):
+    journey, ref = result["journey_name"], result["case_ref"]
+    active = result["classification"] in (BREACH, RISK)
+    signature = json.dumps([result["classification"], result["state"],
+                            [(r["rule_id"], r["label"], r["due_at"])
+                             for r in result["deadlines"] if r["label"] in (BREACH, RISK)]])
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        current = read_run(db, journey, ref)
+        generation = prior["generation"] if prior else 0
+        if (current["generation"] if current else 0) != generation:
+            raise ValueError("concurrent assessment committed first; retry")
+        case_id = prior["case_id"] if prior else None
+        if active and not case_id:
+            case_id = "case_" + uuid4().hex
+        revision = prior["revision"] if prior else 0
+        if active and (not prior or signature != prior["signature"]):
+            revision += 1
+        result.update(case_id=case_id, revision=revision,
+                      mode=db.execute("SELECT mode FROM database_mode").fetchone()[0])
+        payload = json.dumps(result, sort_keys=True)
+        db.execute("""INSERT INTO runs VALUES(?,?,?,?,?,?,?,?,?,?,?)
+                      ON CONFLICT(journey,case_ref) DO UPDATE SET generation=excluded.generation,
+                      checked_at=excluded.checked_at, next_check_at=excluded.next_check_at,
+                      case_id=excluded.case_id,revision=excluded.revision,
+                      signature=excluded.signature, latest=excluded.latest""",
+                   (journey, ref, result["version"], result["started_at"], generation+1,
+                    result["checked_at"], result["next_check_at"], case_id, revision, signature, payload))
+        db.execute("INSERT INTO history VALUES(?,?,?,?)", (journey, ref, generation+1, payload))
+    return result
+
+
+def inbox(db):
+    rows = db.execute("""SELECT latest FROM runs r WHERE case_id IS NOT NULL
+                         AND NOT EXISTS (SELECT 1 FROM supervisor_ack a
+                         WHERE a.case_id=r.case_id AND a.revision=r.revision)
+                         ORDER BY next_check_at, case_id""")
+    for row in rows:
+        result = json.loads(row[0])
+        if result["classification"] in (BREACH, RISK):
+            yield result
+
+
+def acknowledge(db, case_id, revision):
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute("SELECT latest FROM runs WHERE case_id=? AND revision=?",
+                         (case_id, revision)).fetchone()
+        if not row or json.loads(row[0])["classification"] not in (BREACH, RISK):
+            raise ValueError("handoff superseded or unknown")
+        db.execute("INSERT OR IGNORE INTO supervisor_ack VALUES(?,?)", (case_id, revision))

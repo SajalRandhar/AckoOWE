@@ -64,3 +64,11 @@ Rules: `activate` must be `false` and `approval` `null` until Journey Manager ap
 - `<arm>_record_age.sql` + `<arm>_record_age_results.json`: record-level created→updated quantiles for the compensation-arm evidence table, labeled as a record-update proxy, not settlement.
 - `<layer>_layer.sql` + `<layer>_layer_results.json` (optional, one pair per measured middle layer between capture and fulfilment — e.g. underwriting/eligibility dims, medical evaluation, verification/KYC): executed statements on the shared `journey_replay_ctes.sql` chain plus aggregates and per-journey rows under the same privacy rules. Any graph edge whose evidence lives here must be **count-labelled** (no percentile claims unless the figures were added to the core results files first). The document must reference every `*_results.json` present in the output directory — the validator fails orphan evidence files.
 - `sample_cases.sql` + `sample_cases.json` (optional): representative pseudonymous case excerpts backing the §5 examples table.
+
+## Handoff after Journey Studio approval
+
+The [Analyst monitoring contract](../../../../analyst_agent/monitor/README.md#mapper--analyst)
+defines the published policy projection with node and escalation spans, P50
+recommendations, approved overrides, risk windows, next deadlines, actionable
+owners, and Node API references. The reviewer approves the version before
+publication. Recovery operations are delivered directly to Supervisor/Doer.
