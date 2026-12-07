@@ -7,9 +7,12 @@ import hashlib
 import json
 
 
-NODE_FIELDS = ('id', 'label', 'kind', 'sla_min', 'breach_threshold_min', 'sla_value', 'sla_unit',
-               'sla_basis', 'owner', 'recovery_owner', 'guardrail', 'clock_start',
-               'stop_condition', 'race_condition', 'emitters', 'source')
+NODE_FIELDS = ('id', 'node_id', 'journey_id', 'label', 'kind', 'sla_min', 'breach_threshold_min', 'sla_value', 'sla_unit',
+               'sla_basis', 'sla_percentile', 'sla_percentiles', 'owner', 'recovery_owner', 'guardrail',
+               'escalation_node', 'escalation_reason', 'next_best_sla',
+               'recovery_automation', 'recovery_automation_basis', 'retry_safety',
+               'verification_curl', 'recovery_curl', 'evidence_tiers',
+               'clock_start', 'stop_condition', 'race_condition', 'emitters', 'source')
 
 
 def digest(value):

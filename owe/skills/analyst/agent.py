@@ -208,6 +208,9 @@ def run(ctx):
                             else states[nxt[0]]['owner'] if root and root['kind'] == 'error' and nxt else st['owner']),
                      confidence=dict(score=round(conf, 2), level='high' if conf >= .8 else 'medium' if conf >= .55 else 'low'),
                      status=(prev or {}).get('status') if (prev or {}).get('status') in ('fix_deployed',) else 'open',
+                     recheck=dict(escalation=bool(st.get('escalation_node')), every=st.get('next_best_sla') or st.get('sla_min'),
+                                   basis=f'escalation node · SLA {st.get("sla_min")} min, then next-best {st.get("next_best_sla")} min'
+                                         if st.get('escalation_node') else 'global analyst cadence'),
                      first_seen=(prev or {}).get('first_seen', round(now, 3)), last_seen=round(now, 3))
             p['class'] = p.pop('cls')
             if not prev:

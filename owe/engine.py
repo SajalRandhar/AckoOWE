@@ -23,6 +23,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from owe import fixture_repo
+from owe.discovery.connectors.deployments import HostRegistry
 from owe.journey_approval import journey_digest, node_digest, unapproved_nodes
 from owe.skills.publisher.agent import validate as validate_journey
 from owe.skillkit import Context, Ledger, Toolkit, load_skills
@@ -59,6 +60,9 @@ class Engine:
         self.artifacts = ArtifactStore(self.dir / 'agent_artifacts.sqlite3')
         self.lock = threading.RLock()
         self.repo = fixture_repo.build(self.dir / 'repos' / 'motor-checkout-service')
+        self.ops_repo = fixture_repo.build_ops(self.dir / 'repos' / 'acko-ops-console')
+        self.k8s_repo = fixture_repo.build_kubernetes(self.dir / 'repos' / 'acko-kubernetes')
+        self.hosts = self._load_hosts()
         self.runtime = ServiceRuntime(self.repo, self.dir / 'deploy')
         self.world = World(self.runtime, seed=seed, on_event=self.on_source_event)
         self.pending = []  # (visible_t, event) for sources that land late
@@ -75,6 +79,17 @@ class Engine:
             self._init_state()
 
     # ------------------------------------------------------------------ state
+    def _load_hosts(self):
+        """Host registry: a live infrastructure scan if one is cached locally,
+        else the fixture manifests. Hosts are facts read from deployment repos,
+        never guessed; every fixture host is labelled so cURLs built from it
+        stay candidate-tier until a live scan replaces it."""
+        root = Path(__file__).resolve().parents[1]
+        for path in (os.environ.get('OWE_HOST_REGISTRY'), root / '.owe' / 'host_registry.json'):
+            if path and Path(path).exists():
+                return HostRegistry.from_file(Path(path))
+        return HostRegistry.from_fixture(self.k8s_repo)
+
     def _init_state(self):
         self.settings = json.loads(json.dumps(DEFAULT_SETTINGS))
         self.ledger = Ledger()
@@ -104,6 +119,7 @@ class Engine:
             if self.journey.get('draft') and self.journey['draft'].get('journeybook_id') in old_ids:
                 self.journey['draft']['journeybook_id'] = old_ids[self.journey['draft']['journeybook_id']]
         self._migrate_guardrails()
+        self._migrate_node_properties()
         self.assignments, self.fixes = d['assignments'], d['fixes']
         self.notifications, self.feed, self.deploys = d['notifications'], d['feed'], d['deploys']
         self.series = defaultdict(lambda: defaultdict(int), {int(k): defaultdict(int, v) for k, v in d['series'].items()})
@@ -124,6 +140,25 @@ class Engine:
                 g.setdefault('rubric', {'exception': ['exception']}.get(st.get('kind')) or
                              (['terminal'] if st.get('kind') in ('success', 'closed') else None))
                 st['guardrail'] = assess(g, f"{st['id']} {st.get('label', '')}" if not g.get('rubric') else '')
+
+    def _migrate_node_properties(self):
+        """Drafts saved before node properties existed get their honest defaults.
+
+        A backfilled node is a changed configuration: its approval (and the journey's)
+        reset, because the digest the old receipt bound no longer describes the node.
+        """
+        from owe.skills.journey_mapping.properties import backfill_node
+        draft = self.journey.get('draft')
+        if not draft or draft.get('status') == 'published':
+            return
+        changed = False
+        for st in draft.get('states', []):
+            if 'recovery_automation' not in st:
+                backfill_node(st, draft.get('journey_id'))
+                st.update(approval=None, review_checks={}, draft_status='unsaved', saved_digest=None)
+                changed = True
+        if changed:
+            draft['journey_approval'] = None
 
     def save(self):
         with self.lock:
@@ -161,6 +196,10 @@ class Engine:
     def _register_tools(self):
         T = self.toolkit
         T.register('git.read', lambda *a: self._git(*a), doc='Read-only git: log, show, ls-tree, diff, blame.')
+        T.register('ops.read', lambda *a: self._git(*a, cwd=self.ops_repo),
+                    doc='Read-only git on the internal ops console repository (recovery endpoints).')
+        T.register('deployments.read', lambda: self.hosts.view(),
+                    doc='Service host registry mined from infrastructure manifests, all branches. Read-only.')
         T.register('git.worktree', self._tool_worktree, True, 'Create an isolated branch worktree for a fix.')
         T.register('files.write', self._tool_write, True, 'Write a file inside an OWE worktree only.')
         T.register('tests.run', self._tool_tests, doc="Run the repository's unit tests in a worktree.")
@@ -264,7 +303,8 @@ class Engine:
     def discover(self, intent=None, handoff=None):
         with self.lock:
             out, ctx = self.run_skill('journey-mapping', intent=intent or self.journey['intent'],
-                                      sha=self.runtime.sha, handoff=handoff)
+                                      sha=self.runtime.sha, handoff=handoff,
+                                      service=Path(self.repo).name)
             if handoff:
                 prob = handoff.get('problem') or {}
                 name = str(prob.get('journey') or '').split(':')[0].strip()
@@ -277,7 +317,11 @@ class Engine:
             else:
                 out['journey_id'] = self.journey['id']
                 out['journey_name'] = self.journey['name']
-            src, sctx = self.run_skill('source-discovery', states=[s['id'] for s in out['states']])
+            for node in out['states']:  # every node carries its identity on every property surface
+                node.setdefault('node_id', node['id'])
+                node['journey_id'] = out['journey_id']
+            src, sctx = self.run_skill('source-discovery', states=[s['id'] for s in out['states']],
+                                       sha=out['sha'])
             out['bindings'], out['source_gaps'] = src['bindings'], src['gaps']
             for st in out['states']:
                 st['production_sources'] = src['bindings'].get(st['id'], [])
@@ -314,13 +358,74 @@ class Engine:
                 self.journey['draft'] = draft
             st = next(s for s in draft['states'] if s['id'] == state_id)
             allowed = {'label', 'owner', 'recovery_owner', 'sla_min', 'kind', 'tier',
-                       'clock_start', 'stop_condition', 'race_condition'}
+                       'clock_start', 'stop_condition', 'race_condition',
+                       'sla_percentile', 'escalation_node', 'next_best_sla', 'recovery_automation'}
             diff = {}
             for k, v in changes.items():
                 if k not in allowed:
                     raise ValueError(f'Node field {k!r} cannot be edited here.')
                 if k == 'tier' and v not in ('autonomous', 'assisted', 'restricted'):
                     raise ValueError('Choose Autonomous, Assisted or Restricted.')
+                if k == 'sla_percentile':
+                    if v not in ('p50', 'p60', 'p90', 'custom'):
+                        raise ValueError('SLA percentile basis must be p50, p60, p90 or custom.')
+                    if v != st.get('sla_percentile'):
+                        diff[k] = dict(before=st.get('sla_percentile'), after=v)
+                        st['sla_percentile'] = v
+                        if v == 'custom':
+                            st['sla_basis'] = 'Journey Manager edit; proposed target'
+                        else:
+                            menu = st.get('sla_percentiles') or {}
+                            measured = menu.get(v)
+                            if measured is None:
+                                raise ValueError(f'No observed {v} for this node '
+                                                 f'(sample has n={menu.get("n") or 0} transitions); use custom.')
+                            st['sla_min'] = measured
+                            st['breach_threshold_min'] = measured
+                            from owe.skills.journey_mapping.agent import display_duration
+                            st['sla_value'], st['sla_unit'] = display_duration(measured)
+                            st['sla_basis'] = f'observed {v} in the synthetic sample'
+                    continue
+                if k == 'escalation_node':
+                    v = bool(v)
+                    if v != st.get('escalation_node'):
+                        diff[k] = dict(before=st.get('escalation_node'), after=v)
+                        st['escalation_node'] = v
+                        st['escalation_reason'] = ('Journey Manager override: marked as an escalation node; '
+                                                   'the Analyst re-checks stuck runs here.'
+                                                   if v else
+                                                   'Journey Manager override: not an escalation node.')
+                        if v and st.get('next_best_sla') is None:
+                            st['next_best_sla'] = st.get('sla_min')
+                        if not v:
+                            st['next_best_sla'] = None
+                    continue
+                if k == 'next_best_sla' and not st.get('escalation_node') and v not in (None, ''):
+                    raise ValueError('Next-best SLA applies to escalation nodes; mark the node as an escalation node first.')
+                if k == 'next_best_sla':
+                    v = None if v in (None, '') else float(v)
+                    if v is not None and not 0 < v <= 525600:
+                        raise ValueError('Next-best SLA must be positive and at most one year.')
+                if k == 'recovery_automation':
+                    if v not in ('ai_agent', 'human'):
+                        raise ValueError('Recovery automation must be ai_agent or human.')
+                    if v != st.get('recovery_automation'):  # a no-op edit changes nothing, not even the basis
+                        if v == 'ai_agent':
+                            from owe.guardrail_rubric import check as rubric_check
+                            blocked = rubric_check('autonomous', st.get('guardrail') or {})
+                            if blocked:
+                                raise PermissionError(f'AI-agent recovery is not allowed here: {blocked}')
+                            rc = st.get('recovery_curl') or {}
+                            if not rc.get('value'):
+                                raise PermissionError('No recovery action exists for the agent to run; leave recovery with a human.')
+                            if (rc.get('method') or '').upper() in ('POST', 'PUT', 'PATCH', 'DELETE'):
+                                st['recovery_automation_basis'] = (
+                                    'Journey Manager override: policy v1 defaults write recoveries to a human; '
+                                    'flipped per node after verifying retry-safety evidence.')
+                            else:
+                                st['recovery_automation_basis'] = 'Journey Manager override: the agent may run this read-only recovery.'
+                        else:
+                            st['recovery_automation_basis'] = 'Journey Manager override: a person runs this recovery.'
                 if k == 'tier':
                     from owe.guardrail_rubric import check as rubric_check
                     blocked = rubric_check(v, st.get('guardrail') or {})
@@ -598,13 +703,37 @@ class Engine:
         return [r for r in self.runs.values() if r['status'] in ('active', 'exception') and (r['overdue'] or r['status'] == 'exception')]
 
     # ------------------------------------------------------------------ agents
+    def _recheck_due(self, run, version):
+        """Is this escalation-node run due for its own Analyst re-check?
+
+        Escalation nodes set their own cadence: the node's SLA first, then the
+        next-best SLA once the primary target is breached. Other nodes ride the
+        global analyst cadence and are never due on their own.
+        """
+        st = (version.get('index') or {}).get(run['state']) or {}
+        if not st.get('escalation_node'):
+            return False
+        interval = st.get('next_best_sla') or st.get('sla_min') or self.settings['analyst_every']
+        last = run.get('last_recheck') or run['entered']
+        return self.now - last >= float(interval or self.settings['analyst_every'])
+
     def analyse(self, force=False):
         if not self.active_version():
             return None
-        if not force and self.now - self._last_analyst < self.settings['analyst_every']:
+        version = self.active_version()
+        attention_runs = self.attention_runs()
+        due_escalations = [r for r in attention_runs if self._recheck_due(r, version)]
+        global_due = force or self.now - self._last_analyst >= self.settings['analyst_every']
+        if not force and not due_escalations and not global_due:
             return None
-        self._last_analyst = self.now
-        out, ctx = self.run_skill('analyst', attention=[r['id'] for r in self.attention_runs()])
+        if global_due:  # the global clock advances only on a full sweep
+            self._last_analyst = self.now
+        attention = [r['id'] for r in attention_runs] if global_due else [r['id'] for r in due_escalations]
+        for r in attention_runs:  # the cadence clock advances only for the runs actually re-checked
+            if r['id'] in set(attention):
+                r['last_recheck'] = self.now
+                r['rechecks'] = r.get('rechecks', 0) + 1
+        out, ctx = self.run_skill('analyst', attention=attention)
         for p in out['problems']:
             existing = self.problems.get(p['id'])
             if not existing:

@@ -69,7 +69,9 @@ def run(ctx):
         return dict(ok=False, errors=errors)
     keep = ('id', 'label', 'kind', 'sla_min', 'breach_threshold_min', 'sla_value', 'sla_unit', 'sla_basis',
             'owner', 'recovery_owner', 'source', 'emitters', 'guardrail', 'approval',
-            'clock_start', 'stop_condition', 'race_condition')
+            'clock_start', 'stop_condition', 'race_condition',
+            'node_id', 'sla_percentile', 'escalation_node', 'escalation_reason', 'next_best_sla',
+            'recovery_automation')
     states = [{k: s.get(k) for k in keep} for s in draft['states']]
     edges = [dict(id=e['id'], **{'from': e['from'], 'to': e['to']}) for e in draft['edges']]
     body = json.dumps(dict(states=states, edges=edges), sort_keys=True)
