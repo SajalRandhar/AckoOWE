@@ -6,6 +6,10 @@ __pycache__/
 # Local-only secret: per-run pseudonymization salt (never commit)
 .per_run_salt.txt
 
+# Local-only platform state: demo studio, discovery runs, and the host registry
+# scanned from the infrastructure repo (real hostnames are private infra — never commit)
+.owe/
+
 # MCP server local runtime (venvs and secrets stay local)
 .venv/
 .env

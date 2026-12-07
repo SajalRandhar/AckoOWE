@@ -305,6 +305,129 @@ if __name__ == '__main__':
     unittest.main()
 '''
 
+STATUS_API = '''"""Read-only status probes for support and OWE. Never writes, never triggers side effects."""
+from service.runtime import route
+
+# BigQuery tables read by these probes: journey state -> project.dataset.table.
+# This mapping is the code-first warehouse binding: the platform reads these refs
+# from Git (with file:line evidence) before it scans any warehouse catalog.
+STATE_TABLES = {
+    'checkout.started': 'storm-wall-185017.segment.motor_checkout_events',
+    'payment.initiated': 'storm-wall-185017.payinservice_silver.payment_flat',
+    'payment.captured': 'storm-wall-185017.payinservice_silver.payment_flat',
+    'payment.failed': 'storm-wall-185017.payinservice_silver.payment_flat',
+    'policy.issued': 'storm-wall-185017.Stage.ackore_policy',
+    'policy.issuance_blocked': 'storm-wall-185017.Stage.ackore_policy',
+    'document.generated': 'storm-wall-185017.docsvc.policy_artifacts',
+    'document.sent': 'storm-wall-185017.mongo_sureos_silver.communication_history',
+    'document.delivered': 'storm-wall-185017.stream_ingestion_prod_silver.acko_central_tpd_communication_history',
+    'document.bounced': 'storm-wall-185017.stream_ingestion_prod_silver.acko_central_tpd_communication_history',
+}
+
+
+@route('GET', '/motor/orders/{order_id}/status')
+def order_status(order_id):
+    """Read-only: the order's current state, joined from the systems of record above."""
+    return {'order_id': order_id, 'state': 'derived from the tables above'}
+'''
+
+SUPPORT_TOOLS = '''"""Support tools that mutate: a GET here is NOT a passive probe.
+
+This file proves the composer's dangerous-GET filter: order_recheck is named like
+a read, but it reconciles with the payment provider and re-fires their webhook —
+so it must never be offered as a verification curl, even though it is convenient.
+"""
+from service.runtime import route, publish
+
+
+@route('GET', '/motor/orders/{order_id}/recheck')
+def order_recheck(order_id):
+    """Reconciles with the payment provider and re-fires their webhook: NOT read-only."""
+    publish('payment.result_polled', order_id=order_id)
+    return {'order_id': order_id, 'rechecked': True}
+'''
+
+OPS_CONSOLE = '''"""Internal operations console: re-send internal commands that were lost in flight.
+
+Recovery endpoints live here on purpose — the public service never exposes a
+write that re-triggers a customer step. Every handler is idempotent by contract:
+the receiving service ignores duplicate deliveries.
+"""
+from service.runtime import route, publish
+
+REPUBLISHABLE = ('policy.issue_requested', 'document.generate_requested', 'document.send_requested')
+
+_SENT = set()
+
+
+def already_sent(order_id, topic):
+    """Duplicate re-sends are ignored: the service handlers are idempotent."""
+    key = (order_id, topic)
+    if key in _SENT:
+        return True
+    _SENT.add(key)
+    return False
+
+
+@route('POST', '/ops/orders/{order_id}/republish')
+def republish(order_id, topic):
+    """Re-send one internal command (issuance request, document generate/send).
+
+    No second payment, policy or email is ever created: the service handlers
+    ignore duplicates (idempotency guards in payments.py, issuance.py, documents.py).
+    """
+    if topic not in REPUBLISHABLE:
+        return {'error': f'{topic} is not republishable'}
+    if already_sent(order_id, topic):
+        return {'republished': topic, 'duplicate': True}
+    publish(topic, order_id=order_id)
+    return {'republished': topic}
+'''
+
+OPS_README = '''# acko-ops-console
+
+Internal operations console. Recovery endpoints that re-send internal commands.
+Never exposed on the public gateway; reachable from the ops network only.
+'''
+
+K8S_README = '''# acko-kubernetes (fixture)
+
+Deployment manifests for the demo services, one branch per environment.
+Ingress hosts in `ingress/*.yaml` are the hostname bindings the platform scans
+to compose verification and recovery cURLs. Hosts are synthetic demo values.
+'''
+
+
+def _ingress(service: str, host: str) -> str:
+    return f'''apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {service}
+  namespace: acko
+spec:
+  rules:
+    - host: {host}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {service}
+                port:
+                  number: 443
+'''
+
+
+K8S_BRANCHES = {
+    'master': {'motor-checkout-service': 'api.motor.acko.tech',
+               'acko-ops-console': 'ops-console.internal.acko.tech'},
+    'deploy-uat': {'motor-checkout-service': 'api.motor.uat.ackodev.com',
+                   'acko-ops-console': 'ops-console.uat.ackodev.com'},
+    'PE-12500-staging-cutover': {'motor-checkout-service': 'api.motor.stg.ackodev.com',
+                                 'acko-ops-console': 'ops-console.stg.ackodev.com'},
+}
+
 CODEOWNERS = '''# Service ownership
 /service/checkout.py   @acko/motor-growth
 /service/payments.py   @acko/payments
@@ -346,6 +469,12 @@ HISTORY = [
     ('2026-12-03T09:31:00+05:30', 'Neha Iyer <neha.iyer@acko.tech>', 'perf: tighten PDF client timeout to fail fast (#431)', {
         'service/documents.py': DOCUMENTS.format(timeout=3),
     }),
+    ('2026-12-05T10:05:00+05:30', 'Platform Bot <platform-bot@acko.tech>', 'feat: read-only status API with pinned warehouse bindings', {
+        'service/status_api.py': STATUS_API,
+    }),
+    ('2026-12-06T11:20:00+05:30', 'Karan Shah <karan.shah@acko.tech>', 'feat: support recheck tool that re-fires the provider webhook', {
+        'service/support_tools.py': SUPPORT_TOOLS,
+    }),
 ]
 
 
@@ -377,4 +506,45 @@ def build(repo: Path) -> Path:
                'GIT_AUTHOR_EMAIL': email.rstrip('>'), 'GIT_COMMITTER_NAME': name,
                'GIT_COMMITTER_EMAIL': email.rstrip('>')}
         git(repo, 'commit', '-q', '-m', message, env=env)
+    return repo
+
+
+def build_ops(repo: Path) -> Path:
+    """Internal operations console: the recovery endpoints the curl composer hunts for."""
+    if (repo / '.git').exists():
+        return repo
+    repo.mkdir(parents=True, exist_ok=True)
+    git(repo, 'init', '-q', '-b', 'main')
+    git(repo, 'config', 'user.name', 'OWE')
+    git(repo, 'config', 'user.email', 'owe@acko.tech')
+    git(repo, 'config', 'commit.gpgsign', 'false')
+    for rel, content in {'README.md': OPS_README, '.gitignore': '__pycache__/\n*.pyc\n',
+                         'service/__init__.py': '', 'service/runtime.py': RUNTIME,
+                         'service/ops_console.py': OPS_CONSOLE}.items():
+        (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+        (repo / rel).write_text(content)
+    git(repo, 'add', '-A')
+    git(repo, 'commit', '-q', '-m', 'feat: idempotent republish endpoint for internal commands')
+    return repo
+
+
+def build_kubernetes(repo: Path) -> Path:
+    """Infrastructure manifests, one branch per environment: the hostname registry source."""
+    if (repo / '.git').exists():
+        return repo
+    repo.mkdir(parents=True, exist_ok=True)
+    git(repo, 'init', '-q', '-b', 'master')
+    git(repo, 'config', 'user.name', 'OWE')
+    git(repo, 'config', 'user.email', 'owe@acko.tech')
+    git(repo, 'config', 'commit.gpgsign', 'false')
+    for branch, services in K8S_BRANCHES.items():
+        if branch != 'master':
+            git(repo, 'checkout', '-q', '-b', branch)
+        (repo / 'ingress').mkdir(parents=True, exist_ok=True)
+        (repo / 'README.md').write_text(K8S_README)
+        for service, host in services.items():
+            (repo / 'ingress' / f'{service}.yaml').write_text(_ingress(service, host))
+        git(repo, 'add', '-A')
+        git(repo, 'commit', '-q', '-m', f'deploy: ingress hosts for {branch}')
+    git(repo, 'checkout', '-q', 'master')
     return repo
