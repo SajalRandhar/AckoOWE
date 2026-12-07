@@ -1,13 +1,13 @@
 ---
 name: source-discovery
-version: 2.0.0
+version: 2.1.0
 title: Source Discovery
 role: agent
 hld_box: Source discovery
 maintainers:
   - Vijeta (read-only MCP connectors)
   - Parth
-description: From a Brief (or a journey draft's states), find and rank the production systems of record that prove each journey state — BigQuery metadata, Segment frontend events, code — reusing the Source Atlas first, and plan cost-safe, partition-pruned, PII-free proof queries. Use before mapping a journey or when a state lacks a proof source.
+description: From a Brief (or a journey draft's states), bind each journey state to the production sources that prove it — GitHub first. Warehouse tables are mined from the pinned service code with file:line citations before any catalog is touched; only code-linked tables are queried (cost control), and unlinked states are recorded as gaps, never guessed. The Source Atlas is reused first; query plans stay partition-pruned and PII-free.
 autonomy: read-only
 tools:
   - context.read
@@ -20,13 +20,13 @@ tools:
   - sourcemap.write
   - reporter.ask
 outputs:
-  - per-state source bindings ranked by trust and freshness (case source map + Atlas entries)
-  - gaps (states with no proof) and questions for the reporter
+  - per-state code-mined source bindings with file:line@sha citations (case source map + Atlas entries)
+  - gaps (states with no code-linked proving source) and questions for the reporter
   - query plans (SQL with mandatory partition predicate, narrow columns, byte cap)
   - hand-off for the Journey Mapping Agent
   - decision record
 abstains_when:
-  - No source in the Atlas, knowledge pack or warehouse proves the state (recorded as a gap)
+  - No code-linked source proves the state (recorded as a gap; the catalog is never scanned to guess one)
   - A table's partition column is unknown (metadata must be read first)
   - BigQuery access is unavailable (runs on labelled demo fixtures instead, never invents live results)
 guardrails:
@@ -50,7 +50,8 @@ describe) · `warehouse.aggregate` (profile, freshness) · `warehouse.usage` (re
 `events.catalog` (Segment-in-BigQuery, Amplitude, Segment plans; volumes) · `git.read` (code search/read) ·
 `sourcemap.write` (record source/gap; also writes the Atlas) · `reporter.ask` (non-blocking question).
 
-`GBQ → source → GitHub, plus sample cases` from the HLD.
+`GitHub → source → GBQ, plus sample cases` — the HLD flow, flipped code-first in v2.1: code
+names the tables, the warehouse proves them, and only code-linked tables are ever billed.
 
 ## Knowledge pack
 
@@ -61,15 +62,21 @@ SureOS Mongo context is cached separately in `.owe/context/sureos.json` after th
 
 ## Procedure
 
-1. For each journey state, list candidate sources whose `owe_states` include it; rank by `trust`
-   (system of record > event log > provider events > candidate) then by freshness.
-2. Plan proof queries with `plan_query()`:
+1. **GitHub first**: read the pinned service code (`git.read`) and mine the warehouse tables it
+   actually links — state -> `project.dataset.table` mappings (e.g. the read-only status API's
+   `STATE_TABLES`) — with `file:line@sha` citations. Only these tables may ever be queried; that
+   is the cost control. A state with no code-linked table is a **gap**, never a guess from the
+   warehouse catalog.
+2. Rank code bindings by the emitting code's authority (system of record first). The knowledge
+   pack remains the catalog context for trust, freshness and query planning — a state bound in
+   code can be cross-checked against it, but the pack never invents a binding on its own.
+3. Plan proof queries with `plan_query()`:
    * partition predicate `>= @window_start` on the declared partition column (safe lower bound, because the
      partition columns are load/update times ≥ event time);
    * only the columns named in the plan; free-text and PII columns are rejected;
    * `maximum_bytes_billed` (default 5 GB) and a dry-run before execution.
-3. Report gaps: states with no proving source, sources with lag that requires a freshness watermark,
-   and identity joins that are unverified (e.g. SES events ↔ SureOS have no shared id).
+4. Report gaps: states with no code-linked table, sources with lag that requires a freshness
+   watermark, and identity joins that are unverified (e.g. SES events ↔ SureOS have no shared id).
 
 ## Domains covered
 

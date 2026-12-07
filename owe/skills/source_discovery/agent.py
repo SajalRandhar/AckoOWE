@@ -1,6 +1,13 @@
-"""Source Discovery: bind journey states to proving sources and plan cost-safe queries."""
+"""Source Discovery: bind journey states to proving sources and plan cost-safe queries.
+
+GitHub-first (v2.1): the platform reads the pinned service code and mines the warehouse
+tables that code actually links (state -> project.dataset.table) *before* any warehouse
+catalog is touched. Only code-linked tables are ever queried — that is the cost control.
+A state with no code-linked table is a gap, never a guess from the catalog.
+"""
 from __future__ import annotations
 
+import ast
 import json
 import re
 from pathlib import Path
@@ -31,6 +38,38 @@ def bindings(pack, state):
     return sorted(c, key=lambda s: (trust_rank(s), 'lag' in json.dumps(s.get('freshness', ''))))
 
 
+def mine_state_tables(read, sha: str) -> dict[str, list[dict]]:
+    """Mine state -> warehouse-table links from pinned code, with file:line citations.
+
+    Matches the deployment pattern teams actually use: a dict mapping
+    '<state>' -> 'project.dataset.table' in service code (e.g. the read-only status
+    API's STATE_TABLES). The citation is the evidence; nothing is inferred from a
+    catalog when the code does not link it.
+    """
+    mined: dict[str, list[dict]] = {}
+    try:
+        files = [f for f in read('ls-tree', '-r', '--name-only', sha).split()
+                 if f.endswith('.py') and not f.startswith('tests/')]
+    except RuntimeError:
+        return mined
+    for f in files:
+        try:
+            tree = ast.parse(read('show', f'{sha}:{f}'))
+        except (SyntaxError, RuntimeError):
+            continue
+        for node in tree.body:
+            if not (isinstance(node, ast.Assign) and isinstance(node.value, ast.Dict)):
+                continue
+            for key, val in zip(node.value.keys, node.value.values):
+                if not (isinstance(key, ast.Constant) and isinstance(key.value, str)
+                        and isinstance(val, ast.Constant) and isinstance(val.value, str)):
+                    continue
+                state, table = key.value, val.value
+                if '.' in state and table.count('.') == 2 and not table.startswith('.'):
+                    mined.setdefault(state, []).append(dict(table=table, file=f, line=node.lineno))
+    return mined
+
+
 def plan_query(src, columns, where='', window_param='@window_start', max_gb=5):
     """Return a partition-pruned, PII-free SQL plan for a source in the pack."""
     part = (src.get('partition') or '').split(' ')[0]
@@ -48,19 +87,31 @@ def plan_query(src, columns, where='', window_param='@window_start', max_gb=5):
 def run(ctx):
     pack = ctx.tool('context.read')
     states = ctx.input.get('states', [])
+    sha = (ctx.input.get('sha') or '').strip()
+    code_refs: dict[str, list[dict]] = {}
+    if sha and sha != 'unbound' and 'git.read' in ctx.skill.tools:
+        code_refs = mine_state_tables(lambda *a: ctx.tool('git.read', *a), sha)  # GitHub first
     out, gaps = {}, []
     for st in states:
-        b = bindings(pack, st)
-        if not b:
+        refs = code_refs.get(st) or []
+        if refs:
+            r = refs[0]
+            out[st] = [dict(id=f'code·{r["file"]}:{r["line"]}', table=r['table'],
+                            trust='code-verified binding at a pinned commit',
+                            freshness=None,
+                            proof=f'linked in code at {r["file"]}:{r["line"]}@{sha[:7]}')]
+        else:
             gaps.append(st)
-            continue
-        out[st] = [dict(id=s['id'], table=s['table'], trust=s.get('trust'), freshness=s.get('freshness'),
-                        proof=s['owe_states'][st]) for s in b]
     ctx.decide(kind='sources', title=f'Bound {len(out)} of {len(states)} states to proving sources',
                subject=dict(type='journey', id='draft'),
                summary=(f'{len(gaps)} state(s) have no proving source: {", ".join(gaps)}.' if gaps else 'Every state has a proving source.'),
-               reasoning=[f'Knowledge pack {pack["version"]}: {len(pack["sources"])} sources.',
-                          'Ranked by trust (system of record first) then freshness.'] + pack['cost_rules'][:2],
+               reasoning=['GitHub first: warehouse tables are mined from the pinned service code before any '
+                          'catalog is touched; only code-linked tables are queried (cost control).',
+                          f'Mined {len(code_refs)} code-linked state→table bindings'
+                          + (f' at commit {sha[:7]}.' if sha else ' (no code binding: candidate draft).'),
+                          'States with no code-linked table are recorded as gaps — never guessed from the catalog.',
+                          f'Knowledge pack {pack["version"]} ({len(pack["sources"])} sources) remains the catalog context '
+                          'for trust, freshness and query planning.'] + pack['cost_rules'][:2],
                evidence=[dict(type='source', label=st, ref=v[0]['table']) for st, v in out.items()][:10],
-               confidence=0.85 if not gaps else 0.6, policy=pack['pii_rules'][:1], outcome='bound')
+               confidence=0.9 if not gaps else 0.6, policy=pack['pii_rules'][:1], outcome='bound')
     return dict(bindings=out, gaps=gaps)

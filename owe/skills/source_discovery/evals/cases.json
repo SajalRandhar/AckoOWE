@@ -16,7 +16,16 @@
     "id": "binds-document-sent",
     "expect": {
       "state": "document.sent",
-      "best_source": "comms.sureos"
+      "code_mined": "service/status_api.py",
+      "table": "storm-wall-185017.mongo_sureos_silver.communication_history",
+      "catalog_best": "comms.sureos"
+    }
+  },
+  {
+    "id": "github-first-no-catalog-guessing",
+    "expect": {
+      "unlinked_state": "quote.started",
+      "result": "gap"
     }
   },
   {

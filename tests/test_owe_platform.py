@@ -54,7 +54,20 @@ class SourceDiscovery(unittest.TestCase):
             plan_query(dict(id='x', table='d.t'), ['a'])
         plan = plan_query(src, ['context_payment_id', 'activity_type'])
         self.assertIn('timestamp >= @window_start', plan['sql'])
-        self.assertEqual(bindings(pack, 'document.sent')[0]['id'], ev['binds-document-sent']['best_source'])
+        # GitHub-first: the binding comes from code at a pinned commit, not from the catalog.
+        from owe.skills.source_discovery.agent import mine_state_tables
+        from owe import fixture_repo
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = fixture_repo.build(Path(tmp) / 'svc')
+            sha = fixture_repo.git(repo, 'rev-parse', 'HEAD').strip()
+            mined = mine_state_tables(lambda *a: fixture_repo.git(repo, *a), sha)
+            exp = ev['binds-document-sent']
+            self.assertIn(exp['state'], mined)
+            self.assertIn(exp['code_mined'], mined[exp['state']][0]['file'])
+            self.assertEqual(mined[exp['state']][0]['table'], exp['table'])
+            # a state the code does not link is a gap, never a catalog guess
+            self.assertNotIn(ev['github-first-no-catalog-guessing']['unlinked_state'], mined)
 
     def test_mongo_connector_is_read_only(self):
         from owe.connectors.sureos_mongo import ReadOnlyViolation, check_pipeline
@@ -167,6 +180,216 @@ class EndToEnd(unittest.TestCase):
         again = Engine(self.dir / 'state')
         self.assertEqual(len(again.runs), len(self.e.runs))
         self.assertEqual(again.runtime.sha, self.e.runtime.sha)
+
+
+class NodeProperties(unittest.TestCase):
+    """Per-node property defaults, cURL composition, edit rules, digests and the re-check cadence."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.dir = Path(tempfile.mkdtemp())
+        cls.e = Engine(cls.dir / 'state', fresh=True)
+        cls.draft = cls.e.discover()
+        cls.ids = {s['id']: s for s in cls.draft['states']}
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.dir, ignore_errors=True)
+
+    def approve_all(self, e, draft):
+        for st in draft['states']:
+            self.assertTrue(e.save_node(st['id'])['ok'])
+            self.assertTrue(e.approve_node(st['id'], checks=dict(evidence=1, timing=1, recovery=1))['ok'])
+
+    def test_1_property_defaults_and_escalation_rule(self):
+        ev, ids = evals('journey_mapping'), self.ids
+        exp = ev['escalation-rule-v1']
+        self.assertEqual({k for k, s in ids.items() if s['escalation_node']}, set(exp['escalation_nodes']))
+        self.assertEqual({k for k, s in ids.items() if not s['escalation_node']}, set(exp['non_escalation_nodes']))
+        self.assertTrue(all(s['escalation_reason'] for s in ids.values()), 'every node carries an escalation reason')
+        self.assertTrue(all(s['sla_percentile'] == 'p50' for s in ids.values()))
+        self.assertTrue(all(set(s['sla_percentiles']) >= {'p50', 'p60', 'p90', 'p95', 'n'} for s in ids.values()))
+        for s in ids.values():
+            if s['escalation_node']:
+                self.assertEqual(s['next_best_sla'], s['sla_min'], s['id'])
+            else:
+                self.assertIsNone(s['next_best_sla'], s['id'])
+        self.assertTrue(all(s['recovery_automation'] == 'human' for s in ids.values()),
+                        'policy v1: every fixture recovery is a write or none — human by default')
+        self.assertTrue(all(s['recovery_automation_basis'] for s in ids.values()))
+        self.assertTrue(all(s['node_id'] == s['id'] and s['journey_id'] for s in ids.values()))
+        self.assertTrue(all('escalation' in s['evidence_tiers'] and 'recovery_curl' in s['evidence_tiers']
+                            for s in ids.values()))
+        self.assertTrue(all(s['retry_safety']['safe_to_repeat'] == (s['guardrail'].get('floor') == 'autonomous')
+                            for s in ids.values()))
+
+    def test_2_per_edge_percentiles(self):
+        ev, d = evals('journey_mapping'), self.draft
+        self.assertGreater(len(d['edges']), 0)
+        for e in d['edges']:
+            self.assertTrue(set(e['stats']) >= {'p50', 'p60', 'p90', 'p95', 'n'})
+        edge = next(e for e in d['edges'] if e['id'] == ev['per-edge-percentiles']['edge'])
+        self.assertEqual(edge['stats']['n'], edge['observed'], 'edge n must equal the observed hop count')
+        self.assertGreater(edge['stats']['n'], 0)
+
+    def test_3_curls_from_the_host_registry(self):
+        ev, ids = evals('journey_mapping')['curls-from-registry'], self.ids
+        sha7 = self.draft['sha'][:7]
+        for s in ids.values():
+            vc = s['verification_curl']
+            self.assertEqual(vc['method'], 'GET', s['id'])
+            self.assertEqual(vc['path'], '/motor/orders/{order_id}/status', s['id'])
+            self.assertEqual(vc['host'], ev['verification_host'], s['id'])
+            self.assertEqual(vc['tier'], ev['fixture_tier'], s['id'])  # fixture hosts never claim code-verified
+            self.assertIn('$OWE_TOKEN', vc['value'])
+            self.assertTrue(vc['route_evidence'].endswith(f'@{sha7}'), vc['route_evidence'])
+            self.assertIn('status_api.py', vc['route_evidence'])
+            self.assertTrue(vc['host_alternates'], 'other environments are recorded as alternates')
+        rc = ids['payment.captured']['recovery_curl']
+        self.assertEqual(rc['host'], ev['recovery_host'])
+        self.assertEqual(rc['method'], 'POST')
+        self.assertIn(ev['recovery_topic'], rc['value'])
+        self.assertEqual(rc['tier'], 'candidate')  # ops-console route + fixture host
+        self.assertIn('topic', rc['value'])
+        # the dangerous GET (a read that re-fires the provider webhook) is filtered out
+        self.assertTrue(ev['dangerous_gets_filtered'])
+        self.assertNotIn('recheck', {s['verification_curl']['path'] for s in ids.values()})
+
+    def test_4_host_registry_fixture_scan(self):
+        reg = self.e.hosts.view()
+        self.assertTrue(reg['origin'].startswith('fixture:'), reg['origin'])
+        svc = reg['services']['motor-checkout-service']
+        self.assertEqual(svc['prod']['host'], 'api.motor.acko.tech')
+        self.assertEqual(svc['prod']['branch'], 'master')  # prod host from the prod branch
+        self.assertIn('staging', svc)  # other environments recorded as alternates
+        self.assertEqual(reg['services']['acko-ops-console']['prod']['host'], 'ops-console.internal.acko.tech')
+        for envs in reg['services'].values():
+            for entry in envs.values():
+                self.assertEqual(entry['tier'], 'fixture')
+
+    def test_5_edit_rules_and_rubric_enforcement(self):
+        e, ids = self.e, self.ids
+        cap = dict(ids['payment.captured'])
+        # percentile switch recomputes the target from the observed sample
+        e.edit_draft('payment.captured', {'sla_percentile': 'p90'})
+        st = e.journey['draft']['states'][[s['id'] for s in e.journey['draft']['states']].index('payment.captured')]
+        self.assertEqual(st['sla_min'], cap['sla_percentiles']['p90'])
+        self.assertIn('p90', st['sla_basis'])
+        self.assertIsNotNone(st['sla_value'])
+        self.assertEqual(st['breach_threshold_min'], cap['sla_percentiles']['p90'])
+        # custom keeps the edited target
+        e.edit_draft('payment.captured', {'sla_percentile': 'custom'})
+        self.assertEqual(st['sla_min'], cap['sla_percentiles']['p90'])
+        with self.assertRaises(ValueError):
+            e.edit_draft('payment.captured', {'sla_percentile': 'p99'})
+        with self.assertRaises(ValueError):
+            e.edit_draft('document.delivered', {'sla_percentile': 'p90'})  # terminal: nothing observed
+        # escalation toggle: off clears next-best SLA, back on restores it
+        e.edit_draft('document.bounced', {'escalation_node': False})
+        st = e.journey['draft']['states'][[s['id'] for s in e.journey['draft']['states']].index('document.bounced')]
+        self.assertFalse(st['escalation_node'])
+        self.assertIsNone(st['next_best_sla'])
+        self.assertIn('override', st['escalation_reason'])
+        e.edit_draft('document.bounced', {'escalation_node': True})
+        self.assertEqual(st['next_best_sla'], st['sla_min'])
+        # next-best SLA is escalation-only and positive
+        with self.assertRaises(ValueError):
+            e.edit_draft('document.sent', {'next_best_sla': 10})
+        e.edit_draft('document.sent', {'escalation_node': True})
+        with self.assertRaises(ValueError):
+            e.edit_draft('document.sent', {'next_best_sla': -1})
+        # recovery automation: the rubric floor is enforced in code
+        with self.assertRaises(PermissionError):
+            e.edit_draft('payment.failed', {'recovery_automation': 'ai_agent'})  # restricted floor
+        with self.assertRaises(PermissionError):
+            e.edit_draft('document.sent', {'recovery_automation': 'ai_agent'})  # assisted floor, no curl
+        e.edit_draft('payment.captured', {'recovery_automation': 'ai_agent'})  # autonomous floor: allowed
+        st = e.journey['draft']['states'][[s['id'] for s in e.journey['draft']['states']].index('payment.captured')]
+        self.assertEqual(st['recovery_automation'], 'ai_agent')
+        self.assertIn('override', st['recovery_automation_basis'])
+        e.edit_draft('payment.captured', {'recovery_automation': 'human'})
+        # an autonomous-floor node with no composed recovery action still refuses the agent
+        st['recovery_curl'] = dict(value=None, tier='gap', method=None, path=None, host=None)
+        with self.assertRaises(PermissionError):
+            e.edit_draft('payment.captured', {'recovery_automation': 'ai_agent'})
+
+    def test_6_approvals_bind_the_new_fields(self):
+        from owe.journey_approval import node_digest
+        e = self.e
+        st = next(s for s in e.journey['draft']['states'] if s['id'] == 'payment.captured')
+        before = node_digest(st, e.journey['draft']['sha'])
+        e.edit_draft('payment.captured', {'next_best_sla': st['sla_min'] + 1})
+        after = node_digest(st, e.journey['draft']['sha'])
+        self.assertNotEqual(before, after, 'the approval digest must bind next_best_sla')
+        self.assertIsNone(st['approval'], 'an edit resets the node approval')
+        self.assertIsNone(e.journey['draft']['journey_approval'])
+
+    def test_7_analyst_recheck_cadence(self):
+        e = self.e
+        self.approve_all(e, e.journey['draft'])
+        self.assertTrue(e.save_journey()['ok'])
+        self.assertTrue(e.approve()['ok'])
+        self.assertTrue(e.publish()['ok'])
+        v = e.active_version()
+        idx = v['index']
+        # the published index carries the cadence fields
+        self.assertTrue(idx['payment.captured']['escalation_node'])
+        self.assertIsNotNone(idx['payment.captured']['next_best_sla'])
+        # _recheck_due: escalation runs are due on their own cadence, others never on their own
+        due = e._recheck_due(dict(state='payment.captured', entered=0.0), v)
+        self.assertTrue(due)
+        self.assertFalse(e._recheck_due(dict(state='policy.issued', entered=0.0), v))
+        # partial sweep: only the due escalation run advances, the global clock does not
+        e.fast_forward(12)
+        att = e.attention_runs()
+        self.assertTrue(att)
+        esc = next(r for r in att if idx[r['state']]['escalation_node'])
+        other = next(r for r in att if not idx[r['state']]['escalation_node'])
+        esc_before, other_before = esc.get('rechecks', 0), other.get('rechecks', 0)
+        e._last_analyst = e.now  # global cadence not due
+        esc['last_recheck'] = e.now  # not due yet either
+        e.analyse()
+        self.assertEqual(esc.get('rechecks', 0), esc_before, 'not due: no re-check')
+        interval = idx[esc['state']]['next_best_sla'] or idx[esc['state']]['sla_min'] or 1
+        esc['last_recheck'] = e.now - float(interval) - 0.01  # now due
+        e.analyse()
+        self.assertEqual(esc.get('rechecks', 0), esc_before + 1, 'due: re-checked on its own cadence')
+        self.assertEqual(other.get('rechecks', 0), other_before, 'non-escalation runs ride the global cadence')
+        self.assertEqual(e._last_analyst, e.now, 'a partial sweep does not advance the global clock')
+        # a global sweep re-checks everything
+        e._last_analyst = e.now - float(e.settings['analyst_every']) - 1
+        e.analyse()
+        self.assertGreaterEqual(other.get('rechecks', 0), other_before + 1)
+
+    def test_8_migration_backfills_old_drafts(self):
+        e = self.e
+        # the draft is published after test_7: editing clones it back into a working draft
+        e.edit_draft('document.delivered', {'label': 'Policy delivered'})
+        draft = e.journey['draft']
+        # simulate a draft saved before node properties existed
+        old = next(s for s in draft['states'] if s['id'] == 'document.delivered')
+        stale = next(s for s in draft['states'] if s['id'] == 'document.sent')
+        for st in (old, stale):
+            for k in ('node_id', 'sla_percentile', 'sla_percentiles', 'escalation_node', 'escalation_reason',
+                      'next_best_sla', 'recovery_automation', 'recovery_automation_basis',
+                      'recovery_automation_default', 'retry_safety', 'verification_curl', 'recovery_curl',
+                      'evidence_tiers'):
+                st.pop(k, None)
+        self.assertTrue(e.save_node('document.delivered')['ok'])
+        self.assertTrue(e.approve_node('document.delivered', checks=dict(evidence=1, timing=1, recovery=1))['ok'])
+        e.save()
+        again = Engine(self.dir / 'state')
+        d2 = again.journey['draft']
+        back = next(s for s in d2['states'] if s['id'] == 'document.delivered')
+        self.assertEqual(back['sla_percentile'], 'p50')
+        self.assertTrue(back['escalation_node'], 'promise-met terminals stay escalation nodes')
+        self.assertEqual(back['recovery_automation'], 'human')
+        self.assertIsNone(back['approval'], 'a backfilled node is a changed configuration: approval resets')
+        self.assertEqual(back['draft_status'], 'unsaved')
+        self.assertIsNone(d2['journey_approval'])
+        # published drafts are never migrated in place
+        self.assertIn('recovery_automation', next(s for s in again.journey['versions'][-1]['states']
+                                                  if s['id'] == 'document.delivered'))
 
 
 if __name__ == '__main__':

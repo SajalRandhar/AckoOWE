@@ -101,7 +101,7 @@ class EndToEnd(unittest.TestCase):
         case = self.run_case('Auto customers paid but are stuck at KYC since Tuesday')
         d = case.data
         self.assertEqual(d['status'], 'ready')
-        self.assertEqual(d['skill'], {'name': 'source-discovery', 'version': '2.0.0'})
+        self.assertEqual(d['skill'], {'name': 'source-discovery', 'version': '2.1.0'})
         self.assertEqual(d['handoff']['for_module'], ev['v2-handoff-to-mapping']['expect']['handoff.for_module'])
         kinds = [self.engine.ledger.get(i)['kind'] for i in d['decisions']]
         self.assertEqual(kinds, ['brief', 'sources'])
