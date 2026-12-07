@@ -7,6 +7,7 @@ const S = { sum: null, data: {}, sel: {}, route: [], busy: false, drawer: null }
 const EPOCH = Date.parse('2026-12-05T03:00:00+05:30');
 const clock = t => new Date(EPOCH + t * 60000).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false });
 const age = m => m == null ? '—' : m < 1 ? '<1 min' : m < 90 ? `${Math.round(m)} min` : `${(m / 60).toFixed(1)} h`;
+const dur = m => m == null ? '—' : m < 1 ? `${Math.round(m * 600) / 10}s` : m < 2880 ? `${Math.round(m * 100) / 100}m` : `${(m / 1440).toFixed(1)}d`;
 const inr = n => '₹' + Math.round(n || 0).toLocaleString('en-IN');
 const pct = n => n == null ? '—' : `${n}%`;
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -121,17 +122,20 @@ function graph(states, edges, o = {}) {
     const d = `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2 - 4},${y2}`;
     const n = o.flow ? o.flow[e.id] || 0 : e.observed;
     const cls = hotEdge.has(e.from) && o.findings && !o.live ? 'edge hot' : o.live && n ? 'edge flow' : 'edge';
-    return `<path class="${cls}" d="${d}" marker-end="url(#arr)"/>${n ? `<text class="elabel" x="${mx}" y="${(y1 + y2) / 2 - 5}" text-anchor="middle">${n.toLocaleString()}</text>` : ''}`;
+    const label = o.live ? (n ? n.toLocaleString() : '')
+      : e.stats && e.stats.n ? `p50 ${dur(e.stats.p50)} (p95 ${dur(e.stats.p95)}, n=${e.stats.n})`
+      : (n ? `${n.toLocaleString()} observed` : '');
+    return `<path class="${cls}" d="${d}" marker-end="url(#arr)"/>${label ? `<text class="elabel" x="${mx}" y="${(y1 + y2) / 2 - 5}" text-anchor="middle">${label}</text>` : ''}`;
   }).join('');
   const nd = states.map(s => {
     const p = pos[s.id], live = o.live ? (o.live[s.id] || 0) : null, bad = o.overdue ? (o.overdue[s.id] || 0) : 0;
     const term = o.terminal ? (o.terminal[s.id] || 0) : 0;
     const sub = o.live ? (s.kind === 'success' || s.kind === 'closed' ? `${term.toLocaleString()} reached` : `${live} in state`) : (s.sla_value != null ? `p50 ${s.sla_value} ${esc(s.sla_unit)}* · ${esc(s.owner || '')}` : esc(s.owner || s.kind));
-    return `<g class="node ${s.kind} ${o.sel === s.id ? 'sel' : ''} ${bad ? 'hot' : ''}" transform="translate(${p.x},${p.y})" onclick="${o.click || ''}('${s.id}')">
+    return `<g class="node ${s.kind} ${o.sel === s.id ? 'sel' : ''} ${bad ? 'hot' : ''} ${s.escalation_node && !o.live ? 'esc' : ''}" transform="translate(${p.x},${p.y})" onclick="${o.click || ''}('${s.id}')">
       <rect width="${W}" height="${H}"/>
       <text class="nl" x="12" y="22">${esc(s.label.length > 20 ? s.label.slice(0, 19) + '…' : s.label)}</text>
       <text class="ns" x="12" y="40">${sub}</text>
-      ${bad ? `<text class="nc" x="12" y="56" fill="var(--bad)">${bad} need attention</text>` : o.live ? '' : `<text class="ns" x="12" y="56">${s.guardrail ? ({ autonomous: '● Autonomous', assisted: '● Assisted', restricted: '● Restricted' }[s.guardrail.tier]) : s.kind}</text>`}
+      ${bad ? `<text class="nc" x="12" y="56" fill="var(--bad)">${bad} need attention</text>` : o.live ? '' : `<text class="ns" x="12" y="56">${s.guardrail ? ({ autonomous: '● Autonomous', assisted: '● Assisted', restricted: '● Restricted' }[s.guardrail.tier]) : s.kind}${s.escalation_node ? ' <tspan class="esc-mark">▲ re-check</tspan>' : ''}</text>`}
       ${risk.has(s.id) && !o.live ? `<g transform="translate(${W - 14},-8)"><circle r="10" class="risk-flag"/><text x="0" y="4" text-anchor="middle" fill="#fff" font-weight="700" font-size="12">!</text></g>` : ''}
     </g>`;
   }).join('');
@@ -288,26 +292,61 @@ function decisionCell(st, d) {
       <button class="btn sm primary" ${pub || !allChecked ? 'disabled' : ''} title="${allChecked ? 'Saves and approves this node configuration' : 'Tick the three review checks first'}" onclick="event.stopPropagation();approveNode('${st.id}')">Approve</button></div>`;
 }
 
+const TIER_CHIP = { 'code-verified': 'ok', candidate: 'warn', gap: 'bad' };
+
+function curlBlock(c, what) {
+  if (!c) return `<p class="small muted">No ${what} curl was composed for this node.</p>`;
+  if (!c.value) return `<div class="curl gap">gap — ${esc(c.note || 'unbound')}</div>`;
+  const alt = (c.host_alternates || []).map(a => `${a.host} (${a.env})`).join(', ');
+  return `<code class="curl">${esc(c.value)}</code>
+    <p class="small muted">route <span class="mono">${esc(c.route_evidence || '')}</span> · host <span class="mono">${esc(c.host)}</span> (${esc(c.host_env)})${alt ? ` · alternates ${esc(alt)}` : ''}<br>${esc(c.note || '')}</p>`;
+}
+
 function nodeDetail(st, d) {
   const g = st.guardrail || {};
+  const sp = st.sla_percentiles || {};
+  const esc_ = st.escalation_node;
+  const autoLocked = g.floor && g.floor !== 'autonomous';
   return `<div class="nd">
     <div class="nd-col">
       <h4>What this node means</h4>
       <label class="small muted">Label</label><input type="text" value="${esc(st.label)}" onchange="editState('${st.id}','label',this.value)">
       <p class="small" style="margin-top:8px">${esc(st.lineage?.summary || '')}</p>
       <p class="small muted">From ${esc((st.lineage?.incoming || []).join(', ') || 'journey start')} → ${esc((st.lineage?.outgoing || []).join(', ') || 'promise terminal')}</p>
+      <h4>Identity</h4>
+      <ul class="nkv"><li><span>journey</span><b class="mono">${esc(st.journey_id || d.journey_id || '—')}</b></li>
+      <li><span>node</span><b class="mono">${esc(st.node_id || st.id)}</b></li>
+      <li><span>commit</span><b class="mono">${esc((d.sha || '').slice(0, 7) || 'unbound')}</b></li></ul>
       <h4>Clock</h4>
       <ul class="nkv"><li><span>Starts</span><b>${esc(st.clock_start)}</b></li><li><span>Stops on</span><b>${esc(st.stop_condition)}</b></li><li><span>Races</span><b>${esc(st.race_condition)}</b></li>
       <li><span>Basis</span><b>${esc(st.sla_basis || '—')}</b></li></ul>
+    </div>
+    <div class="nd-col">
+      <h4>SLA percentile &amp; re-check</h4>
+      <label class="small muted">SLA target basis</label>
+      <select class="cell-in" onchange="event.stopPropagation();editState('${st.id}','sla_percentile',this.value)">
+        ${['p50', 'p60', 'p90', 'custom'].map(x => `<option value="${x}" ${(st.sla_percentile || 'p50') === x ? 'selected' : ''}>${x === 'custom' ? 'custom · keep the edited target' : `observed ${x}`}</option>`).join('')}
+      </select>
+      <p class="small muted" style="margin-top:6px">Observed dwell in the sample: p50 ${dur(sp.p50)} · p60 ${dur(sp.p60)} · p90 ${dur(sp.p90)} · p95 ${dur(sp.p95)} · n=${sp.n ?? 0}</p>
+      <p class="small">Target <b>${esc(st.sla_value ?? '—')} ${esc(st.sla_unit || '')}*</b> · basis “${esc(st.sla_basis || '')}”</p>
+      <h4>Escalation</h4>
+      <label class="esc-toggle"><input type="checkbox" ${esc_ ? 'checked' : ''} onchange="event.stopPropagation();editState('${st.id}','escalation_node',this.checked)"><span><b>Escalation node</b> — the Analyst re-checks stuck runs here</span></label>
+      <p class="small muted" style="margin-top:6px">${esc(st.escalation_reason || '')}</p>
+      <label class="small muted" style="margin-top:8px">Next-best SLA (min) — re-check cadence once the primary target is breached</label>
+      <input class="cell-in" type="number" min="0.01" step="any" value="${st.next_best_sla ?? ''}" ${esc_ ? '' : 'disabled title="Escalation nodes only"'}
+        onchange="event.stopPropagation();editState('${st.id}','next_best_sla', this.value === '' ? null : Number(this.value))">
     </div>
     <div class="nd-col">
       <h4>Evidence</h4>
       <ul class="evidence">
         ${(st.emitters || []).map(r => `<li><span class="k">Code</span><span><b>${esc(r.fn)}()</b> emits it · <span class="mono">${esc(r.file)}:${r.line}@${esc((d.sha || '').slice(0, 7))}</span></span></li>`).join('')}
         <li><span class="k">Demo feed</span><span>${esc(st.source?.name)} · <span class="mono small">${esc(st.source?.table)}</span></span></li>
-        ${(st.production_sources || []).slice(0, 3).map(p => `<li><span class="k">Prod proof</span><span><span class="mono small">${esc(p.table)}</span><br><span class="small muted">${esc(p.proof)} · ${esc(p.trust || '')}${p.freshness ? ' · ' + esc(p.freshness) : ''}</span></span></li>`).join('') || '<li><span class="k">Prod proof</span><span class="muted">Gap: bind a production source before go-live.</span></li>'}
+        ${(st.production_sources || []).slice(0, 3).map(p => `<li><span class="k">Prod proof</span><span><span class="mono small">${esc(p.table)}</span><br><span class="small muted">${esc(p.proof)} · ${esc(p.trust || '')}</span></span></li>`).join('') || '<li><span class="k">Prod proof</span><span class="muted">Gap: bind a production source before go-live.</span></li>'}
         <li><span class="k">Sample</span><span>${st.stats?.entered ?? 0} runs entered · ${st.stats?.stalled_pct ?? 0}% never left within 60 min</span></li>
+        <li><span class="k">Retry safety</span><span>${st.retry_safety?.safe_to_repeat ? '<b>safe to repeat</b>' : '<b>not safe to repeat</b>'} · tier ${esc(st.retry_safety?.tier || '—')}${st.retry_safety?.idempotent_line ? ` · idempotency guard <span class="mono">${esc(st.retry_safety.evidence)}</span>` : ''}</span></li>
       </ul>
+      <details class="small"><summary>Evidence tier per property</summary>
+        <ul class="nkv wide">${Object.entries(st.evidence_tiers || {}).map(([k, v]) => `<li><span>${esc(k)}</span><b>${esc(String(v))}</b></li>`).join('')}</ul></details>
       ${Object.entries(st.owner_candidates || {}).map(([file, info]) => `<details><summary class="small">Owner signals · ${esc(file)}</summary><p class="small muted">Git contributors: ${esc((info.top_five || []).map(x => `${x.author} (${x.commits})`).join(', ') || 'unavailable')}. Last commits: ${esc((info.last_three || []).map(x => x.sha.slice(0, 7)).join(', ') || '—')}. Candidates only.</p></details>`).join('')}
       ${(st.notes || []).map(n => `<div class="banner risk" style="margin-top:8px"><span>!</span><div>${esc(n)}</div></div>`).join('')}
     </div>
@@ -317,6 +356,16 @@ function nodeDetail(st, d) {
       <p class="small" style="margin-top:8px"><b>${TIER[g.tier]?.[0] || '—'}</b> · ${esc(g.reason || '')}</p>
       ${g.action ? `<p class="small muted">Action: <span class="mono">${esc(g.action)}</span>${g.evidence ? ` · evidence <span class="mono">${esc(g.evidence)}</span>` : ''}</p>` : '<p class="small muted">No automated action: a person recovers this node.</p>'}
       <ul class="rules">${(g.rubric || []).map(r => `<li><b>${esc(RULE_TITLE(r).title)}</b><span>${esc(RULE_TITLE(r).why)}</span></li>`).join('')}</ul>
+      <label class="small muted" style="margin-top:10px">Who runs the recovery curl</label>
+      <select class="cell-in" ${autoLocked ? `disabled title="Guardrail floor is ${esc(g.floor)}: a person runs this recovery"` : ''} onchange="event.stopPropagation();editState('${st.id}','recovery_automation',this.value)">
+        <option value="human" ${st.recovery_automation === 'human' ? 'selected' : ''}>Human first (policy default for writes)</option>
+        <option value="ai_agent" ${st.recovery_automation === 'ai_agent' ? 'selected' : ''}>AI agent</option>
+      </select>
+      <p class="small muted" style="margin-top:4px">${esc(st.recovery_automation_basis || '')}</p>
+      <h4 class="curl-h">Verification curl ${st.verification_curl ? `<span class="chip ${TIER_CHIP[st.verification_curl.tier] || ''}">${esc(st.verification_curl.tier)}</span>` : ''}</h4>
+      ${curlBlock(st.verification_curl, 'verification')}
+      <h4 class="curl-h">Recovery curl ${st.recovery_curl ? `<span class="chip ${TIER_CHIP[st.recovery_curl.tier] || ''}">${esc(st.recovery_curl.tier)}</span>` : ''}</h4>
+      ${curlBlock(st.recovery_curl, 'recovery')}
     </div></div>`;
 }
 
@@ -355,7 +404,7 @@ P.studio = async () => {
   <div class="jm-list"><div class="jm-head"><span>Node</span><span>Owner</span><span>Target*</span><span>Who recovers</span><span>Decision</span></div>
     ${states.map((st, i) => `<div class="jm-node ${JM.open === st.id ? 'open' : ''} ${nodeStatus(st)}" id="row-${esc(st.id)}" style="--i:${i}">
       <div class="jm-main" onclick="JMtoggle('${st.id}')">
-        <div class="nl"><span class="num">${i + 1}</span><div><b>${esc(st.label)}</b><div class="cell-sub"><span class="kind k-${esc(st.kind)}">${esc(st.kind)}</span><span class="mono">${esc(st.id)}</span>${d.findings.some(f => f.state === st.id) ? '<span class="risk">⚠ code risk</span>' : ''}</div></div></div>
+        <div class="nl"><span class="num">${i + 1}</span><div><b>${esc(st.label)}</b><div class="cell-sub"><span class="kind k-${esc(st.kind)}">${esc(st.kind)}</span><span class="mono">${esc(st.id)}</span>${st.escalation_node ? '<span class="chip ok">▲ escalation</span>' : ''}${d.findings.some(f => f.state === st.id) ? '<span class="risk">⚠ code risk</span>' : ''}</div></div></div>
         <div>${reviewable(st) ? ownerCell(st) : `<span class="small muted">${esc(st.owner || '—')}</span>`}</div>
         <div>${targetCell(st)}</div>
         <div>${reviewable(st) ? tierPicker(st) : '<span class="muted small">Final state · no recovery</span>'}</div>
@@ -366,7 +415,7 @@ P.studio = async () => {
     </div>`).join('')}</div>
   <p class="small muted" style="margin-top:8px">* Proposed from measured p50 or a labelled estimate; not a documented customer SLA. Approving a node confirms its configuration; it never grants a tool. Any edit after approval re-opens that node and the journey.</p>` : ''}
   ${tab === 'map' ? `<div class="card"><div class="card-h"><h2>Journey map</h2><span class="muted small">${states.length} nodes · ${d.edges.length} transitions · ${d.sample.cases ?? 0} sample cases · click a node to review it</span></div>
-    ${graph(states, d.edges, { sel: JM.open, findings: d.findings, click: 'JMpick' })}<p class="small muted" style="margin:6px 0 0">Edge numbers are observed transitions in the sample. ● shows each node's recovery tier.</p></div>` : ''}
+    ${graph(states, d.edges, { sel: JM.open, findings: d.findings, click: 'JMpick' })}<p class="small muted" style="margin:6px 0 0">Edge labels show the observed hop time: p50 (p95, n). Green-stroked nodes are escalation nodes — the Analyst re-checks stuck runs there on the node's SLA, then on its next-best SLA. ● shows each node's recovery tier.</p></div>` : ''}
   ${tab === 'sources' ? sourcesCard(j) : ''}
   ${tab === 'edits' ? `<div class="card"><h2>Changes to the agent's draft</h2>${d.edits.length ? `<ul class="evidence">${d.edits.slice().reverse().map(e => `<li><span class="k">${clock(e.t)}</span><span><b>${esc(e.state)}</b> · ${Object.entries(e.diff).map(([k, v]) => `${k} ${esc(v.before)} → <b>${esc(v.after)}</b>`).join(', ')} <span class="muted small">by ${esc(e.by)}</span></span></li>`).join('')}</ul>` : '<p class="muted">No edits yet. The draft is exactly what the Journey Mapping Agent proposed.</p>'}
     ${j.versions.length ? `<h3 style="margin-top:14px">Published versions</h3><ul class="evidence">${j.versions.slice().reverse().map(v => `<li><span class="k mono">${v.id}</span><span>${esc(v.hash)} · ${clock(v.published_t)} · ${esc(v.approved_by)} ${why(v.approval)}</span></li>`).join('')}</ul>` : ''}</div>` : ''}`;

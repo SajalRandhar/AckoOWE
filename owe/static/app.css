@@ -166,6 +166,9 @@ svg.graph { width: 100%; min-width: 1100px; height: auto; display: block; }
 .node.exception rect { fill: #fff8ef; }
 .node.closed rect { fill: #f5f5f8; }
 .node.start rect { fill: var(--brand-bg); }
+.node.esc rect { stroke: var(--ok); stroke-width: 2.2; }
+.node.esc .nl { fill: #0b6b3d; }
+.esc-mark { fill: var(--ok); font-weight: 600; }
 .node.hot rect { stroke: var(--bad); stroke-width: 2; }
 .node text { font-size: 12.5px; fill: var(--ink); }
 .node .nl { font-weight: 650; }
