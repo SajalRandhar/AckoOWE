@@ -76,17 +76,19 @@ database there; the simulated world remains in `state.json`. **Settings → Rese
 
 ### Skills
 
+See the [skill workflow diagrams](OWE_SKILL_WORKFLOWS.md) for the nine skills in the demo.
+
 | Skill | HLD box | Autonomy | Maintainers |
 | --- | --- | --- | --- |
-| `brief` | Source discovery (intake) | read-only | Parth, Vijeta |
-| `source-discovery` (2.0.0) | Source discovery | read-only | Vijeta, Parth |
-| `journey-mapping` | Journey Mapping Agent | draft only | Sajal, Vijeta |
-| `publisher` | Publisher | runs on human approval | Satya |
-| `analyst` | Analyst Agent | read-only | Parth, Prabhat |
-| `supervision` | Supervision Agent | assigns, notifies, escalates | Full team |
-| `doer` | Doer Agent | Autonomous tier only | Full team |
-| `code-fix` | Doer (engineering) | branch only | Full team (proposed) |
-| `release` | Launch the fix | runs on human approval | Full team (proposed) |
+| [`brief`](OWE_SKILL_WORKFLOWS.md#brief) | Source discovery (intake) | read-only | Parth, Vijeta |
+| [`source-discovery`](OWE_SKILL_WORKFLOWS.md#source-discovery) (2.0.0) | Source discovery | read-only | Vijeta, Parth |
+| [`journey-mapping`](OWE_SKILL_WORKFLOWS.md#journey-mapping-agent) | Journey Mapping Agent | draft only | Sajal, Vijeta |
+| [`publisher`](OWE_SKILL_WORKFLOWS.md#publisher) | Publisher | runs on human approval | Satya |
+| [`analyst`](OWE_SKILL_WORKFLOWS.md#analyst-agent) | Analyst Agent | read-only | Parth, Prabhat |
+| [`supervision`](OWE_SKILL_WORKFLOWS.md#supervision-agent) | Supervision Agent | assigns, notifies, escalates | Full team |
+| [`doer`](OWE_SKILL_WORKFLOWS.md#doer-agent) | Doer Agent | Autonomous tier only | Full team |
+| [`code-fix`](OWE_SKILL_WORKFLOWS.md#code-fix-agent) | Doer (engineering) | branch only | Full team (proposed) |
+| [`release`](OWE_SKILL_WORKFLOWS.md#release-manager) | Launch the fix | runs on human approval | Full team (proposed) |
 
 Adding a skill: create `owe/skills/<name>/SKILL.md` (frontmatter: name, version, title, role, autonomy, tools,
 outputs, abstains_when, guardrails, maintainers), `agent.py` with `run(ctx)`, and `evals/cases.json`; register any

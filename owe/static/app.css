@@ -116,6 +116,10 @@ textarea { width: 100%; resize: vertical; }
 .why::before { content: '✦ '; }
 
 /* ---------- KPIs ---------- */
+.analyst-monitor { margin-bottom: 16px; }
+.analyst-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 12px; margin: 14px 0; }
+.analyst-table { overflow-x: auto; }
+.analyst-table .cell-sub { display: block; }
 .kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
 .kpi { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 12px 14px; box-shadow: var(--shadow); cursor: default; }
 .kpi .v { font-size: 26px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }

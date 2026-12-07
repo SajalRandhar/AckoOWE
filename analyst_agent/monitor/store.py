@@ -128,6 +128,45 @@ def inbox(db):
             yield result
 
 
+def status(db, journey, version):
+    """Summarize current case state and the newest example of each SLA classification."""
+    rows = db.execute("""WITH cases AS (
+        SELECT r.*,
+               json_extract(r.latest, '$.classification') AS classification,
+               (json_extract(r.latest, '$.classification') IN (?, ?)
+                AND r.case_id IS NOT NULL AND json_extract(r.latest, '$.node_id') IS NOT NULL
+                AND a.case_id IS NULL) AS pending
+        FROM runs r LEFT JOIN supervisor_ack a USING (case_id, revision)
+        WHERE r.journey=? AND r.version=?
+    ), ranked AS (
+        SELECT *,
+               COUNT(*) OVER (PARTITION BY classification) AS count,
+               SUM(generation) OVER (PARTITION BY classification) AS checks,
+               SUM(pending) OVER (PARTITION BY classification) AS handoffs,
+               ROW_NUMBER() OVER (PARTITION BY classification ORDER BY checked_at DESC, case_ref) AS rank
+        FROM cases
+    )
+    SELECT classification, count, checks, handoffs, latest, generation, pending
+    FROM ranked WHERE rank=1""", (BREACH, RISK, journey, version))
+    result = dict(counts={}, checks=0, handoffs=0, examples=[])
+    for row in rows:
+        result['checks'] += row['checks']
+        result['handoffs'] += row['handoffs'] or 0
+        classification = row['classification']
+        if classification is None:
+            continue
+        result['counts'][classification] = row['count']
+        latest = json.loads(row['latest'])
+        trigger = next((d for d in latest['deadlines'] if d['rule_id'] == latest['trigger_rule_id']), {})
+        result['examples'].append(dict(
+            classification=classification, case_id=latest['case_id'], case_ref=latest['case_ref'],
+            node_id=latest['node_id'], due_at=trigger.get('due_at'),
+            checked_at=latest['checked_at'], next_check=latest['next_check'],
+            generation=row['generation'], pending_handoff=bool(row['pending']),
+            revision=latest['revision']))
+    return result
+
+
 def acknowledge(db, case_id, revision):
     with db:
         db.execute("BEGIN IMMEDIATE")

@@ -727,14 +727,66 @@ window.openRun = async id => {
 };
 
 /* ---- Agents & skills ---- */
+function analystMonitor(monitor) {
+  const messages = {
+    awaiting_policy: 'Approve and publish a journey with Analyst monitoring to begin tracking cases.',
+    awaiting_assessments: 'The policy is published. Waiting for the first case assessments.',
+    external_worker: 'This policy uses an external monitoring worker. Its case history is available in that worker’s database.',
+    unavailable: 'Analyst case history is temporarily unavailable.'
+  };
+  const policy = monitor.policy;
+  if (!policy) {
+    return `<section class="card analyst-monitor"><h2>Case monitoring</h2><p class="muted">${esc(messages[monitor.status])}</p></section>`;
+  }
+  const status = [
+    ['On Track', 'On track', 'ok'],
+    ['SLA Breach Risk', 'At risk', 'warn'],
+    ['SLA Breached', 'Breached', 'bad']
+  ];
+  const time = new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+  });
+  const displayTime = iso => iso ? `<time datetime="${esc(iso)}" title="${esc(iso)}">${time.format(new Date(iso))}</time>` : '—';
+  const rows = status.flatMap(([key, , tone]) => monitor.examples.filter(row => row.classification === key).map(row => `
+    <tr>
+      <td><span class="chip ${tone}">${esc(row.classification)}</span></td>
+      <td><span class="mono small" title="${esc(row.case_id || row.case_ref)}">${esc((row.case_id || row.case_ref).slice(0, 16))}…</span></td>
+      <td class="mono small">${esc(row.node_id || '—')}</td>
+      <td>${displayTime(row.checked_at)}<span class="cell-sub muted">Check ${esc(row.generation)}</span></td>
+      <td>${displayTime(row.due_at)}</td>
+      <td>${displayTime(row.next_check?.at)}<span class="cell-sub mono">${esc(row.next_check?.escalation_node_id || '')}</span></td>
+      <td>${row.pending_handoff ? `Pending · rev ${esc(row.revision)}` : '—'}</td>
+    </tr>`)).join('');
+  const cards = [...status.map(([key, label, tone]) => [monitor.counts[key] || 0, label, tone]),
+    [monitor.checks, 'SQLite assessments', ''], [monitor.handoffs, 'Pending Supervisor handoffs', '']];
+  return `<section class="card analyst-monitor">
+    <div class="card-h"><h2>Case monitoring</h2><div class="grow"></div>
+      ${policy.fixture_only ? `<span class="chip info">Simulation · ${S.sum?.paused ? 'clock paused' : 'demo clock'}</span>` : ''}
+    </div>
+    <p class="small muted">Policy ${esc(policy.version)} · ${esc(policy.node_info.length)} monitored transitions · ${esc(policy.escalation_nodes.length)} escalation spans · ${esc(policy.customer_sla.approved_sla_s ?? policy.customer_sla.p50_s)}s customer SLA · <a href="/api/journey/analyst-policy?version=${encodeURIComponent(policy.version)}" target="_blank" rel="noopener">View Mapper payload ↗</a></p>
+    ${monitor.status === 'monitoring' ? `
+      <div class="analyst-kpis">${cards.map(([value, label, tone]) => `<div class="kpi ${tone}"><div class="v">${Number(value).toLocaleString('en-IN')}</div><div class="l">${esc(label)}</div></div>`).join('')}</div>
+      ${rows ? `<h3>Latest case check by SLA status <span class="small muted">· IST</span></h3>
+        <div class="analyst-table"><table><thead><tr><th>SLA status</th><th>Case</th><th>Trigger node</th><th>Last checked</th><th>SLA deadline</th><th>Next escalation check</th><th>Supervisor inbox</th></tr></thead><tbody>${rows}</tbody></table></div>` :
+        '<p class="small muted">No current cases with an SLA classification.</p>'}
+    ` : `<p class="muted">${esc(messages[monitor.status])}</p>`}
+  </section>`;
+}
+
+
 P.agents = async () => {
-  const d = S.data.skills = await api('/api/skills');
   const name = S.route[1];
   if (name) {
-    const s = await api('/api/skills/' + name);
-    return `<div class="page-h"><div><span class="kicker"><a href="#/agents">Agents & skills</a> / ${esc(s.name)}</span><h1>${esc(s.title)}</h1><p>${esc(s.description)}</p></div></div>
-    <div class="grid g-main"><div class="card md">${md(s.body)}</div>
-    <div class="stack"><div class="card"><h2>Contract</h2><dl class="kv"><dt>Version</dt><dd class="mono">${esc(s.version)}</dd><dt>HLD box</dt><dd>${esc(s.hld_box)}</dd><dt>Role</dt><dd>${esc(s.role)}</dd><dt>Autonomy</dt><dd>${esc(s.autonomy)}</dd><dt>Maintainers</dt><dd>${(s.maintainers || []).map(esc).join('<br>')}</dd><dt>Path</dt><dd class="mono small">${esc(s.path)}/SKILL.md</dd></dl>
+    const isAnalyst = name === 'analyst';
+    const [s, monitor] = await Promise.all([
+      api('/api/skills/' + name),
+      isAnalyst ? api('/api/analyst/monitor').catch(() => ({status: 'unavailable'})) : null
+    ]);
+    return `<div class="page-h"><div><span class="kicker"><a href="#/agents">Agents & skills</a> / ${esc(s.name)}</span><h1>${esc(s.title)}</h1>
+      <p>${isAnalyst ? 'Track individual cases against the published journey policy and review cases flagged for the Supervisor.' : esc(s.description)}</p></div></div>
+    ${isAnalyst ? analystMonitor(monitor) : ''}
+    <div class="grid g-main"><div class="card md">${md(isAnalyst ? s.body.replace(/^# Analyst Agent/m, '# Problem diagnosis') : s.body)}</div>
+    <div class="stack"><div class="card"><h2>${isAnalyst ? 'Diagnosis skill contract' : 'Contract'}</h2><dl class="kv"><dt>Version</dt><dd class="mono">${esc(s.version)}</dd><dt>HLD box</dt><dd>${esc(s.hld_box)}</dd><dt>Role</dt><dd>${esc(s.role)}</dd><dt>Autonomy</dt><dd>${esc(s.autonomy)}</dd><dt>Maintainers</dt><dd>${(s.maintainers || []).map(esc).join('<br>')}</dd><dt>Path</dt><dd class="mono small">${esc(s.path)}/SKILL.md</dd></dl>
       <h3 style="margin-top:14px">Granted tools (enforced)</h3><div class="row">${s.tools.map(t => `<span class="chip mono">${esc(t)}</span>`).join('')}</div>
       <h3 style="margin-top:14px">Guardrails</h3><ul class="evidence">${s.guardrails.map(g => `<li><span class="k">rule</span><span>${esc(g)}</span></li>`).join('')}</ul>
       <h3 style="margin-top:14px">Abstains when</h3><ul class="evidence">${s.abstains_when.map(g => `<li><span class="k">stop</span><span>${esc(g)}</span></li>`).join('')}</ul>
@@ -742,6 +794,7 @@ P.agents = async () => {
       <div class="card"><h2>Evals</h2><ul class="evidence">${(s.evals || []).map(e => `<li><span class="k mono">${esc(e.id)}</span><span class="mono small">${esc(JSON.stringify(e.expect))}</span></li>`).join('')}</ul><p class="small muted">Run by <span class="mono">tests/test_owe_platform.py</span>.</p></div>
       <div class="row"><button class="btn" onclick="S.sel.ledgerSkill='${esc(s.name)}';go('ledger')">See this skill's decisions →</button></div></div></div>`;
   }
+  const d = S.data.skills = await api('/api/skills');
   const byName = Object.fromEntries(d.skills.map(s => [s.name, s]));
   const lanes = [...new Set(d.hld.map(h => h.lane))];
   return `<div class="page-h"><div><span class="kicker">Architecture</span><h1>Agents & skills</h1><p>Every agent is a skill package — <span class="mono">SKILL.md</span> contract, implementation and evals — loaded at boot. Tool grants are enforced by the runtime, not by prompts, and every decision records the skill version that made it.</p></div></div>
@@ -837,7 +890,8 @@ async function refresh(force) {
   if (!S.settings) S.settings = await api('/api/settings').catch(() => ({}));
   renderTop(); renderNav();
   const page = S.route[0] || 'ask';
-  const auto = ['overview', 'live', 'recovery', 'problems'].includes(page) || force;
+  const auto = force || ['overview', 'live', 'recovery', 'problems'].includes(page) ||
+    (page === 'agents' && S.route[1] === 'analyst');
   if (auto && !interacting() && !window.getSelection().toString()) await render();
 }
 function route() {

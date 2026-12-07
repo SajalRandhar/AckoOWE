@@ -12,6 +12,7 @@ from analyst_agent.monitor.__main__ import assess
 from analyst_agent.monitor.policy import BREACH, RISK, Policy, instant, stamp
 from owe.engine import Engine
 from owe.journey_approval import journey_digest
+from owe.server import Views
 
 
 class AnalystPublicationTests(unittest.TestCase):
@@ -19,6 +20,7 @@ class AnalystPublicationTests(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
             engine = Engine(root)
+            self.assertEqual(Views(engine).analyst_monitor(), {'status': 'awaiting_policy'})
             draft = engine.discover()
             proposed = draft['analyst_monitor']
             states = {s['id']: s for s in draft['states']}
@@ -72,6 +74,15 @@ class AnalystPublicationTests(unittest.TestCase):
                 history = db.execute('select classification from assessment_history where case_ref=? order by generation',
                                      (ref,)).fetchall()
                 self.assertEqual([r[0] for r in history], [RISK, BREACH])
+                monitor = Views(engine).analyst_monitor()
+                self.assertEqual(monitor['status'], 'monitoring')
+                self.assertEqual(monitor['policy'], published['analyst_policy'])
+                self.assertEqual(monitor['checks'], first_count + 2)
+                self.assertEqual(monitor['handoffs'], len(list(store.inbox(db))))
+                self.assertTrue(any(r['classification'] == BREACH and r['pending_handoff']
+                                    for r in monitor['examples']))
+                store.acknowledge(db, packet['case_id'], packet['revision'])
+                self.assertEqual(Views(engine).analyst_monitor()['handoffs'], monitor['handoffs'] - 1)
                 restarted = Engine(root)
                 restarted.step(15)
                 self.assertGreater(db.execute('select max(generation) from history').fetchone()[0], 1)

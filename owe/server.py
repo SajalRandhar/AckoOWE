@@ -7,13 +7,16 @@ from __future__ import annotations
 import argparse
 import json
 import mimetypes
+import sqlite3
 import statistics
 import threading
 from collections import Counter
+from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+from analyst_agent.monitor import store as analyst_store
 from owe.discovery import api as dx
 from owe.journey_approval import journey_digest
 from owe.engine import EPOCH_LABEL, Engine
@@ -26,7 +29,7 @@ HLD = [
     dict(lane='Design and publish', box='Publisher', skill='publisher', text='Compile and activate the approved graph'),
     dict(lane='Monitor and recover', box='Source events', skill=None, text='Checkout, payments and policy issuance'),
     dict(lane='Monitor and recover', box='State machine', skill=None, text='Record proven states and run SLA timers'),
-    dict(lane='Monitor and recover', box='Analyst Agent', skill='analyst', text='Find overdue runs and identify the stuck step'),
+    dict(lane='Monitor and recover', box='Analyst Agent', skill='analyst', text='Track case SLAs, prepare Supervisor handoffs and diagnose stuck cohorts'),
     dict(lane='Monitor and recover', box='Supervision Agent', skill='supervision', text='Assign recovery, track SLA, escalate until resolved'),
     dict(lane='Monitor and recover', box='Doer Agent', skill='doer', text='Run an allowed action within the recovery SLA'),
     dict(lane='Monitor and recover', box='Human Specialist', skill=None, human=True, text='Receive an alert and act within the recovery SLA'),
@@ -185,6 +188,25 @@ class Views:
                         'phone': o.phone, 'ticket': o.ticket})
         return dict(assignments=out, notifications=e.notifications[-40:][::-1])
 
+    def analyst_monitor(self):
+        version = self.e.active_version() or {}
+        policy = version.get('analyst_policy')
+        if not policy:
+            return dict(status='awaiting_policy')
+        result = dict(status='awaiting_assessments', policy=policy, counts={}, checks=0, handoffs=0, examples=[])
+        if not policy.get('fixture_only'):
+            return {**result, 'status': 'external_worker'}
+        path = self.e.dir / 'analyst_cases.sqlite3'
+        if not path.is_file():
+            return result
+        with closing(analyst_store.connect(path.resolve().as_uri() + '?mode=ro')) as db:
+            if db.execute('SELECT mode FROM database_mode').fetchone()['mode'] != 'fixture':
+                return {**result, 'status': 'unavailable'}
+            result.update(analyst_store.status(db, policy['journey_name'], policy['version']))
+        if result['checks']:
+            result['status'] = 'monitoring'
+        return result
+
     def skills(self):
         e = self.e
         usage = Counter(d['skill'] for d in e.ledger.items)
@@ -263,6 +285,11 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json(dict(total=len(items), items=items[-200:][::-1]))
                 if p.startswith('/api/ledger/'):
                     return self._json(e.ledger.get(p.split('/')[-1]))
+                if p == '/api/analyst/monitor':
+                    try:
+                        return self._json(v.analyst_monitor())
+                    except sqlite3.Error:
+                        return self._json(dict(error='Analyst case history is unavailable.'), 503)
                 if p == '/api/skills':
                     return self._json(v.skills())
                 if p.startswith('/api/skills/'):
