@@ -132,6 +132,12 @@ links resolve relatively.
 
 ## Compatibility notes
 
+- Optional `run_manifest.json` field `handoff_policy` is `legacy` (default)
+  or `risk_checkpoint_v1`. The latter requires a validator-green Analyst risk
+  handoff and allows zero tasks. Its ledger contains exactly the handoff cases;
+  forecast review entries do not automatically become tasks. This remains an
+  additive opt-in contract; existing runs keep legacy behavior.
+
 - Task fields map 1:1 to analyst finding fields (`case_ref`, `owner_queue`,
   `evidence_refs`, `next_check`); nothing is re-classified or re-computed.
 - The Analyst's optional `confidence`/`problem_id` fields, when present, may

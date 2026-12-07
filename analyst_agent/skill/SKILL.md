@@ -244,7 +244,22 @@ with a named blocker):
 4. Emit the handoff: `case_findings.json` is the input contract for the
    **Supervision Agent**; summarize to the user with artifact links, class
    counts, top blocked transitions, unresolved owners, and explicit gaps.
-   The Analyst stops there — no assignment, alerting, or recovery.
+    The Analyst stops there — no assignment, alerting, or recovery.
+
+### Optional journey-history risk handoff
+
+When explicitly requested, prepare the opt-in normalized input and run
+[`scripts/risk_handoff.py`](scripts/risk_handoff.py) as specified in
+[reference/risk-handoff.md](reference/risk-handoff.md), before validation.
+Evaluate the whole evidenced history against approved obligations, with no
+fixed warning window. Only `at_risk` or `breached` cases at selected approved
+nodes enter the new Supervisor handoff. Unavailable forecasts, confirmed
+breaches outside checkpoints and safety exceptions remain visible in a
+separate review output. Include a proposed recheck for each non-completed
+case; the plan does not schedule a job, write to a state machine, or call an
+API. Never claim a validated forecast when evidence or approval is missing.
+The legacy handoff remains unchanged. Append the four extension outputs to
+the run manifest, then run the analyst validator.
 
 ## Step 7 — Optional: problem detection (fleet-level pass)
 
@@ -292,6 +307,8 @@ evidence. This pass never alters per-case findings — it only aggregates them.
 - [reference/problem-detection.md](reference/problem-detection.md) — the
   optional fleet-level pass: lift-table segmentation, problem classes,
   impact sizing, confidence, post-fix verification, decision records
+- [reference/risk-handoff.md](reference/risk-handoff.md) — conditional risk,
+  Supervisor handoff and state-machine recheck proposals
 - [templates/analysis_summary_template.md](templates/analysis_summary_template.md)
 - [templates/case_finding_template.json](templates/case_finding_template.json)
 - [templates/run_manifest_template.json](templates/run_manifest_template.json)

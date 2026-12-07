@@ -32,6 +32,7 @@ import argparse
 import csv
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -143,6 +144,9 @@ def main():
             fail("run_manifest.json: validator.status must be 'pass' once validation succeeds")
 
     mode = (manifest or {}).get("mode")
+    handoff_policy = (manifest or {}).get("handoff_policy", "legacy")
+    if handoff_policy not in ("legacy", "risk_checkpoint_v1"):
+        fail("run_manifest.json: unknown handoff_policy")
 
     # ---- task_ledger.json ----
     ledger = load_json(run_dir / "task_ledger.json") if (run_dir / "task_ledger.json").is_file() else None
@@ -165,8 +169,8 @@ def main():
                 analyst_dir = cand
                 break
         tasks = ledger.get("tasks")
-        if not isinstance(tasks, list) or not tasks:
-            fail("task_ledger.json: tasks must be a non-empty list")
+        if not isinstance(tasks, list) or (not tasks and handoff_policy == "legacy"):
+            fail("task_ledger.json: tasks must be a list (non-empty for legacy policy)")
             tasks = []
         for i, t in enumerate(tasks):
             label = f"task_ledger.json: task[{i}]"
@@ -222,21 +226,43 @@ def main():
     findings_doc = load_json(analyst_dir / "case_findings.json") if analyst_dir else None
     ACTIONABLE_CLASSES = {"open", "at_risk", "breach",
                           "money_moved_without_recorded_capture", "evidence_insufficient"}
-    if findings_doc and tasks:
+    if handoff_policy == "risk_checkpoint_v1" and not analyst_dir:
+        fail("risk checkpoint policy requires the source analyst run")
+    if handoff_policy == "risk_checkpoint_v1" and analyst_dir:
+        validator = Path(__file__).resolve().parents[3] / "analyst_agent" / "skill" / "scripts" / "validate_outputs.py"
+        result = subprocess.run([sys.executable, str(validator), str(analyst_dir)], capture_output=True, text=True)
+        if result.returncode != 0:
+            fail("risk checkpoint policy requires a validator-green analyst run: " + result.stdout.strip())
+    if findings_doc:
         actionable = {
             f["case_ref"]: f for f in findings_doc.get("findings", [])
             if f.get("supervision_handoff", {}).get("ready")
             and f.get("promise_class") in ACTIONABLE_CLASSES
         }
+        if handoff_policy == "risk_checkpoint_v1":
+            handoff_path = analyst_dir / "supervisor_handoff.json"
+            risk = load_json(handoff_path) if handoff_path.is_file() else None
+            if risk is None:
+                fail("risk checkpoint policy requires supervisor_handoff.json")
+                actionable = {}
+            else:
+                eligible = {h.get("case_ref"): h for h in risk.get("handoffs", [])}
+                findings_by_ref = {f.get("case_ref"): f for f in findings_doc.get("findings", [])}
+                actionable = {ref: findings_by_ref[ref] for ref in eligible if ref in findings_by_ref}
+                if len(actionable) != len(eligible):
+                    fail("risk handoff contains case not present in findings")
+                for h in eligible.values():
+                    if h.get("escalation_node") is not True or h.get("risk_status") not in ("at_risk", "breached"):
+                        fail("risk handoff contains ineligible case")
         for ref, f in actionable.items():
             if ref not in case_refs:
-                warn(f"actionable finding {ref[:12]} has no task in the ledger")
+                (fail if handoff_policy == "risk_checkpoint_v1" else warn)(f"actionable finding {ref[:12]} has no task in the ledger")
         for t in tasks:
             f = actionable.get(t.get("case_ref"))
             if not f:
                 fail(f"task {t.get('task_id')}: case_ref not an actionable finding in the analyst run")
                 continue
-            if f.get("promise_class") in ("breach", "money_moved_without_recorded_capture"):
+            if f.get("promise_class") in ("breach", "money_moved_without_recorded_capture") or (handoff_policy == "risk_checkpoint_v1" and eligible[t["case_ref"]].get("risk_status") == "breached"):
                 if t.get("assignee_type") not in (None, "human_specialist"):
                     fail(f"task {t.get('task_id')}: {f.get('promise_class')} must route to human_specialist")
             if t.get("owner_queue") != f.get("owner_recommended"):

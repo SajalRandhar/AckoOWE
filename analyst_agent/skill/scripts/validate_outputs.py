@@ -29,6 +29,7 @@ import json
 import re
 import sys
 from pathlib import Path
+from risk_handoff import FILES as RISK_FILES, build as build_risk, timestamp as risk_timestamp
 
 REQUIRED_FILES = [
     "analysis_summary.md",
@@ -233,6 +234,58 @@ def main():
                     fail(f"{label}: evidence[{j}] source_file does not resolve: {src}")
             if f.get("last_evidence_tier") == "unknown" and f.get("promise_class") == "breach":
                 fail(f"{label}: breach cannot rest on last_evidence_tier 'unknown'")
+
+    # Opt-in risk outputs are reproducible from normalized input; legacy runs
+    # contain none of these files and retain their original contract.
+    risk_files = ["risk_input.json", *RISK_FILES]
+    if any((run_dir / name).exists() for name in risk_files):
+        if not all((run_dir / name).is_file() for name in risk_files):
+            fail("risk handoff: risk_input.json and all four risk outputs are required together")
+        else:
+            risk_input = load_json(run_dir / "risk_input.json")
+            try:
+                expected = build_risk(risk_input)
+                if risk_input.get("input_ref") != "risk_input.json":
+                    fail("risk handoff: input_ref must be risk_input.json")
+                if findings_doc and (risk_input.get("run_id") != findings_doc.get("run_id") or
+                                     risk_input.get("journey") != findings_doc.get("journey") or
+                                     risk_input.get("mode") != findings_doc.get("mode")):
+                    fail("risk handoff: run, journey and mode must match case_findings.json")
+                cutoff = (findings_doc or {}).get("cohort", {}).get("cutoff")
+                if cutoff and risk_timestamp(risk_input.get("as_of")) != risk_timestamp(cutoff):
+                    fail("risk handoff: as_of must match findings cohort cutoff")
+                history_source = risk_input.get("history_source_ref")
+                if history_source and not (run_dir / history_source).is_file() and not (journey_dir / history_source).is_file():
+                    fail("risk handoff: history_source_ref must resolve to evidence")
+                for case in risk_input.get("cases", []):
+                    matching = next((f for f in (findings_doc or {}).get("findings", []) if f.get("case_ref") == case.get("case_ref")), {})
+                    if matching.get("promise_class") in ("money_moved_without_recorded_capture", "evidence_insufficient") and not case.get("safety_review_reason"):
+                        fail("risk handoff: safety exception requires a separate review reason")
+                risk_refs = {c.get("case_ref") for c in risk_input.get("cases", [])}
+                if risk_refs != case_refs:
+                    fail("risk handoff: normalized cases must cover exactly the findings")
+                findings_by_ref = {f.get("case_ref"): f for f in (findings_doc or {}).get("findings", [])}
+                for case in risk_input.get("cases", []):
+                    finding = findings_by_ref.get(case.get("case_ref"), {})
+                    if case.get("node") != finding.get("last_evidenced_state"):
+                        fail("risk handoff: current node must match last evidenced state")
+                    if case.get("owner_recommended") != finding.get("owner_recommended"):
+                        fail("risk handoff: owner must match the analyst finding")
+                    for ref in case.get("evidence_refs", []):
+                        if not (run_dir / ref).is_file() and not (journey_dir / ref).is_file():
+                            fail(f"risk handoff: evidence file does not resolve: {ref}")
+                    history_ref = case.get("history_ref")
+                    if history_ref and not (run_dir / history_ref).is_file() and not (journey_dir / history_ref).is_file():
+                        fail(f"risk handoff: history reference does not resolve: {history_ref}")
+                for name in RISK_FILES:
+                    actual = load_json(run_dir / name)
+                    if actual != expected[name]:
+                        fail(f"risk handoff: {name} differs from reproducible evaluation")
+                outputs = (manifest or {}).get("outputs", [])
+                if any(name not in outputs for name in RISK_FILES):
+                    fail("risk handoff: all four outputs must be listed in run_manifest.json")
+            except (ValueError, TypeError, KeyError, OverflowError) as exc:
+                fail(f"risk handoff: invalid normalized input: {exc}")
 
     # ---- promise_rollup.json ----
     rollup = load_json(run_dir / "promise_rollup.json") if (run_dir / "promise_rollup.json").is_file() else None

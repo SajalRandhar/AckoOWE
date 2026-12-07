@@ -123,6 +123,19 @@ Collect (record unsupplied items as gaps):
 
 ## Step 2 — Build tasks from findings
 
+**Opt-in risk checkpoint policy:** Set `handoff_policy: risk_checkpoint_v1`
+in the Supervisor manifest only when the source analyst run includes the
+validated optional `supervisor_handoff.json`. For this policy, create tasks
+only for its eligible cases, including its immediate human-review action,
+forecast basis and original deadline; ignore legacy readiness for selection.
+An empty handoff produces an empty task ledger and queue. `forecast_review`
+is a separate review queue, not an automatic task source. For other runs use
+the legacy policy below. Preserve review of safety exceptions outside this
+queue. Rechecks in the Analyst plan are proposals, never proof of scheduling.
+Cross-run deduplication requires an approved stable identity and atomic task
+upsert; otherwise remain draft-only rather than claim deduplication. Track a
+handed-off task through resolution even if the case leaves the checkpoint.
+
 One task per actionable finding (`supervision_handoff.ready = true`):
 
 | Field | Source |

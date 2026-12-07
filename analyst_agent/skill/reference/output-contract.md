@@ -171,6 +171,10 @@ query with a fresh, unlogged salt.
 
 ## Compatibility notes
 
+- Optional journey-history handoff outputs and input are defined in
+  [risk-handoff.md](risk-handoff.md). They are additive, opt-in and do not
+  modify the legacy `supervision_handoff` or existing promise classes.
+
 - Class names deliberately mirror `promise_outcomes_results.json` categories
   from the mapper so per-cohort counts reconcile 1:1.
 - `case_findings.json` keys align with the mapper's draft JSON vocabulary

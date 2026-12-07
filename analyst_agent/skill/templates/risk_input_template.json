@@ -1,0 +1,22 @@
+{
+  "schema_version": "1.0",
+  "run_id": "<existing analyst run id>",
+  "journey": "<journey slug>",
+  "mode": "retrospective",
+  "as_of": "<ISO-8601 timestamp with timezone>",
+  "input_ref": "risk_input.json",
+  "history_source_ref": null,
+  "policy": {
+    "approved": false,
+    "approval_ref": null,
+    "activated": false,
+    "activation_ref": null,
+    "journey_version": null,
+    "escalation_nodes": [],
+    "forecast": {"approved": false, "approval_ref": null, "validated": false, "validation_ref": null, "feature_policy_ref": null, "risk_threshold": null, "min_comparable": null, "min_at_risk_at_horizon": null},
+    "recheck": {"approved": false, "approval_ref": null, "interval_s": null},
+    "probe": {"approved": false, "approval_ref": null, "side_effect_verified": false, "probe_id": null}
+  },
+  "cases": [],
+  "history": []
+}
