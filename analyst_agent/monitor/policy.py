@@ -43,7 +43,7 @@ class Rule:
     sla_s: int
     p50_s: int | None
     risk_window_s: int
-    next_deadline_s: int
+    next_deadline_s: int | None
     owner: str
 
     @classmethod
@@ -56,7 +56,8 @@ class Rule:
         if risk > duration or data["owner"] not in OWNERS:
             raise ValueError("invalid risk window or outcome owner")
         return cls(name(rule_id), kind, name(start), name(end), duration, p50,
-                   risk, seconds(data["next_deadline_s"]), data["owner"])
+                   risk, seconds(data["next_deadline_s"]) if kind == "escalation" else None,
+                   data["owner"])
 
 
 class Policy:
@@ -70,7 +71,6 @@ class Policy:
         self.start = name(data["start_node"])
         self.goal = name(data["goal_node"])
         self.freshness = seconds(data["max_evidence_age_s"])
-        self.retry = seconds(data["probe_retry_s"])
         self.probes = {}
         self.rules = []
         # The Studio export orders milestones topologically. S1 comes from intake.
@@ -91,6 +91,9 @@ class Policy:
             if end not in self.probes or start not in ancestors[end]:
                 raise ValueError("escalation must span forward milestones on the same path")
             self.rules.append(Rule.read(span, "escalation", start, end, span["id"]))
+        self.spans = [r for r in self.rules if r.kind == "escalation"]
+        if not self.spans:
+            raise ValueError("an approved escalation span is required to schedule checks")
         self.rules.append(Rule.read(data["customer_sla"], "customer", self.start,
                                     self.goal, "customer"))
         if len({r.id for r in self.rules}) != len(self.rules):
@@ -119,16 +122,42 @@ class Policy:
                                to_node=rule.end, owner=rule.owner, label=status,
                                anchor_at=stamp(anchor), due_at=stamp(deadline),
                                risk_at=stamp(risk_at), p50_s=rule.p50_s,
-                               approved_sla_s=rule.sla_s, next_deadline_s=rule.next_deadline_s))
+                               approved_sla_s=rule.sla_s))
+            if rule.kind == "escalation":
+                active[-1]["next_deadline_s"] = rule.next_deadline_s
         active.sort(key=lambda item: ([BREACH, RISK, TRACK].index(item["label"]),
                                       item["due_at"], item["rule_id"]))
         if self.goal in reached:
-            return TRACK, None, active, missed
+            return TRACK, active, missed
         if not active:
             raise ValueError("no applicable deadline")
-        wakeups = [instant(a[k]) for a in active for k in ("risk_at", "due_at")
-                   if instant(a[k]) > now]
-        for a in active:
-            if a["label"] == BREACH:
-                wakeups.append(now + timedelta(seconds=a["next_deadline_s"]))
-        return active[0]["label"], stamp(min(wakeups)), active, missed
+        return active[0]["label"], active, missed
+
+    def next_check(self, reached, skipped, now):
+        """Choose a wake-up exclusively from the published escalation spans."""
+        if self.goal in reached:
+            return None
+        candidates = []
+        for span in self.spans:
+            if span.start not in reached or span.end in reached or span.end in skipped:
+                continue
+            due = reached[span.start] + timedelta(seconds=span.sla_s)
+            risk = due - timedelta(seconds=span.risk_window_s)
+            if now < risk:
+                at, reason = risk, "risk_window" if risk != due else "deadline"
+            elif now < due:
+                at, reason = due, "deadline"
+            else:
+                at, reason = now + timedelta(seconds=span.next_deadline_s), "breach_recheck"
+            candidates.append((at, span.id, span.end, reason))
+        if not candidates:
+            # Keep the last reached escalation responsible for follow-through to
+            # the goal. Before the first anchor, use the first published span.
+            completed = [s for s in self.spans if s.end in reached]
+            span = (max(completed, key=lambda s: reached[s.end]) if completed else
+                    next((s for s in self.spans if s.end not in skipped), self.spans[0]))
+            reason = "awaiting_final_node" if completed else "awaiting_anchor"
+            candidates.append((now + timedelta(seconds=span.next_deadline_s),
+                               span.id, span.end, reason))
+        at, span_id, node_id, reason = min(candidates)
+        return dict(at=stamp(at), escalation_node_id=span_id, node_id=node_id, reason=reason)

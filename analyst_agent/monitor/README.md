@@ -6,13 +6,13 @@ From the repository root, use Python 3.10+ to assess a batch of eligible S1 inst
 
 ```sh
 examples=analyst_agent/monitor/examples
-db=/tmp/owe-analyst-example.sqlite
+db=/tmp/owe-analyst-example-v2.sqlite
 python3 -m analyst_agent.monitor assess --db "$db" --config "$examples/policy.json" \
   --cases "$examples/cases.json" --fixtures "$examples/observations.json" --at 2026-12-01T12:10:00Z
 python3 -m analyst_agent.monitor inbox --db "$db"
 ```
 
-The first case has 60 seconds left before its capture deadline. Its next check is the risk boundary at 12:10:30 UTC. The second has exactly 30 seconds left and enters the risk window. The third has exceeded the deadline and will be checked again at 12:10:45. The inbox contains the second and third cases. The example numbers and reviewer are synthetic.
+At the fixture time (12:10 UTC) the capture step is on track for the first case, at risk for the second, and breached for the third. The inbox contains the latter two. The first escalation check is the issuance risk boundary, six minutes after initiation. The three next checks are 12:15:00, 12:14:30, and 12:12:00 UTC respectively. This example uses a fixed clock for a single replay.
 
 ## Mapper → Analyst
 
@@ -22,7 +22,8 @@ The first case has 60 seconds left before its capture deadline. Its next check i
 - `node_info` defines each destination node, its preceding milestone, and a Node API identifier, in path order. S1 comes from intake. An escalation rule spans two milestones. The customer rule always spans S1 to the goal. Each status adapter identifies inapplicable branches from source evidence.
 - Each rule has `p50_s` from the Mapper or an explicit `approved_sla_s` from the reviewer. The approved override takes precedence. A positive P50 can serve as the SLA when the reviewer approves the version as supplied. A missing or zero P50 needs a positive override. The Analyst consumes these values.
 - `risk_window_s` is the reviewer’s lead time before a deadline. At the risk boundary an open rule becomes **SLA Breach Risk**. At the deadline it becomes **SLA Breached** if the milestone is still pending. A milestone reached exactly at its deadline is on time. Earlier open rules are **On Track**. Across rules, breach takes precedence over risk. Each rule retains its scope and owner.
-- `next_deadline_s` sets the approved interval to recheck an already breached rule. The timer takes the earliest future risk boundary, deadline, or breached-rule recheck across all applicable rules. Revisiting a case never changes the original deadline.
+- Only escalation spans supply `next_deadline_s`. Each span nominates its risk boundary, deadline, or (once overdue) next recheck. The earliest applicable span wins. The `next_check` object records its timestamp, escalation ID, destination node ID and reason. Node and customer SLAs contribute to classification at each assessment. An earlier intermediate deadline can first be detected at the next escalation check.
+- Publish at least one escalation span. If evidence has yet to establish an anchor, the Analyst uses the first applicable span’s cadence. After the last reached escalation, it follows the case at that span’s cadence until the goal is verified. Older exports may still contain intermediate `next_deadline_s` and `probe_retry_s` values, which do not drive the scheduler.
 - `owner` is one of `Doer Agent`, `Doer + Human Ticket`, or `Human Ticket`. The Supervisor receives the owner for each applicable rule. Its assignment policy still governs actual actions.
 
 ## Status adapter and scheduled checks
@@ -35,17 +36,31 @@ Supply S1 instances as an array of `case_ref` (a stable salted pseudonym for thi
 
 Provide one binding per Node API in the approved export. The adapter receives `?case_ref=...` and returns `case_ref`, `node_id`, `observed_at`, `state` (`pending`, `reached`, or `not_applicable`), and the original `reached_at` for a reached milestone. The adapter owns the source-specific lookup and branch logic. Register only status reads whose side effects have been checked. HTTPS redirects are disabled. The optional bearer token comes from the named environment variable.
 
-Invoke the following command periodically for each active or still-pinned version. A restarted worker picks up due instances from the same database. New S1 instances enter through `assess`.
+### Start proactive monitoring
+
+Start one long-running Analyst worker per approved journey version. Supply a persistent SQLite path and an intake JSON file containing eligible S1 instances. The worker assesses new cases automatically, including ones subsequently added to that file. Update the file by atomic replacement. Alternatively, omit `--cases` if an S1 intake process already enrolls cases via `assess`.
 
 ```sh
-python3 -m analyst_agent.monitor recheck --db "$db" --config "$approved_export" --bindings "$status_bindings"
+python3 -m analyst_agent.monitor watch --db "$db" --config "$approved_export" \
+  --bindings "$status_bindings" --cases "$s1_intake"
 ```
 
-Missing, stale, contradictory, or uncorrelated evidence records an evidence gap and schedules `probe_retry_s`. The prior consistent milestones are preserved. A verified goal ends the timer and records any observed late completion using source occurrence time. The goal can close a run even if an intermediate milestone is missing. Store the live database outside the checkout. Fixture and live runs use separate databases.
+Run this foreground command under the deployment's process manager for continuous availability. It uses the current UTC time, wakes at the earliest scheduled escalation, and checks for newly enrolled cases at least every `--poll-seconds` while idle (default 5). After restart it processes overdue cases from the same database. Cases with a verified final node have no next check. A one-shot `recheck` command is also available for operators.
+
+The scheduler reads the latest committed generation from `history` for each case and pinned version. Each probe cycle appends one assessment with its actual `checked_at`, classification (when evidence supports one), and next escalation check. Evidence gaps preserve the last verified milestones and follow the escalation schedule. The worker reassesses open cases with legacy timers once to establish the new schedule. Earlier history remains available. For a case’s timeline, use a bound case reference and journey name:
+
+```sql
+SELECT generation, checked_at, classification, node_id, escalation_node_id, next_check_at
+FROM assessment_history
+WHERE journey = :journey AND case_ref = :case_ref
+ORDER BY generation;
+```
+
+Store the live database outside the checkout. Fixture and live runs use separate databases.
 
 ## Analyst → Supervisor
 
-The Supervisor reads `python3 -m analyst_agent.monitor inbox --db "$db"` as **JSON Lines**, one current actionable case per line. The schema is `analyst.monitor.v1`. Each packet includes the stable `case_id`, `revision`, environment mode, journey/version, reviewer, case pseudonym, classification, source observations, original timestamps, applicable rules with SLA/owner/due time, and `next_check_at`. The first rule is the highest severity, then earliest due. `kind` distinguishes node, escalation, and customer clocks.
+The Supervisor reads `python3 -m analyst_agent.monitor inbox --db "$db"` as **JSON Lines**, one current actionable case per line. The schema is `analyst.monitor.v1`. Each packet includes the stable `case_id`, `revision`, environment mode, journey/version, reviewer, case pseudonym, classification, source observations, original timestamps, applicable rules with SLA/owner/due time, and `next_check_at`. Use `journey_name`, `version` and the top-level `node_id` to look up recovery capabilities in the Mapper. This is the destination node of the actionable rule identified by `trigger_rule_id`. For example, an overdue capture can send `node_id=captured` while the timer for `issuance_escalation` points to `issued`. The first rule is the highest severity, then earliest due. `kind` distinguishes node, escalation, and customer clocks.
 
 Persist the Supervisor task with `case_id` as its key and apply each revision idempotently. Then acknowledge that revision:
 

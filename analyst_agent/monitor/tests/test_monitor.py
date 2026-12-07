@@ -1,4 +1,7 @@
 import copy
+from contextlib import redirect_stdout
+from io import StringIO
+from unittest.mock import patch
 import json
 from datetime import timedelta
 from pathlib import Path
@@ -6,7 +9,7 @@ import tempfile
 import unittest
 
 from analyst_agent.monitor import store
-from analyst_agent.monitor.__main__ import assess
+from analyst_agent.monitor.__main__ import assess, watch
 from analyst_agent.monitor.policy import BREACH, RISK, TRACK, Policy, instant, stamp
 from analyst_agent.monitor.probes import NodeAPIs
 
@@ -42,7 +45,7 @@ class MonitorTest(unittest.TestCase):
     def test_boundaries_delivery_and_restart(self):
         early = self.assess_at(89)
         self.assertEqual(early["classification"], TRACK)
-        self.assertEqual(early["next_check_at"], stamp(self.start + timedelta(seconds=90)))
+        self.assertEqual(early["next_check_at"], stamp(self.start + timedelta(seconds=360)))
         self.assertEqual(list(store.inbox(self.db)), [])
         risk = self.assess_at(90)
         self.assertEqual(risk["classification"], RISK)
@@ -52,7 +55,7 @@ class MonitorTest(unittest.TestCase):
         overdue = self.assess_at(120)
         self.assertEqual(overdue["classification"], BREACH)
         self.assertEqual(overdue["case_id"], risk["case_id"])
-        self.assertEqual(overdue["next_check_at"], stamp(self.start + timedelta(seconds=165)))
+        self.assertEqual(overdue["next_check_at"], stamp(self.start + timedelta(seconds=360)))
         with self.assertRaises(ValueError):
             store.acknowledge(self.db, risk["case_id"], risk["revision"])
         other = store.connect(self.path, "fixture")
@@ -88,7 +91,7 @@ class MonitorTest(unittest.TestCase):
         self.stale = True
         gap = self.assess_at(127)
         self.assertEqual(gap["state"], "evidence_gap")
-        self.assertEqual(gap["next_check_at"], stamp(self.start + timedelta(seconds=157)))
+        self.assertEqual(gap["next_check_at"], stamp(self.start + timedelta(seconds=360)))
         self.assertEqual(list(store.inbox(self.db)), [])
         self.stale = False
         resumed = self.assess_at(157)
@@ -111,3 +114,73 @@ class MonitorTest(unittest.TestCase):
         self.policy = Policy(self.config)
         with self.assertRaises(ValueError):
             self.assess_at(125)
+
+
+    def test_timer_and_recovery_lookup_use_distinct_nodes(self):
+        result = self.assess_at(120)
+        packet, = store.inbox(self.db)
+        self.assertEqual(packet["node_id"], "captured")
+        self.assertEqual(packet["trigger_rule_id"], "captured")
+        self.assertEqual(result["next_check"]["escalation_node_id"], "issuance_escalation")
+        self.assertEqual(result["next_check"]["node_id"], "issued")
+        for rule in packet["deadlines"]:
+            self.assertEqual("next_deadline_s" in rule, rule["kind"] == "escalation")
+
+    def test_scheduler_uses_only_current_history_including_legacy_timers(self):
+        self.assess_at(90)
+        self.assess_at(420)
+        self.db.execute("UPDATE runs SET next_check_at=NULL")
+        self.assertFalse(store.scheduled(self.db, self.policy,
+                                        due_at=stamp(self.start + timedelta(seconds=500))))
+        self.assertEqual(store.scheduled(self.db, self.policy)["wake_at"],
+                         stamp(self.start + timedelta(seconds=540)))
+        self.db.execute("UPDATE history SET result=json_remove(result,'$.next_check') WHERE generation=2")
+        rows = store.scheduled(self.db, self.policy, due_at=stamp(self.start + timedelta(seconds=421)))
+        self.assertEqual([r["generation"] for r in rows], [2])
+
+    def test_worker_follows_one_instance_to_goal_without_manual_rechecks(self):
+        now = self.start
+        # Isolate escalation classification while testing the timer loop.
+        self.config["node_info"][0]["approved_sla_s"] = 900
+        self.policy = Policy(self.config)
+        manifest = Path(self.temp.name) / "intake.json"
+        manifest.write_text("[]")
+        def clock():
+            return now
+        def probe(key, ref):
+            node = self.policy.goal if key == "issue_status" else "captured"
+            reached = node == "issued" and (now-self.start).total_seconds() >= 540
+            return dict(case_ref=ref, node_id=node, state="reached" if reached else "pending",
+                        observed_at=stamp(now), reached_at=stamp(now) if reached else None)
+        def sleep(delay):
+            nonlocal now
+            self.assertGreater(delay, 0)
+            if manifest.stat().st_size == 2:
+                manifest.write_text(json.dumps([dict(case_ref=self.ref, started_at=stamp(self.start))]))
+            elif now >= self.start + timedelta(seconds=540):
+                raise KeyboardInterrupt()
+            now += timedelta(seconds=delay)
+        with patch("analyst_agent.monitor.__main__.time.sleep", side_effect=sleep), redirect_stdout(StringIO()):
+            with self.assertRaises(KeyboardInterrupt):
+                watch(self.db, self.policy, probe, clock, manifest, 10)
+        history = [json.loads(r[0]) for r in self.db.execute("SELECT result FROM history ORDER BY generation")]
+        self.assertEqual([r["classification"] for r in history], [TRACK, RISK, BREACH, None])
+        self.assertEqual([r["checked_at"] for r in history],
+                         [stamp(self.start + timedelta(seconds=t)) for t in (10,360,420,540)])
+        self.assertEqual(history[1]["case_id"], history[2]["case_id"])
+        self.assertEqual(history[2]["node_id"], "issued")
+        self.assertEqual(history[-1]["state"], "fulfilled")
+        self.assertIsNone(store.scheduled(self.db, self.policy))
+
+    def test_schedule_moves_to_next_escalation_when_anchor_reached(self):
+        first = dict(self.config["escalation_nodes"][0], id="capture_checkpoint",
+                     to_node="captured", approved_sla_s=240, risk_window_s=60)
+        second = dict(self.config["escalation_nodes"][0], from_node="captured")
+        self.config["escalation_nodes"] = [first, second]
+        self.policy = Policy(self.config)
+        initial = self.assess_at(0)
+        self.assertEqual(initial["next_check"]["escalation_node_id"], "capture_checkpoint")
+        self.reached["captured"] = 150
+        next_stage = self.assess_at(180)
+        self.assertEqual(next_stage["next_check"]["escalation_node_id"], second["id"])
+        self.assertEqual(next_stage["next_check_at"], stamp(self.start + timedelta(seconds=510)))

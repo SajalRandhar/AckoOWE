@@ -21,6 +21,16 @@ CREATE TABLE IF NOT EXISTS history (
     journey TEXT, case_ref TEXT, generation INTEGER, result TEXT NOT NULL,
     PRIMARY KEY(journey,case_ref,generation)
 );
+CREATE VIEW IF NOT EXISTS assessment_history AS
+SELECT journey, case_ref, generation,
+       json_extract(result, '$.version') AS version,
+       json_extract(result, '$.checked_at') AS checked_at,
+       json_extract(result, '$.classification') AS classification,
+       json_extract(result, '$.classified_at') AS classified_at,
+       json_extract(result, '$.node_id') AS node_id,
+       json_extract(result, '$.next_check_at') AS next_check_at,
+       json_extract(result, '$.next_check.escalation_node_id') AS escalation_node_id
+FROM history;
 CREATE TABLE IF NOT EXISTS supervisor_ack (
     case_id TEXT, revision INTEGER, PRIMARY KEY(case_id, revision)
 );
@@ -51,10 +61,31 @@ def read_run(db, journey, ref):
     return db.execute("SELECT * FROM runs WHERE journey=? AND case_ref=?", (journey, ref)).fetchone()
 
 
+def scheduled(db, policy, *, due_at=None):
+    """Read only the newest committed history entry for each pinned instance."""
+    sql = """SELECT r.case_ref, r.started_at, h.generation,
+                    CASE WHEN h.escalation_node_id IS NULL THEN h.checked_at
+                         ELSE h.next_check_at END AS wake_at
+             FROM assessment_history h JOIN runs r USING (journey, case_ref, generation)
+             WHERE r.journey=? AND r.version=? AND h.next_check_at IS NOT NULL"""
+    params = [policy.journey, policy.version]
+    if due_at is not None:
+        sql += " AND wake_at<=?"
+        params.append(due_at)
+    sql += " ORDER BY wake_at,r.case_ref"
+    if due_at is None:
+        return db.execute(sql + " LIMIT 1", params).fetchone()
+    return db.execute(sql, params).fetchall()
+
+
+class ConcurrentAssessment(ValueError):
+    """Another worker committed this generation first."""
+
+
 def save(db, result, prior):
     journey, ref = result["journey_name"], result["case_ref"]
     active = result["classification"] in (BREACH, RISK)
-    signature = json.dumps([result["classification"], result["state"],
+    signature = json.dumps([result["node_id"], result["classification"], result["state"],
                             [(r["rule_id"], r["label"], r["due_at"])
                              for r in result["deadlines"] if r["label"] in (BREACH, RISK)]])
     with db:
@@ -62,7 +93,7 @@ def save(db, result, prior):
         current = read_run(db, journey, ref)
         generation = prior["generation"] if prior else 0
         if (current["generation"] if current else 0) != generation:
-            raise ValueError("concurrent assessment committed first; retry")
+            raise ConcurrentAssessment("concurrent assessment committed first; retry")
         case_id = prior["case_id"] if prior else None
         if active and not case_id:
             case_id = "case_" + uuid4().hex
@@ -90,7 +121,7 @@ def inbox(db):
                          ORDER BY next_check_at, case_id""")
     for row in rows:
         result = json.loads(row[0])
-        if result["classification"] in (BREACH, RISK):
+        if result["classification"] in (BREACH, RISK) and result.get("node_id"):
             yield result
 
 

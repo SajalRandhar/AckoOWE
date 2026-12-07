@@ -1,6 +1,6 @@
 {
   "journey_name": "example_issuance",
-  "version": "demo_v1",
+  "version": "demo_v2",
   "activate": true,
   "fixture_only": true,
   "approval": {
@@ -10,7 +10,6 @@
   "start_node": "initiated",
   "goal_node": "issued",
   "max_evidence_age_s": 60,
-  "probe_retry_s": 30,
   "node_info": [
     {
       "node_id": "captured",
@@ -19,7 +18,6 @@
       "p50_s": 90,
       "approved_sla_s": 120,
       "risk_window_s": 30,
-      "next_deadline_s": 45,
       "owner": "Human Ticket"
     },
     {
@@ -28,7 +26,6 @@
       "node_api": "issue_status",
       "p50_s": 300,
       "risk_window_s": 60,
-      "next_deadline_s": 90,
       "owner": "Doer Agent"
     }
   ],
@@ -47,7 +44,6 @@
   "customer_sla": {
     "approved_sla_s": 600,
     "risk_window_s": 120,
-    "next_deadline_s": 60,
     "owner": "Human Ticket"
   }
 }

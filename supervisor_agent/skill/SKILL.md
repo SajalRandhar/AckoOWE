@@ -56,7 +56,9 @@ using the documented inbox command. Accept the `analyst.monitor.v1` schema.
 Fixture records are for draft review. Keep the supplied case ID and revision,
 node versus customer deadline, actionable owner, evidence, and next check.
 For Doer + Human Ticket, retain both responsibilities on the same case.
-Persist the accepted revision before acknowledgement and consult current case
+Look up any recovery binding in the Mapper using the packet’s journey, version,
+and top-level `node_id`. The `next_check.escalation_node_id` identifies the
+Analyst timer. Persist the accepted revision before acknowledgement and consult current case
 state before dispatch. Recovery bindings come directly from the approved map.
 Use the file-based steps below for retrospective Analyst runs.
 

@@ -1,13 +1,15 @@
 """Run from the repository root with python3 -m analyst_agent.monitor."""
 import argparse
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 import hashlib
 import json
 import sqlite3
 import sys
+import time
+from pathlib import Path
 
 from . import store
-from .policy import Policy, instant, stamp
+from .policy import BREACH, RISK, Policy, instant, stamp
 from .probes import NodeAPIs, ProbeError, case_ref, observation
 
 
@@ -16,12 +18,14 @@ def read_json(path):
         return json.load(stream)
 
 
-def assess(db, policy, instance, probe, clock):
+def assess(db, policy, instance, probe, clock, *, expected_generation=None):
     ref = case_ref(instance["case_ref"])
     start = instant(instance["started_at"])
     prior = store.read_run(db, policy.journey, ref)
     if prior and (prior["version"] != policy.version or prior["started_at"] != stamp(start)):
         raise ValueError("instance is pinned to another start time or policy version")
+    if expected_generation is not None and expected_generation != (prior["generation"] if prior else 0):
+        raise store.ConcurrentAssessment("case already checked by another worker")
     previous = json.loads(prior["latest"]) if prior else {}
     if previous.get("state") in ("fulfilled", "fulfilled_late"):
         return previous
@@ -61,35 +65,99 @@ def assess(db, policy, instance, probe, clock):
     state = "monitoring"
     if not gaps:
         try:
-            label, next_check, deadlines, missed = policy.evaluate(
+            label, deadlines, missed = policy.evaluate(
                 {key: instant(val) for key, val in milestones.items()}, skipped, now)
         except ValueError:
             gaps["ordering"] = "conflicting milestone order"
     if gaps:
         label, state = None, "evidence_gap"
-        next_check = stamp(now + timedelta(seconds=policy.retry))
+        skipped = set(previous.get("skipped_nodes", []))
         # Preserve the last consistent set for follow-up on a conflicting read.
         milestones = previous.get("milestones", {policy.start: stamp(start)})
     elif policy.goal in milestones:
         label = None
         state = "fulfilled_late" if "customer" in missed else "fulfilled"
+    schedule = policy.next_check({key: instant(val) for key, val in milestones.items()}, skipped, now)
+    trigger = deadlines[0] if label in (RISK, BREACH) else None
     result = dict(schema_version="analyst.monitor.v1", journey_name=policy.journey,
                   version=policy.version, approval=policy.approval, case_ref=ref, started_at=stamp(start),
-                  checked_at=stamp(now), classification=label, state=state, deadlines=deadlines,
+                  checked_at=stamp(now), classified_at=stamp(now) if label else None,
+                  classification=label, state=state, deadlines=deadlines,
+                  node_id=trigger["to_node"] if trigger else None,
+                  trigger_rule_id=trigger["rule_id"] if trigger else None,
                   evidence=evidence, milestones=milestones, evidence_gaps=gaps,
-                  completed_late_rules=missed, next_check_at=next_check)
+                  completed_late_rules=missed, skipped_nodes=sorted(skipped), next_check=schedule,
+                  next_check_at=schedule["at"] if schedule else None)
     return store.save(db, result, prior)
+
+
+def process_cases(db, policy, cases, probe, clock, *, new_only=False):
+    failed = False
+    for item in cases:
+        try:
+            expected = item["generation"] if "generation" in item.keys() else None
+            if new_only:
+                ref = case_ref(item["case_ref"])
+                existing = store.read_run(db, policy.journey, ref)
+                if existing:
+                    if (existing["version"] != policy.version or
+                            existing["started_at"] != stamp(instant(item["started_at"]))):
+                        raise ValueError("intake conflicts with a pinned instance")
+                    continue
+                expected = 0
+            result = assess(db, policy, item, probe, clock, expected_generation=expected)
+            print(json.dumps(result), flush=True)
+        except store.ConcurrentAssessment:
+            continue
+        except (ValueError, KeyError, TypeError, AttributeError) as exc:
+            failed = True
+            print(f"Instance rejected: {exc}", file=sys.stderr, flush=True)
+    return failed
+
+
+def intake(path):
+    cases = read_json(path)
+    if not isinstance(cases, list):
+        raise ValueError("expected a list of S1 instances")
+    return cases
+
+
+def watch(db, policy, probe, clock, manifest, poll_seconds):
+    """Follow a journey until shutdown, even when there are no cases yet."""
+    seen_manifest = None
+    while True:
+        # A temporary intake error must not block checks for known cases.
+        try:
+            if manifest:
+                info = Path(manifest).stat()
+                revision = (info.st_ino, info.st_mtime_ns, info.st_size)
+                if revision != seen_manifest:
+                    failed = process_cases(db, policy, intake(manifest), probe, clock, new_only=True)
+                    if not failed:
+                        seen_manifest = revision
+        except (OSError, ValueError) as exc:
+            print(f"Intake unavailable: {exc}", file=sys.stderr, flush=True)
+        due = store.scheduled(db, policy, due_at=stamp(clock()))
+        failed = process_cases(db, policy, due, probe, clock)
+        upcoming = store.scheduled(db, policy)
+        delay = poll_seconds
+        if upcoming and not failed:
+            delay = min(delay, max(0, (instant(upcoming["wake_at"]) - clock()).total_seconds()))
+        time.sleep(delay)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     cmds = parser.add_subparsers(dest="cmd", required=True)
-    for command in ("assess", "recheck"):
+    for command in ("assess", "recheck", "watch"):
         sub = cmds.add_parser(command)
         sub.add_argument("--db", required=True)
         sub.add_argument("--config", required=True)
-        if command == "assess":
-            sub.add_argument("--cases", required=True)
+        if command in ("assess", "watch"):
+            sub.add_argument("--cases", required=command == "assess")
+        if command == "watch":
+            sub.add_argument("--poll-seconds", type=int, default=5,
+                             help="maximum idle delay before checking for new intake")
         group = sub.add_mutually_exclusive_group(required=True)
         group.add_argument("--bindings")
         group.add_argument("--fixtures")
@@ -102,7 +170,6 @@ def main():
             sub.add_argument("--revision", type=int, required=True)
     args = parser.parse_args()
     if args.cmd in ("inbox", "ack"):
-        from pathlib import Path
         db = store.connect(Path(args.db).resolve().as_uri() + "?mode=rw")
         if args.cmd == "ack":
             store.acknowledge(db, args.case_id, args.revision)
@@ -117,39 +184,36 @@ def main():
         parser.error("example policy requires --fixtures")
     if args.at and mode != "fixture":
         parser.error("--at requires --fixtures")
+    if args.cmd == "watch" and (args.at or args.poll_seconds < 1):
+        parser.error("watch needs an advancing clock and a positive polling interval")
     at = instant(args.at) if args.at else None
     def clock():
         return at or datetime.now(timezone.utc)
 
     bindings = None
     if args.fixtures:
-        samples = read_json(args.fixtures)
         def probe(key, ref):
-            return samples[ref][key]
+            try:
+                return read_json(args.fixtures)[ref][key]
+            except (OSError, ValueError) as exc:
+                raise ProbeError("fixture observation unavailable") from exc
     else:
         bindings = read_json(args.bindings)
         probe = NodeAPIs(policy, bindings)
     digest = hashlib.sha256(json.dumps([config, bindings], sort_keys=True).encode()).hexdigest()
     db = store.connect(args.db, mode)
     store.pin(db, policy, digest)
-    if args.cmd == "assess":
-        cases = read_json(args.cases)
-        if not isinstance(cases, list):
-            raise ValueError("expected a list of S1 instances")
-    else:
-        cases = db.execute("""SELECT case_ref, started_at FROM runs
-                              WHERE journey=? AND version=? AND next_check_at<=?
-                              ORDER BY next_check_at""",
-                           (policy.journey, policy.version, stamp(clock()))).fetchall()
-    failed = False
-    for item in cases:
+    if args.cmd == "watch":
         try:
-            result = assess(db, policy, item, probe, clock)
-            print(json.dumps(result))
-        except (ValueError, KeyError, TypeError) as exc:
-            failed = True
-            print(f"Instance rejected: {exc}", file=sys.stderr)
-    return int(failed)
+            watch(db, policy, probe, clock, args.cases, args.poll_seconds)
+        except KeyboardInterrupt:
+            pass
+        finally:
+            db.close()
+        return 0
+    cases = (intake(args.cases) if args.cmd == "assess"
+             else store.scheduled(db, policy, due_at=stamp(clock())))
+    return int(process_cases(db, policy, cases, probe, clock))
 
 
 if __name__ == "__main__":
