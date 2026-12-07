@@ -1,0 +1,30 @@
+{
+  "connector_id": "postgres",
+  "kind": "postgresql",
+  "description": "read replica metadata/rows, scoped CDC; no direct writes",
+  "provisioning_status": "UNCONNECTED_TEMPLATE",
+  "allowed_environment": [
+    "sandbox"
+  ],
+  "default_mode": "read_only",
+  "minimum_approval_level": "L0",
+  "credential_source": "external enterprise secret manager, never skill files",
+  "policy_requirements": [
+    "SSO subject + portfolio ABAC",
+    "per-tool capability allowlist",
+    "rate, cost and row limits",
+    "audit trace+source freshness",
+    "purpose-bound data minimization"
+  ],
+  "write_actions": "disabled_by_default",
+  "healthcheck": "manual connector-owner verification required",
+  "runtime_authorization_required": true,
+  "approval_level_interpretation": "legacy autonomy mode; never substitutes for action risk or IAM",
+  "source_of_truth": "connector template only; validate authoritative read per operation",
+  "network_enabled": false,
+  "write_capabilities": [],
+  "prohibited_implicit_capabilities": [
+    "financial_state_write",
+    "production_mutation"
+  ]
+}

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Owe Test Generation"
+  short_description: "OWE proposes code or rule change and needs robust regression coverage."
+  default_prompt: "Use $owe-test-generation to oWE proposes code or rule change and needs robust regression coverage."

@@ -1,0 +1,1 @@
+-- BLOCKED REVIEW SCAFFOLD: do not export or hash customer identifiers until authorized joins and a privacy-reviewed cohort query exist.

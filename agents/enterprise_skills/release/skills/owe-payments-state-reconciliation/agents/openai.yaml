@@ -1,0 +1,4 @@
+interface:
+  display_name: "Owe Payments State Reconciliation"
+  short_description: "Gateway success, capture, order and fulfillment appear inconsistent."
+  default_prompt: "Use $owe-payments-state-reconciliation to gateway success, capture, order and fulfillment appear inconsistent."

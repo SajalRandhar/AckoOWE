@@ -1,0 +1,4 @@
+interface:
+  display_name: "Browser User Journey Tester"
+  short_description: "Generate and run browser-based end-to-end tests for OWE personas, permissio"
+  default_prompt: "Apply owe-browser-user-journey-tester to the current authorized investigation and return evidence-backed artifacts."

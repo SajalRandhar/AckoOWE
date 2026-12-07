@@ -1,0 +1,4 @@
+interface:
+  display_name: "Owe Outcome Monitor"
+  short_description: "After PR, action or repair, measure whether underlying customer obligation recovered."
+  default_prompt: "Use $owe-outcome-monitor to after PR, action or repair, measure whether underlying customer obligation recovered."

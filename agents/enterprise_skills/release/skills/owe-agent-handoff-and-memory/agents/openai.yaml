@@ -1,0 +1,4 @@
+interface:
+  display_name: "Agent Handoff And Memory"
+  short_description: "Define typed agent handoffs, checkpoints, scoped memory and resume semantic"
+  default_prompt: "Apply owe-agent-handoff-and-memory to the current authorized investigation and return evidence-backed artifacts."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Agent Evaluation And Release"
+  short_description: "Qualify OWE agents before rollout using task outcomes, adversarial evaluati"
+  default_prompt: "Apply owe-agent-evaluation-and-release to the current authorized investigation and return evidence-backed artifacts."

@@ -1,0 +1,17 @@
+{
+  "policy_id": "payment-missing-issuance-recovery",
+  "version": "1.0.0",
+  "owner": "payments-ops",
+  "actions": [
+    "jira.create_issue",
+    "github.open_pull_request"
+  ],
+  "scope": {
+    "lob": "motor",
+    "environment": "sandbox",
+    "taxonomy": "payment.captured_issuance_pending"
+  },
+  "approval_level": "L2",
+  "kill_switch": true,
+  "notes": "Production merge/payment effects are never implied; owner approval and real connector implementation required."
+}

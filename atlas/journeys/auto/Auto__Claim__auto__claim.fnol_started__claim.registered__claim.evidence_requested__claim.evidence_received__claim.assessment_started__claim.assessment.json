@@ -1,0 +1,50 @@
+{
+  "lob": "auto",
+  "journey": "Auto Claim (auto): claim.fnol_started \u2192 claim.registered \u2192 claim.evidence_requested \u2192 claim.evidence_received \u2192 claim.assessment_started \u2192 claim.assessment_completed \u2192 claim.decision_made \u2192 claim.repair_or_settlement_started \u2192 claim.settled_or_repaired \u2192 claim.closed",
+  "states": {
+    "claim.fnol_started": {
+      "status": "gap",
+      "sources": []
+    },
+    "claim.registered": {
+      "status": "gap",
+      "sources": []
+    },
+    "claim.evidence_requested": {
+      "status": "gap",
+      "sources": []
+    },
+    "claim.evidence_received": {
+      "status": "gap",
+      "sources": []
+    },
+    "claim.assessment_started": {
+      "status": "gap",
+      "sources": []
+    },
+    "claim.assessment_completed": {
+      "status": "gap",
+      "sources": []
+    },
+    "claim.decision_made": {
+      "status": "gap",
+      "sources": []
+    },
+    "claim.repair_or_settlement_started": {
+      "status": "gap",
+      "sources": []
+    },
+    "claim.settled_or_repaired": {
+      "status": "gap",
+      "sources": []
+    },
+    "claim.closed": {
+      "status": "gap",
+      "sources": []
+    }
+  },
+  "cases": [
+    "c261207-2b15c4"
+  ],
+  "updated": "2026-12-07T12:36:36Z"
+}

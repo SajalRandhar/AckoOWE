@@ -1,0 +1,4 @@
+interface:
+  display_name: "Owe Incident Commander"
+  short_description: "A major payment or service issue needs cross-team coordination."
+  default_prompt: "Use $owe-incident-commander to a major payment or service issue needs cross-team coordination."

@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "id": "table:payinservice_silver.order_details_flat",
+  "kind": "table",
+  "ref": "payinservice_silver.order_details_flat",
+  "title": "order details flat",
+  "description": "one row per order",
+  "lob": [],
+  "tags": [
+    "knowledge-pack",
+    "payments"
+  ],
+  "layer": null,
+  "status": "candidate",
+  "proves": [],
+  "facts": {
+    "partition_column": "updated_on",
+    "row_count": 28821710,
+    "grain": "one row per order",
+    "key_columns": [
+      "id",
+      "client_reference_id",
+      "ekey",
+      "context_policy_number",
+      "customer_id"
+    ],
+    "trust": "system_of_record"
+  },
+  "usage": {},
+  "caveats": [],
+  "owners": [],
+  "comments": [],
+  "provenance": {
+    "first_seen": "2026-12-06T13:08:39Z",
+    "last_verified": "2026-12-06T13:08:39Z",
+    "verified_by": "knowledge pack 2026-12-05",
+    "cases": [],
+    "evidence": [
+      {
+        "what": "knowledge pack 2026-12-05",
+        "source_id": "payin.order",
+        "at": "2026-12-06T13:08:39Z",
+        "case": null
+      }
+    ]
+  },
+  "ttl_days": 7,
+  "history": [
+    {
+      "at": "2026-12-06T13:08:39Z",
+      "by": "knowledge pack 2026-12-05",
+      "change": "facts.partition_column, facts.row_count, facts.grain, facts.key_columns, facts.trust, status\u2192candidate, description, tags"
+    }
+  ]
+}

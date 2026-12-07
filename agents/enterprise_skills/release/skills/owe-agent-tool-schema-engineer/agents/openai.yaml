@@ -1,0 +1,4 @@
+interface:
+  display_name: "Agent Tool Schema Engineer"
+  short_description: "Design secure typed tool interfaces for agent access to Git, Jira, GBQ, Mon"
+  default_prompt: "Apply owe-agent-tool-schema-engineer to the current authorized investigation and return evidence-backed artifacts."

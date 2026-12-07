@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "id": "table:Stage.ackore_policy_refund",
+  "kind": "table",
+  "ref": "Stage.ackore_policy_refund",
+  "title": "ackore policy refund",
+  "description": "one row per policy refund",
+  "lob": [],
+  "tags": [
+    "knowledge-pack",
+    "policy"
+  ],
+  "layer": null,
+  "status": "candidate",
+  "proves": [],
+  "facts": {
+    "grain": "one row per policy refund",
+    "observations": [
+      "Refund record is not settlement; use payin refund.arn for settlement proof."
+    ],
+    "trust": "candidate"
+  },
+  "usage": {},
+  "caveats": [],
+  "owners": [],
+  "comments": [],
+  "provenance": {
+    "first_seen": "2026-12-06T13:08:39Z",
+    "last_verified": "2026-12-06T13:08:39Z",
+    "verified_by": "knowledge pack 2026-12-05",
+    "cases": [],
+    "evidence": [
+      {
+        "what": "knowledge pack 2026-12-05",
+        "source_id": "policy.ackore_policy_refund",
+        "at": "2026-12-06T13:08:39Z",
+        "case": null
+      }
+    ]
+  },
+  "ttl_days": 7,
+  "history": [
+    {
+      "at": "2026-12-06T13:08:39Z",
+      "by": "knowledge pack 2026-12-05",
+      "change": "facts.grain, facts.observations, facts.trust, status\u2192candidate, description, tags"
+    }
+  ]
+}

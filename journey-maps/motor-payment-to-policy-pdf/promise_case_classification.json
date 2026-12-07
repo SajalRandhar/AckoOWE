@@ -1,0 +1,22 @@
+[
+  {
+    "case_hash": "5978f32ec362969fd1153ff7e93a4a4b4cf02d39938a451880e3b6f859c9fe79",
+    "promise_outcome": "synthetic_policy_issued_pdf_delivery_unobserved",
+    "measurement_note": "Synthetic local fixture only; not a production outcome classification."
+  },
+  {
+    "case_hash": "434d191dd04e7fc0a1e2449333f35be284561cf9d69171e339cd5ce408f7d7ad",
+    "promise_outcome": "synthetic_payment_captured_policy_unissued",
+    "measurement_note": "Synthetic local fixture only; not a production outcome classification."
+  },
+  {
+    "case_hash": "1792ffa509a2f27880fa111a791cf65e1ffdb14e124ed047624a7a0b37bc34f8",
+    "promise_outcome": "synthetic_policy_document_accessible",
+    "measurement_note": "Synthetic local fixture only; not a production outcome classification."
+  },
+  {
+    "case_hash": "5ea957824bb5d65b60093f059b95801b47a482368acc0ce1a8c53567faab2824",
+    "promise_outcome": "synthetic_payment_failed",
+    "measurement_note": "Synthetic local fixture only; not a production outcome classification."
+  }
+]

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Owe Resolution Planner"
+  short_description: "Investigation needs a permitted next step rather than a dashboard suggestion."
+  default_prompt: "Use $owe-resolution-planner to investigation needs a permitted next step rather than a dashboard suggestion."

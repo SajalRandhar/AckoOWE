@@ -1,0 +1,4 @@
+interface:
+  display_name: "Executable Statechart"
+  short_description: "Compile reverse-engineered journey evidence into valid statecharts with gua"
+  default_prompt: "Apply owe-executable-statechart to the current authorized investigation and return evidence-backed artifacts."

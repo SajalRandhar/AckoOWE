@@ -1,0 +1,4 @@
+interface:
+  display_name: "Owe Ui Event Mapper"
+  short_description: "Connect Segment, Amplitude or frontend events to real user intent."
+  default_prompt: "Use $owe-ui-event-mapper to connect Segment, Amplitude or frontend events to real user intent."

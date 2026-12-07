@@ -1,0 +1,4 @@
+interface:
+  display_name: "Owe Pdf Evidence Pack"
+  short_description: "PM, on-call or leadership requests portable incident and investigation report."
+  default_prompt: "Use $owe-pdf-evidence-pack to pM, on-call or leadership requests portable incident and investigation report."

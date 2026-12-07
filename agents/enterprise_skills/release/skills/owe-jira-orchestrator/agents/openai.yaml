@@ -1,0 +1,4 @@
+interface:
+  display_name: "Owe Jira Orchestrator"
+  short_description: "A technical or operations issue needs accountable, deduplicated Jira work."
+  default_prompt: "Use $owe-jira-orchestrator to a technical or operations issue needs accountable, deduplicated Jira work."

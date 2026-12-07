@@ -1,0 +1,60 @@
+[
+  {
+    "id": "rejects-unpartitioned",
+    "expect": {
+      "plan_without_partition": "refused"
+    }
+  },
+  {
+    "id": "rejects-pii-column",
+    "expect": {
+      "column": "email",
+      "result": "refused"
+    }
+  },
+  {
+    "id": "binds-document-sent",
+    "expect": {
+      "state": "document.sent",
+      "code_mined": "service/status_api.py",
+      "table": "storm-wall-185017.mongo_sureos_silver.communication_history",
+      "catalog_best": "comms.sureos"
+    }
+  },
+  {
+    "id": "github-first-no-catalog-guessing",
+    "expect": {
+      "unlinked_state": "quote.started",
+      "result": "gap"
+    }
+  },
+  {
+    "id": "v2-refuses-pii-profile",
+    "expect": {
+      "tool": "warehouse_profile_column",
+      "column": "pan",
+      "result": "denied"
+    }
+  },
+  {
+    "id": "v2-reuses-atlas",
+    "expect": {
+      "second_case_origins": "atlas or cache >= 2",
+      "bytes_saved": "> 0"
+    }
+  },
+  {
+    "id": "v2-enforces-grants",
+    "expect": {
+      "grant_missing": "warehouse.usage",
+      "result": "denied and ledgered"
+    }
+  },
+  {
+    "id": "v2-handoff-to-mapping",
+    "expect": {
+      "handoff.for_module": "journey-mapping",
+      "ledger_kind": "sources"
+    }
+  }
+]

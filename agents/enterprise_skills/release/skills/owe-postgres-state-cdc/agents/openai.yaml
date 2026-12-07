@@ -1,0 +1,4 @@
+interface:
+  display_name: "Owe Postgres State Cdc"
+  short_description: "PostgreSQL operational records need state transitions and lineage."
+  default_prompt: "Use $owe-postgres-state-cdc to postgreSQL operational records need state transitions and lineage."

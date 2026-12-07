@@ -1,0 +1,4 @@
+interface:
+  display_name: "Owe Obligation Inference"
+  short_description: "Infer candidate customer commitments from existing journeys without PM setup."
+  default_prompt: "Use $owe-obligation-inference to infer candidate customer commitments from existing journeys without PM setup."

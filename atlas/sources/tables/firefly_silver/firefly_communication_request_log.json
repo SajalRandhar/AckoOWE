@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "id": "table:firefly_silver.firefly_communication_request_log",
+  "kind": "table",
+  "ref": "firefly_silver.firefly_communication_request_log",
+  "title": "firefly communication request log",
+  "description": "one row per claims communication request",
+  "lob": [],
+  "tags": [
+    "claims",
+    "knowledge-pack"
+  ],
+  "layer": null,
+  "status": "candidate",
+  "proves": [],
+  "facts": {
+    "partition_column": "updated_at",
+    "row_count": 35454990,
+    "grain": "one row per claims communication request",
+    "trust": "system_of_record"
+  },
+  "usage": {},
+  "caveats": [],
+  "owners": [],
+  "comments": [],
+  "provenance": {
+    "first_seen": "2026-12-06T13:08:39Z",
+    "last_verified": "2026-12-06T13:08:39Z",
+    "verified_by": "knowledge pack 2026-12-05",
+    "cases": [],
+    "evidence": [
+      {
+        "what": "knowledge pack 2026-12-05",
+        "source_id": "claims.comms_log",
+        "at": "2026-12-06T13:08:39Z",
+        "case": null
+      }
+    ]
+  },
+  "ttl_days": 7,
+  "history": [
+    {
+      "at": "2026-12-06T13:08:39Z",
+      "by": "knowledge pack 2026-12-05",
+      "change": "facts.partition_column, facts.row_count, facts.grain, facts.trust, status\u2192candidate, description, tags"
+    }
+  ]
+}

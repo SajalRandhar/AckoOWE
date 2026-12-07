@@ -1,0 +1,141 @@
+[
+ {
+  "id": "republish_issuance_request",
+  "state": "payment.captured",
+  "executor": "doer",
+  "title": "Re-request policy issuance",
+  "topic": "policy.issue_requested",
+  "guards": [
+   "payment.captured is proven by the PayIn ledger",
+   "no policy.issued exists for the proposal",
+   "idempotency key = proposal:action:attempt"
+  ],
+  "why": "issue_policy() is idempotent per proposal (it checks policy_store.exists), so re-sending the command cannot create a second policy.",
+  "default_tier": "autonomous"
+ },
+ {
+  "id": "retry_pdf_generation",
+  "state": "policy.issued",
+  "executor": "doer",
+  "title": "Retry policy PDF generation",
+  "topic": "document.generate_requested",
+  "doer_retry_after_fix": true,
+  "guards": [
+   "policy.issued is proven by the Policy DB",
+   "no document.generated exists",
+   "idempotency key = proposal:action:attempt"
+  ],
+  "why": "PDF generation writes only to the document store and is safe to repeat.",
+  "default_tier": "autonomous"
+ },
+ {
+  "id": "retry_send",
+  "state": "document.generated",
+  "executor": "doer",
+  "title": "Re-send policy email",
+  "topic": "document.send_requested",
+  "guards": [
+   "document.generated is proven by the Document service",
+   "no document.sent exists"
+  ],
+  "why": "Sending is deduplicated by the comms provider per proposal.",
+  "default_tier": "assisted"
+ },
+ {
+  "id": "chase_delivery_receipt",
+  "state": "document.sent",
+  "executor": "human",
+  "team": "Customer Experience",
+  "title": "Chase delivery receipt",
+  "steps": [
+   "Check the comms provider for the message",
+   "Confirm the customer's email",
+   "Resend from Policy Admin"
+  ],
+  "resolution": {
+   "topic": "document.send_requested"
+  },
+  "default_tier": "restricted"
+ },
+ {
+  "id": "reconcile_payment",
+  "state": "payment.initiated",
+  "executor": "human",
+  "team": "Payments Operations",
+  "title": "Reconcile payment with the gateway",
+  "steps": [
+   "Look up the order in the Juspay dashboard",
+   "If captured, trigger the capture webhook again"
+  ],
+  "resolution": {},
+  "default_tier": "restricted"
+ },
+ {
+  "id": "review_kyc_and_issue",
+  "state": "policy.issuance_blocked",
+  "executor": "human",
+  "team": "Policy Operations",
+  "title": "Review KYC and issue policy",
+  "steps": [
+   "Open the proposal in Policy Admin",
+   "Match the RC owner name with the KYC record",
+   "Mark KYC verified — OWE re-requests issuance"
+  ],
+  "resolution": {
+   "set": {
+    "kyc_status": "verified"
+   },
+   "topic": "policy.issue_requested"
+  },
+  "default_tier": "restricted"
+ },
+ {
+  "id": "confirm_email_and_resend",
+  "state": "document.bounced",
+  "executor": "human",
+  "team": "Customer Experience",
+  "title": "Confirm email and resend PDF",
+  "steps": [
+   "Call the customer on the registered number",
+   "Update the email address",
+   "Resend — OWE re-sends the policy PDF"
+  ],
+  "resolution": {
+   "set": {
+    "email_ok": true
+   },
+   "topic": "document.send_requested"
+  },
+  "default_tier": "restricted"
+ },
+ {
+  "id": "initiate_refund",
+  "state": "(on request)",
+  "executor": "human",
+  "team": "Payments Operations",
+  "default_tier": "restricted",
+  "title": "Initiate refund",
+  "steps": [
+   "Confirm the customer wants a refund instead of the policy",
+   "Initiate refund in PayIn for the full captured amount",
+   "Attach settlement reference — OWE closes only on settlement evidence"
+  ],
+  "resolution": {}
+ },
+ {
+  "id": "escalated_recovery",
+  "state": "*",
+  "executor": "human",
+  "title": "Automated recovery failed — recover manually",
+  "steps": [
+   "Read the Doer receipts and the Analyst hypothesis",
+   "Recover the customer in the owning system",
+   "Mark done — OWE waits for source evidence"
+  ],
+  "resolution": {
+   "topic": "$retry"
+  },
+  "doer_retry_after_fix": true,
+  "default_tier": "restricted"
+ }
+]

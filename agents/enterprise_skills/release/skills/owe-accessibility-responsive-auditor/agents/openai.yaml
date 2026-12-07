@@ -1,0 +1,4 @@
+interface:
+  display_name: "Accessibility Responsive Auditor"
+  short_description: "Evaluate generated OWE screens against WCAG 2.2 AA, keyboard navigation and"
+  default_prompt: "Apply owe-accessibility-responsive-auditor to the current authorized investigation and return evidence-backed artifacts."

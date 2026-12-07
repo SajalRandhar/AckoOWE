@@ -1,0 +1,1 @@
+-- BLOCKED REVIEW SCAFFOLD: aggregate replay is intentionally not executable until source fields, cohort window, and state semantics are approved and validated. No warehouse job was submitted.

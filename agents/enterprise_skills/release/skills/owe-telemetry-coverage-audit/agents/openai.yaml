@@ -1,0 +1,4 @@
+interface:
+  display_name: "Owe Telemetry Coverage Audit"
+  short_description: "A journey seems broken but instrumentation may be missing."
+  default_prompt: "Use $owe-telemetry-coverage-audit to a journey seems broken but instrumentation may be missing."

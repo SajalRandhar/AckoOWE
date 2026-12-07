@@ -1,0 +1,4 @@
+interface:
+  display_name: "Agentic Execution Map"
+  short_description: "Create agentic workflow diagrams showing routing, specialist skills, tools,"
+  default_prompt: "Apply owe-agentic-execution-map to the current authorized investigation and return evidence-backed artifacts."

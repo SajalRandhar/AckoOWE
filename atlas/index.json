@@ -1,0 +1,1670 @@
+{
+ "generated": "2026-12-07T13:46:31Z",
+ "count": 31,
+ "entries": [
+  {
+   "id": "code:kyc-service/src/kyc/service.py",
+   "kind": "code",
+   "ref": "kyc-service/src/kyc/service.py",
+   "title": "py",
+   "description": "Demo KYC callback writer; confirms SUCCESS means complete and emits kyc.verified.",
+   "status": "candidate",
+   "tags": [
+    "code",
+    "kyc"
+   ],
+   "lob": [
+    "auto",
+    "health"
+   ],
+   "layer": null,
+   "proves": [
+    {
+     "state": "kyc.decided",
+     "how": "on_provider_callback sets VERIFICATION_PENDING on timeout, SUCCESS and publishes kyc.verified when match_score >= 0.8 and documents_ok, PARTIAL_SUCCESS when score matches but documents are not ok, else FAILED. Writes table kyc_request.",
+     "confidence": 0.85
+    },
+    {
+     "state": "kyc.verified",
+     "how": "on_provider_callback sets status SUCCESS and publish('kyc.verified', reference_id) only when match_score >= 0.8 and documents_ok. PARTIAL_SUCCESS is match without documents and does not publish.",
+     "confidence": 0.86
+    },
+    {
+     "state": "kyc.approved",
+     "how": "on_provider_callback sets SUCCESS and publish('kyc.verified') only if match_score >= 0.8 and documents_ok (lines 21-23). PARTIAL_SUCCESS at line 25 is not complete.",
+     "confidence": 0.7
+    }
+   ],
+   "facts": {},
+   "caveats": [
+    "Bundled demo repo (OWE_DEMO=1), not a GitHub production checkout. GitHub connector is off.",
+    "Demo local clone only. Does not define what reference_id points to.",
+    "Demo/bundled service. Does not set REJECTED or any manual_review status.",
+    "Does not name a health issuance worker.",
+    "Does not show an auto-specific KYC path.",
+    "No health product branch in this file."
+   ],
+   "comments": 0,
+   "freshness": {
+    "age_days": 0.1,
+    "fresh": true,
+    "ttl_days": 30
+   },
+   "cases": 3
+  },
+  {
+   "id": "event:sg_auto_buy_prod.autobuy_kyc_status",
+   "kind": "event",
+   "ref": "sg_auto_buy_prod.autobuy_kyc_status",
+   "title": "autobuy kyc status",
+   "description": "",
+   "status": "observed",
+   "tags": [],
+   "lob": [],
+   "layer": "frontend-events",
+   "proves": [],
+   "facts": {
+    "daily_volume_avg": 10662
+   },
+   "caveats": [],
+   "comments": 0,
+   "freshness": {
+    "age_days": 0.0,
+    "fresh": true,
+    "ttl_days": 3
+   },
+   "cases": 2
+  },
+  {
+   "id": "event:sg_central_payment_acko_prod.payment_initiated",
+   "kind": "event",
+   "ref": "sg_central_payment_acko_prod.payment_initiated",
+   "title": "payment initiated",
+   "description": "",
+   "status": "observed",
+   "tags": [],
+   "lob": [],
+   "layer": "frontend-events",
+   "proves": [],
+   "facts": {
+    "daily_volume_avg": 2100
+   },
+   "caveats": [],
+   "comments": 0,
+   "freshness": {
+    "age_days": 0.3,
+    "fresh": true,
+    "ttl_days": 3
+   },
+   "cases": 1
+  },
+  {
+   "id": "event:sg_central_payment_acko_prod.payment_success",
+   "kind": "event",
+   "ref": "sg_central_payment_acko_prod.payment_success",
+   "title": "payment success",
+   "description": "Central Segment payment_success; not health-scoped and not joinable to a proposal.",
+   "status": "candidate",
+   "tags": [
+    "payment",
+    "segment"
+   ],
+   "lob": [
+    "auto",
+    "health"
+   ],
+   "layer": "frontend-events",
+   "proves": [
+    {
+     "state": "payment.captured",
+     "how": "Event row exists. Schema stub has id/status/timestamps only; no lob or order_id. Volume stable (~2100/day, no drop through 2026-12-05).",
+     "confidence": 0.32
+    }
+   ],
+   "facts": {
+    "daily_volume_avg": 2100
+   },
+   "caveats": [
+    "Amplitude and Segment tracking plan are not configured.",
+    "Do not advance the state machine on this event.",
+    "No proposal_id or order_id in the described schema.",
+    "Not health-retail specific.",
+    "Not proven health-retail-only.",
+    "Not system of record.",
+    "Same stub schema on payment_initiated and payment_failed.",
+    "Schema stub; do not assume proposal_id."
+   ],
+   "comments": 0,
+   "freshness": {
+    "age_days": 0.1,
+    "fresh": true,
+    "ttl_days": 3
+   },
+   "cases": 3
+  },
+  {
+   "id": "event:sg_health_retail_acko_prod_ios.tap_upload_kyc_document",
+   "kind": "event",
+   "ref": "sg_health_retail_acko_prod_ios.tap_upload_kyc_document",
+   "title": "tap upload kyc document",
+   "description": "iOS health retail document-upload tap; volume dropped after 2026-12-04.",
+   "status": "candidate",
+   "tags": [
+    "document",
+    "health",
+    "ios",
+    "kyc",
+    "segment"
+   ],
+   "lob": [
+    "auto",
+    "health"
+   ],
+   "layer": "frontend-events",
+   "proves": [
+    {
+     "state": "kyc.initiated",
+     "how": "Event row exists for an iOS document-upload tap. Not a backend initiation. Last full day 2026-12-05 was 992 vs 12-day mean 1995 (~50% drop from 2026-12-04).",
+     "confidence": 0.28
+    },
+    {
+     "state": "document.sent",
+     "how": "event fired",
+     "confidence": 0.4
+    },
+    {
+     "state": "document.delivered",
+     "how": "event fired",
+     "confidence": 0.4
+    }
+   ],
+   "facts": {
+    "daily_volume_avg": 1918
+   },
+   "caveats": [
+    "Do not advance the state machine on this event.",
+    "Schema stub has no proposal_id.",
+    "Schema stub; no proposal_id.",
+    "Tap is not KYC initiated and not manual review.",
+    "Tap is not manual review and not KYC initiated.",
+    "iOS only; no Android or web health KYC event found."
+   ],
+   "comments": 0,
+   "freshness": {
+    "age_days": 0.0,
+    "fresh": true,
+    "ttl_days": 3
+   },
+   "cases": 3
+  },
+  {
+   "id": "table:Stage.ackore_policy",
+   "kind": "table",
+   "ref": "Stage.ackore_policy",
+   "title": "ackore policy",
+   "description": "one row per policy",
+   "status": "candidate",
+   "tags": [
+    "knowledge-pack",
+    "policy"
+   ],
+   "lob": [],
+   "layer": null,
+   "proves": [
+    {
+     "state": "policy.issued",
+     "how": "issued_on present with policy_number",
+     "confidence": 0.8
+    }
+   ],
+   "facts": {
+    "time_columns": [
+     "issued_on"
+    ],
+    "key_columns": [
+     "policy_number",
+     "payment_id",
+     "refund_id"
+    ]
+   },
+   "caveats": [],
+   "comments": 0,
+   "freshness": {
+    "age_days": 1.0,
+    "fresh": true,
+    "ttl_days": 7
+   },
+   "cases": 0
+  },
+  {
+   "id": "table:Stage.ackore_policy_refund",
+   "kind": "table",
+   "ref": "Stage.ackore_policy_refund",
+   "title": "ackore policy refund",
+   "description": "one row per policy refund",
+   "status": "candidate",
+   "tags": [
+    "knowledge-pack",
+    "policy"
+   ],
+   "lob": [],
+   "layer": null,
+   "proves": [],
+   "facts": {},
+   "caveats": [],
+   "comments": 0,
+   "freshness": {
+    "age_days": 1.0,
+    "fresh": true,
+    "ttl_days": 7
+   },
+   "cases": 0
+  },
+  {
+   "id": "table:Stage.ackore_proposal",
+   "kind": "table",
+   "ref": "Stage.ackore_proposal",
+   "title": "ackore proposal",
+   "description": "one row per proposal",
+   "status": "candidate",
+   "tags": [
+    "knowledge-pack",
+    "policy"
+   ],
+   "lob": [],
+   "layer": "bronze",
+   "proves": [],
+   "facts": {
+    "partition_column": "_PARTITIONTIME",
+    "time_columns": [
+     "created_at",
+     "updated_at"
+    ],
+    "key_columns": [
+     "id"
+    ]
+   },
+   "caveats": [],
+   "comments": 0,
+   "freshness": {
+    "age_days": 0.3,
+    "fresh": true,
+    "ttl_days": 7
+   },
+   "cases": 2
+  },
+  {
+   "id": "table:Stage.payinservice_payment",
+   "kind": "table",
+   "ref": "Stage.payinservice_payment",
+   "title": "payinservice payment",
+   "description": "",
+   "status": "candidate",
+   "tags": [
+    "knowledge-pack",
+    "payments"
+   ],
+   "lob": [],
+   "layer": null,
+   "proves": [],
+   "facts": {},
+   "caveats": [],
+   "comments": 0,
+   "freshness": {
+    "age_days": 1.0,
+    "fresh": true,
+    "ttl_days": 7
+   },
+   "cases": 0
+  },
+  {
+   "id": "table:auto_ackore_silver.policy",
+   "kind": "table",
+   "ref": "auto_ackore_silver.policy",
+   "title": "policy",
+   "description": "Auto ackore silver policy; ISSUED plus issued_on is in-force cover.",
+   "status": "candidate",
+   "tags": [
+    "auto",
+    "issuance",
+    "policy"
+   ],
+   "lob": [
+    "auto"
+   ],
+   "layer": "silver",
+   "proves": [
+    {
+     "state": "policy.issued",
+     "how": "policy_status = 'ISSUED' and issued_on is not null (partition ingested_date). policy_status = 'PENDING_ISSUANCE' means a policy row exists but cover is not issued.",
+     "confidence": 0.82
+    }
+   ],
+   "facts": {
+    "partition_column": "ingested_date",
+    "row_count": 30500000,
+    "last_modified": "2026-12-06 05:40:12",
+    "status_values": {
+     "policy_status": [
+      {
+       "value": "ISSUED",
+       "n": 118220
+      },
+      {
+       "value": "PENDING_ISSUANCE",
+       "n": 2211
+      },
+      {
+       "value": "CANCELLED",
+       "n": 1802
+      }
+     ]
+    },
+    "time_columns": [
+     "issued_on",
+     "start_date",
+     "updated_at",
+     "ingested_date"
+    ],
+    "key_columns": [
+     "policy_id",
+     "policy_number",
+     "proposal_id",
+     "order_id"
+    ],
+    "latest_event": "2026-12-06 11:02:44"
+   },
+   "caveats": [
+    "Also joinable on order_id to payinservice_silver.payment_flat.",
+    "Freshness probe returned the same 7-day row count as payment_flat (412330); treat the 2026-12-06 timestamp as liveness, not volume.",
+    "ISSUED meaning is from warehouse vocabulary, not issuance code. GitHub is not configured and no policy repo was in the local clone.",
+    "Stage.ackore_policy is bronze lineage only, not proof."
+   ],
+   "comments": 0,
+   "freshness": {
+    "age_days": 0.0,
+    "fresh": true,
+    "ttl_days": 7
+   },
+   "cases": 4
+  },
+  {
+   "id": "table:central_gold.fact_kyc_request",
+   "kind": "table",
+   "ref": "central_gold.fact_kyc_request",
+   "title": "fact kyc request",
+   "description": "",
+   "status": "observed",
+   "tags": [],
+   "lob": [],
+   "layer": "gold",
+   "proves": [],
+   "facts": {
+    "partition_column": "_PARTITIONTIME",
+    "row_count": 8796856,
+    "last_modified": "2026-12-06 05:40:12",
+    "status_values": {
+     "status": [
+      {
+       "value": "CHARGED",
+       "n": 182330
+      },
+      {
+       "value": "PENDING_VBV",
+       "n": 22301
+      },
+      {
+       "value": "AUTHORIZATION_FAILED",
+       "n": 9120
+      },
+      {
+       "value": "AUTO_REFUNDED",
+       "n": 1220
+      }
+     ]
+    },
+    "time_columns": [
+     "created_at",
+     "updated_at"
+    ],
+    "key_columns": [
+     "id"
+    ]
+   },
+   "caveats": [],
+   "comments": 0,
+   "freshness": {
+    "age_days": 0.1,
+    "fresh": true,
+    "ttl_days": 7
+   },
+   "cases": 2
+  },
+  {
+   "id": "table:central_kyc_prod_silver.ckyc_details",
+   "kind": "table",
+   "ref": "central_kyc_prod_silver.ckyc_details",
+   "title": "ckyc details",
+   "description": "",
+   "status": "observed",
+   "tags": [],
+   "lob": [],
+   "layer": "silver",
+   "proves": [],
+   "facts": {
+    "partition_column": "_PARTITIONTIME",
+    "row_count": 5200000,
+    "last_modified": "2026-12-06 05:40:12",
+    "status_values": {
+     "status": [
+      {
+       "value": "CHARGED",
+       "n": 182330
+      },
+      {
+       "value": "PENDING_VBV",
+       "n": 22301
+      },
+      {
+       "value": "AUTHORIZATION_FAILED",
+       "n": 9120
+      },
+      {
+       "value": "AUTO_REFUNDED",
+       "n": 1220
+      }
+     ]
+    },
+    "time_columns": [
+     "created_at",
+     "updated_at"
+    ],
+    "key_columns": [
+     "id"
+    ]
+   },
+   "caveats": [],
+   "comments": 0,
+   "freshness": {
+    "age_days": 0.1,
+    "fresh": true,
+    "ttl_days": 7
+   },
+   "cases": 2
+  },
+  {
+   "id": "table:central_kyc_prod_silver.kyc_history",
+   "kind": "table",
+   "ref": "central_kyc_prod_silver.kyc_history",
+   "title": "kyc history",
+   "description": "",
+   "status": "observed",
+   "tags": [],
+   "lob": [],
+   "layer": "silver",
+   "proves": [],
+   "facts": {
+    "partition_column": "_PARTITIONTIME",
+    "row_count": 21000000,
+    "last_modified": "2026-12-06 05:40:12",
+    "status_values": {
+     "status": [
+      {
+       "value": "CHARGED",
+       "n": 182330
+      },
+      {
+       "value": "PENDING_VBV",
+       "n": 22301
+      },
+      {
+       "value": "AUTHORIZATION_FAILED",
+       "n": 9120
+      },
+      {
+       "value": "AUTO_REFUNDED",
+       "n": 1220
+      }
+     ]
+    },
+    "time_columns": [
+     "created_at",
+     "updated_at"
+    ],
+    "key_columns": [
+     "id"
+    ]
+   },
+   "caveats": [],
+   "comments": 0,
+   "freshness": {
+    "age_days": 0.1,
+    "fresh": true,
+    "ttl_days": 7
+   },
+   "cases": 2
+  },
+  {
+   "id": "table:central_kyc_prod_silver.kyc_request",
+   "kind": "table",
+   "ref": "central_kyc_prod_silver.kyc_request",
+   "title": "kyc request",
+   "description": "",
+   "status": "observed",
+   "tags": [],
+   "lob": [],
+   "layer": "silver",
+   "proves": [],
+   "facts": {
+    "partition_column": "_PARTITIONTIME",
+    "row_count": 8136698,
+    "last_modified": "2026-12-06 05:40:12",
+    "time_columns": [
+     "created_at",
+     "updated_at"
+    ],
+    "key_columns": [
+     "id"
+    ]
+   },
+   "caveats": [],
+   "comments": 0,
+   "freshness": {
+    "age_days": 1.0,
+    "fresh": true,
+    "ttl_days": 7
+   },
+   "cases": 1
+  },
+  {
+   "id": "table:central_kyc_prod_silver.kyc_request_flat",
+   "kind": "table",
+   "ref": "central_kyc_prod_silver.kyc_request_flat",
+   "title": "kyc request flat",
+   "description": "KYC complete only when kyc_request_flat.status = SUCCESS.",
+   "status": "candidate",
+   "tags": [
+    "auto",
+    "decision",
+    "health",
+    "kyc",
+    "proposal",
+    "silver"
+   ],
+   "lob": [
+    "auto",
+    "health"
+   ],
+   "layer": "silver",
+   "proves": [
+    {
+     "state": "kyc.decided",
+     "how": "status = 'REJECTED' AND kyc_purpose = 'PROPOSAL'. Time column updated_on. Enum comment says ops rejected after manual review. 7-day volume 235. The provider callback in kyc-service does not set REJECTED.",
+     "confidence": 0.6
+    },
+    {
+     "state": "kyc.verified",
+     "how": "status = 'SUCCESS' and kyc_purpose = 'PROPOSAL' on updated_on (partition updated_on). PARTIAL_SUCCESS is not verified.",
+     "confidence": 0.74
+    },
+    {
+     "state": "kyc.initiated",
+     "how": "status = 'INITIATED' (code: customer redirected to the provider). CREATED means the request exists but KYC has not started. Time column updated_on; partition updated_on. kyc_purpose = 'PROPOSAL' excludes endorsements but is not a LOB.",
+     "confidence": 0.7
+    },
+    {
+     "state": "kyc.approved",
+     "how": "status = 'SUCCESS' on updated_on. Code sets SUCCESS only when match_score >= 0.8 and documents_ok, then publishes kyc.verified on reference_id. PARTIAL_SUCCESS is identity matched with document pending and is NOT complete. REJECTED is an ops rejection, not approval.",
+     "confidence": 0.76
+    }
+   ],
+   "facts": {
+    "partition_column": "updated_on",
+    "row_count": 8136698,
+    "last_modified": "2026-12-06 05:40:12",
+    "status_values": {
+     "status": [
+      {
+       "value": "SUCCESS",
+       "n": 50608
+      },
+      {
+       "value": "PARTIAL_SUCCESS",
+       "n": 6358
+      },
+      {
+       "value": "FAILED",
+       "n": 4657
+      },
+      {
+       "value": "CREATED",
+       "n": 4461
+      },
+      {
+       "value": "INITIATED",
+       "n": 4222
+      },
+      {
+       "value": "REJECTED",
+       "n": 235
+      },
+      {
+       "value": "VERIFICATION_PENDING",
+       "n": 2
+      }
+     ],
+     "kyc_purpose": [
+      {
+       "value": "PROPOSAL",
+       "n": 61102
+      },
+      {
+       "value": "ENDORSEMENT",
+       "n": 9440
+      }
+     ],
+     "created_for": [
+      {
+       "value": "UNKNOWN",
+       "n": 1
+      }
+     ],
+     "tenant_id": [
+      {
+       "value": "UNKNOWN",
+       "n": 1
+      }
+     ],
+     "config_id": [
+      {
+       "value": "UNKNOWN",
+       "n": 1
+      }
+     ]
+    },
+    "time_columns": [
+     "updated_on",
+     "created_on"
+    ],
+    "key_columns": [
+     "tenant_id",
+     "document_group_id",
+     "id",
+     "config_id",
+     "kyc_id",
+     "user_id",
+     "reference_id",
+     "combine_id"
+    ],
+    "latest_event": "2026-12-06 11:02:44"
+   },
+   "caveats": [
+    "7-day counts: INITIATED 4222, CREATED 4461, SUCCESS 50608.",
+    "Cannot scope to health retail.",
+    "Code writes central_kyc_prod.kyc_request; this silver flat is the analytical copy.",
+    "Customers already in SUCCESS/REJECTED/FAILED are not in this predicate even if they started KYC.",
+    "Demo code writes central_kyc_prod.kyc_request; silver flat is the queryable copy.",
+    "Do not treat PARTIAL_SUCCESS or VERIFICATION_PENDING as approved.",
+    "Does not prove a manual-review queue row existed before rejection.",
+    "FAILED (4657/7d) is provider match failure, not ops approved/rejected.",
+    "Gold fact_kyc_request status profile returned Juspay-like values (CHARGED/PENDING_VBV) and must not be used.",
+    "Live as of 2026-12-06 11:02:44 (412330 rows/7d), but that freshness figure matched other tables exactly.",
+    "No Segment kyc_approved or kyc.verified event table was found.",
+    "No health/LOB column proven. tenant_id and created_for profiles returned UNKNOWN.",
+    "No tenant, config, or lob value identifies health retail (profiles were UNKNOWN).",
+    "Not scoped to health retail.",
+    "Not scoped to health.",
+    "PARTIAL_SUCCESS (6358/7d) is document-pending and not a decision.",
+    "Writer of REJECTED is not in the bundled kyc-service callback.",
+    "created_on is STRING; use updated_on for time.",
+    "kyc_history status vocabulary was payment-like (CHARGED, PENDING_VBV) and must not be used to reconstruct prior KYC states.",
+    "kyc_purpose is PROPOSAL vs ENDORSEMENT, not LOB, so auto cannot be filtered here.",
+    "reference_id is the code join key but is not proven equal to a health proposal_id.",
+    "reference_id is the only business key, and code does not say it equals proposal_id or order_id.",
+    "user_id exists but auto_ackore_silver.policy has no user_id."
+   ],
+   "comments": 0,
+   "freshness": {
+    "age_days": 0.1,
+    "fresh": true,
+    "ttl_days": 7
+   },
+   "cases": 3
+  },
+  {
+   "id": "table:firefly_payment_manager_silver.firefly_ps_payment_flat",
+   "kind": "table",
+   "ref": "firefly_payment_manager_silver.firefly_ps_payment_flat",
+   "title": "firefly ps payment flat",
+   "description": "one row per claim payout",
+   "status": "candidate",
+   "tags": [
+    "claims",
+    "knowledge-pack"
+   ],
+   "lob": [],
+   "layer": "silver",
+   "proves": [
+    {
+     "state": "payout.requested",
+     "how": "row created",
+     "confidence": 0.8
+    },
+    {
+     "state": "payout.approved",
+     "how": "approval_status approved",
+     "confidence": 0.8
+    },
+    {
+     "state": "payout.settled",
+     "how": "utr present",
+     "confidence": 0.8
+    },
+    {
+     "state": "payout.failed",
+     "how": "payout_service_failure_reason present",
+     "confidence": 0.8
+    }
+   ],
+   "facts": {
+    "partition_column": "_PARTITIONTIME",
+    "row_count": 1165547,
+    "status_values": {
+     "payment_status": [
+      {
+       "value": "p",
+       "n": null
+      },
+      {
+       "value": "a",
+       "n": null
+      },
+      {
+       "value": "y",
+       "n": null
+      },
+      {
+       "value": "o",
+       "n": null
+      },
+      {
+       "value": "u",
+       "n": null
+      },
+      {
+       "value": "t",
+       "n": null
+      },
+      {
+       "value": " ",
+       "n": null
+      },
+      {
+       "value": "s",
+       "n": null
+      },
+      {
+       "value": "t",
+       "n": null
+      },
+      {
+       "value": "a",
+       "n": null
+      },
+      {
+       "value": "t",
+       "n": null
+      },
+      {
+       "value": "e",
+       "n": null
+      }
+     ],
+     "approval_status": [
+      {
+       "value": "m",
+       "n": null
+      },
+      {
+       "value": "a",
+       "n": null
+      },
+      {
+       "value": "k",
+       "n": null
+      },
+      {
+       "value": "e",
+       "n": null
+      },
+      {
+       "value": "r",
+       "n": null
+      },
+      {
+       "value": "-",
+       "n": null
+      },
+      {
+       "value": "c",
+       "n": null
+      },
+      {
+       "value": "h",
+       "n": null
+      },
+      {
+       "value": "e",
+       "n": null
+      },
+      {
+       "value": "c",
+       "n": null
+      },
+      {
+       "value": "k",
+       "n": null
+      },
+      {
+       "value": "e",
+       "n": null
+      },
+      {
+       "value": "r",
+       "n": null
+      },
+      {
+       "value": " ",
+       "n": null
+      },
+      {
+       "value": "s",
+       "n": null
+      },
+      {
+       "value": "t",
+       "n": null
+      },
+      {
+       "value": "a",
+       "n": null
+      },
+      {
+       "value": "t",
+       "n": null
+      },
+      {
+       "value": "e",
+       "n": null
+      }
+     ]
+    },
+    "time_columns": [
+     "created_at",
+     "updated_at"
+    ],
+    "key_columns": [
+     "id"
+    ]
+   },
+   "caveats": [],
+   "comments": 0,
+   "freshness": {
+    "age_days": 1.0,
+    "fresh": true,
+    "ttl_days": 7
+   },
+   "cases": 1
+  },
+  {
+   "id": "table:firefly_silver.claim_details_flat",
+   "kind": "table",
+   "ref": "firefly_silver.claim_details_flat",
+   "title": "claim details flat",
+   "description": "one row per claim",
+   "status": "candidate",
+   "tags": [
+    "claims",
+    "knowledge-pack"
+   ],
+   "lob": [],
+   "layer": null,
+   "proves": [],
+   "facts": {
+    "partition_column": "updated_at",
+    "row_count": 1055762
+   },
+   "caveats": [],
+   "comments": 0,
+   "freshness": {
+    "age_days": 1.0,
+    "fresh": true,
+    "ttl_days": 7
+   },
+   "cases": 0
+  },
+  {
+   "id": "table:firefly_silver.claim_metadata_flat_workflow_task_context_*",
+   "kind": "table",
+   "ref": "firefly_silver.claim_metadata_flat_workflow_task_context_*",
+   "title": "claim metadata flat workflow task context *",
+   "description": "one row per workflow task",
+   "status": "candidate",
+   "tags": [
+    "claims",
+    "knowledge-pack"
+   ],
+   "lob": [],
+   "layer": null,
+   "proves": [],
+   "facts": {
+    "partition_column": "root_updated_at"
+   },
+   "caveats": [],
+   "comments": 0,
+   "freshness": {
+    "age_days": 1.0,
+    "fresh": true,
+    "ttl_days": 7
+   },
+   "cases": 0
+  },
+  {
+   "id": "table:firefly_silver.claim_stages",
+   "kind": "table",
+   "ref": "firefly_silver.claim_stages",
+   "title": "claim stages",
+   "description": "one row per claim stage (stage, stage_no, status, is_completed, time_spent)",
+   "status": "candidate",
+   "tags": [
+    "claims",
+    "knowledge-pack"
+   ],
+   "lob": [],
+   "layer": null,
+   "proves": [],
+   "facts": {
+    "partition_column": "updated_date",
+    "row_count": 14755730,
+    "key_columns": [
+     "id",
+     "claim_id",
+     "claim_id_a",
+     "task_id",
+     "associated_id"
+    ]
+   },
+   "caveats": [],
+   "comments": 0,
+   "freshness": {
+    "age_days": 1.0,
+    "fresh": true,
+    "ttl_days": 7
+   },
+   "cases": 0
+  },
+  {
+   "id": "table:firefly_silver.escalation_details",
+   "kind": "table",
+   "ref": "firefly_silver.escalation_details",
+   "title": "escalation details",
+   "description": "",
+   "status": "candidate",
+   "tags": [
+    "claims",
+    "knowledge-pack"
+   ],
+   "lob": [],
+   "layer": null,
+   "proves": [],
+   "facts": {
+    "partition_column": "updated_at",
+    "row_count": 2476
+   },
+   "caveats": [],
+   "comments": 0,
+   "freshness": {
+    "age_days": 1.0,
+    "fresh": true,
+    "ttl_days": 7
+   },
+   "cases": 0
+  },
+  {
+   "id": "table:firefly_silver.firefly_communication_request_log",
+   "kind": "table",
+   "ref": "firefly_silver.firefly_communication_request_log",
+   "title": "firefly communication request log",
+   "description": "one row per claims communication request",
+   "status": "candidate",
+   "tags": [
+    "claims",
+    "knowledge-pack"
+   ],
+   "lob": [],
+   "layer": null,
+   "proves": [],
+   "facts": {
+    "partition_column": "updated_at",
+    "row_count": 35454990
+   },
+   "caveats": [],
+   "comments": 0,
+   "freshness": {
+    "age_days": 1.0,
+    "fresh": true,
+    "ttl_days": 7
+   },
+   "cases": 0
+  },
+  {
+   "id": "table:mongo_sureos_silver.communication_history",
+   "kind": "table",
+   "ref": "mongo_sureos_silver.communication_history",
+   "title": "communication history",
+   "description": "one row per outbound/inbound message with its latest status",
+   "status": "candidate",
+   "tags": [
+    "communications",
+    "knowledge-pack"
+   ],
+   "lob": [],
+   "layer": "silver",
+   "proves": [
+    {
+     "state": "document.sent",
+     "how": "SENT / SENT_TO_PROVIDER",
+     "confidence": 0.8
+    },
+    {
+     "state": "document.delivered",
+     "how": "DELIVERED / READ",
+     "confidence": 0.8
+    },
+    {
+     "state": "document.bounced",
+     "how": "NOT_DELIVERED / HARD_BOUNCE / SOFT_BOUNCE / COMPLAINT",
+     "confidence": 0.8
+    }
+   ],
+   "facts": {
+    "partition_column": "_PARTITIONTIME",
+    "row_count": 410000000,
+    "last_modified": "2026-12-06 05:40:12",
+    "status_values": {
+     "status": [
+      {
+       "value": "SENT_TO_PROVIDER",
+       "n": null
+      },
+      {
+       "value": "SENT",
+       "n": null
+      },
+      {
+       "value": "DELIVERED",
+       "n": null
+      },
+      {
+       "value": "READ",
+       "n": null
+      },
+      {
+       "value": "NOT_DELIVERED",
+       "n": null
+      },
+      {
+       "value": "HARD_BOUNCE",
+       "n": null
+      },
+      {
+       "value": "SOFT_BOUNCE",
+       "n": null
+      },
+      {
+       "value": "COMPLAINT",
+       "n": null
+      },
+      {
+       "value": "ANSWERED",
+       "n": null
+      },
+      {
+       "value": "NOT_ANSWERED",
+       "n": null
+      }
+     ],
+     "channel": [
+      {
+       "value": "WHATSAPP",
+       "n": null
+      },
+      {
+       "value": "SMS",
+       "n": null
+      },
+      {
+       "value": "EMAIL",
+       "n": null
+      },
+      {
+       "value": "PUSH_NOTIFICATION",
+       "n": null
+      },
+      {
+       "value": "CALL",
+       "n": null
+      },
+      {
+       "value": "AI_CALL",
+       "n": null
+      },
+      {
+       "value": "WEB_CHAT_SUMMARY",
+       "n": null
+      }
+     ]
+    },
+    "time_columns": [
+     "created_at",
+     "updated_at"
+    ],
+    "key_columns": [
+     "id"
+    ]
+   },
+   "caveats": [],
+   "comments": 0,
+   "freshness": {
+    "age_days": 0.3,
+    "fresh": true,
+    "ttl_days": 7
+   },
+   "cases": 1
+  },
+  {
+   "id": "table:payinservice_silver.audit_log_flat",
+   "kind": "table",
+   "ref": "payinservice_silver.audit_log_flat",
+   "title": "audit log flat",
+   "description": "one row per activity (append-only)",
+   "status": "candidate",
+   "tags": [
+    "knowledge-pack",
+    "payments"
+   ],
+   "lob": [],
+   "layer": "silver",
+   "proves": [
+    {
+     "state": "payment.initiated",
+     "how": "PaymentAttempted pending",
+     "confidence": 0.8
+    },
+    {
+     "state": "payment.captured",
+     "how": "PaymentAttempted success",
+     "confidence": 0.8
+    },
+    {
+     "state": "payment.failed",
+     "how": "PaymentAttempted failure",
+     "confidence": 0.8
+    },
+    {
+     "state": "payment.handed_to_lob",
+     "how": "PaymentCallbackSent (candidate issuance hand-off proof)",
+     "confidence": 0.8
+    },
+    {
+     "state": "refund.attempted",
+     "how": "RefundAttempted",
+     "confidence": 0.8
+    }
+   ],
+   "facts": {
+    "partition_column": "_PARTITIONTIME",
+    "row_count": 220000000,
+    "last_modified": "2026-12-06 05:40:12",
+    "time_columns": [
+     "created_at",
+     "updated_at"
+    ],
+    "key_columns": [
+     "id"
+    ]
+   },
+   "caveats": [],
+   "comments": 0,
+   "freshness": {
+    "age_days": 0.2,
+    "fresh": true,
+    "ttl_days": 7
+   },
+   "cases": 1
+  },
+  {
+   "id": "table:payinservice_silver.order_details_flat",
+   "kind": "table",
+   "ref": "payinservice_silver.order_details_flat",
+   "title": "order details flat",
+   "description": "one row per order",
+   "status": "candidate",
+   "tags": [
+    "knowledge-pack",
+    "payments"
+   ],
+   "lob": [],
+   "layer": null,
+   "proves": [],
+   "facts": {
+    "partition_column": "updated_on",
+    "row_count": 28821710,
+    "key_columns": [
+     "id",
+     "client_reference_id",
+     "ekey",
+     "context_policy_number",
+     "customer_id"
+    ]
+   },
+   "caveats": [],
+   "comments": 0,
+   "freshness": {
+    "age_days": 1.0,
+    "fresh": true,
+    "ttl_days": 7
+   },
+   "cases": 0
+  },
+  {
+   "id": "table:payinservice_silver.payment_flat",
+   "kind": "table",
+   "ref": "payinservice_silver.payment_flat",
+   "title": "payment flat",
+   "description": "Central payin silver; success means captured, but lob could not be profiled so health retail is not proven.",
+   "status": "candidate",
+   "tags": [
+    "auto",
+    "health",
+    "knowledge-pack",
+    "payin",
+    "payment",
+    "payments",
+    "silver",
+    "upi"
+   ],
+   "lob": [
+    "auto",
+    "health"
+   ],
+   "layer": "silver",
+   "proves": [
+    {
+     "state": "payment.initiated",
+     "how": "status='pending' with an attempt",
+     "confidence": 0.8
+    },
+    {
+     "state": "payment.failed",
+     "how": "status='failure' (ORDER_FAILED)",
+     "confidence": 0.8
+    },
+    {
+     "state": "payment.captured",
+     "how": "status = 'success' (profiled vocabulary pending/success/failure). Time column updated_at; partition ingested_date. webhook_status and gateway were not usable (gateway profile returned UNKNOWN).",
+     "confidence": 0.58
+    }
+   ],
+   "facts": {
+    "partition_column": "ingested_date",
+    "row_count": 64000000,
+    "last_modified": "2026-12-06 05:40:12",
+    "status_values": {
+     "status": [
+      {
+       "value": "pending",
+       "n": null
+      },
+      {
+       "value": "success",
+       "n": null
+      },
+      {
+       "value": "failure",
+       "n": null
+      }
+     ],
+     "webhook_status": [
+      {
+       "value": "ORDER_SUCCEEDED",
+       "n": null
+      },
+      {
+       "value": "ORDER_FAILED",
+       "n": null
+      },
+      {
+       "value": "TXN_CREATED",
+       "n": null
+      },
+      {
+       "value": "REFUND_INITIATED",
+       "n": null
+      },
+      {
+       "value": "payment.captured (razorpay)",
+       "n": null
+      },
+      {
+       "value": "paid",
+       "n": null
+      }
+     ],
+     "lob": [
+      {
+       "value": "UNKNOWN",
+       "n": 1
+      }
+     ],
+     "payment_method": [
+      {
+       "value": "UNKNOWN",
+       "n": 1
+      }
+     ],
+     "gateway": [
+      {
+       "value": "UNKNOWN",
+       "n": 1
+      }
+     ]
+    },
+    "time_columns": [
+     "created_at",
+     "updated_at",
+     "ingested_date"
+    ],
+    "key_columns": [
+     "payment_id",
+     "order_id"
+    ],
+    "latest_event": "2026-12-06 11:02:44"
+   },
+   "caveats": [
+    "Freshness figures matched the KYC freshness call exactly, so liveness is only weakly confirmed via last_modified 2026-12-06.",
+    "Freshness timestamp and 7-day row count matched other tables exactly (2026-12-06 11:02:44, 412330), which looks synthetic.",
+    "Health lob value not confirmed; lob profile was UNKNOWN.",
+    "Join key is order_id, not proposal_id; no proven link to kyc_request_flat.reference_id.",
+    "No payment service code in local clones; GitHub is not configured, so success is not code-confirmed.",
+    "No proposal_id on this table; join to auto_ackore_silver.policy is order_id.",
+    "Status profile served from Atlas with null counts, not a live 7-day distribution.",
+    "Status value counts were null in the Atlas profile.",
+    "lob profile returned only UNKNOWN n=1 from Atlas, so health retail cannot be filtered.",
+    "payment_method, gateway, and lob profiles returned only UNKNOWN, so this does not prove UPI, Juspay, Razorpay, or auto.",
+    "pg_response_payer_vpa is PII and was not sampled.",
+    "status and webhook vocabularies were served from Atlas with null counts, not a fresh value count.",
+    "webhook_status Atlas values are mixed gateway notes, not a clean enum; do not use payment.captured (razorpay) as a literal predicate."
+   ],
+   "comments": 0,
+   "freshness": {
+    "age_days": 0.0,
+    "fresh": true,
+    "ttl_days": 7
+   },
+   "cases": 4
+  },
+  {
+   "id": "table:payinservice_silver.refund",
+   "kind": "table",
+   "ref": "payinservice_silver.refund",
+   "title": "refund",
+   "description": "one row per refund",
+   "status": "candidate",
+   "tags": [
+    "knowledge-pack",
+    "payments"
+   ],
+   "lob": [],
+   "layer": null,
+   "proves": [
+    {
+     "state": "refund.initiated",
+     "how": "row exists",
+     "confidence": 0.8
+    },
+    {
+     "state": "refund.settled",
+     "how": "arn present",
+     "confidence": 0.8
+    }
+   ],
+   "facts": {
+    "partition_column": "updated_on",
+    "row_count": 501047,
+    "key_columns": [
+     "id",
+     "payment_id",
+     "parent_refund_id",
+     "pg_payment_id"
+    ]
+   },
+   "caveats": [],
+   "comments": 0,
+   "freshness": {
+    "age_days": 1.0,
+    "fresh": true,
+    "ttl_days": 7
+   },
+   "cases": 0
+  },
+  {
+   "id": "table:sg_auto_buy_prod.autobuy_kyc_status",
+   "kind": "table",
+   "ref": "sg_auto_buy_prod.autobuy_kyc_status",
+   "title": "autobuy kyc status",
+   "description": "",
+   "status": "observed",
+   "tags": [],
+   "lob": [],
+   "layer": "frontend-events",
+   "proves": [],
+   "facts": {
+    "partition_column": "_PARTITIONTIME",
+    "row_count": 2400000,
+    "last_modified": "2026-12-06 05:40:12",
+    "time_columns": [
+     "created_at",
+     "updated_at"
+    ],
+    "key_columns": [
+     "id"
+    ]
+   },
+   "caveats": [],
+   "comments": 0,
+   "freshness": {
+    "age_days": 0.3,
+    "fresh": true,
+    "ttl_days": 7
+   },
+   "cases": 1
+  },
+  {
+   "id": "table:sg_central_payment_acko_prod.payment_initiated",
+   "kind": "table",
+   "ref": "sg_central_payment_acko_prod.payment_initiated",
+   "title": "payment initiated",
+   "description": "",
+   "status": "observed",
+   "tags": [],
+   "lob": [],
+   "layer": "frontend-events",
+   "proves": [],
+   "facts": {
+    "partition_column": "_PARTITIONTIME",
+    "row_count": 9800000,
+    "last_modified": "2026-12-06 05:40:12",
+    "time_columns": [
+     "created_at",
+     "updated_at"
+    ],
+    "key_columns": [
+     "id"
+    ]
+   },
+   "caveats": [],
+   "comments": 0,
+   "freshness": {
+    "age_days": 0.3,
+    "fresh": true,
+    "ttl_days": 7
+   },
+   "cases": 1
+  },
+  {
+   "id": "table:sg_central_payment_acko_prod.payment_success",
+   "kind": "table",
+   "ref": "sg_central_payment_acko_prod.payment_success",
+   "title": "payment success",
+   "description": "",
+   "status": "observed",
+   "tags": [],
+   "lob": [],
+   "layer": "frontend-events",
+   "proves": [],
+   "facts": {
+    "partition_column": "_PARTITIONTIME",
+    "row_count": 8100000,
+    "last_modified": "2026-12-06 05:40:12",
+    "time_columns": [
+     "created_at",
+     "updated_at"
+    ],
+    "key_columns": [
+     "id"
+    ]
+   },
+   "caveats": [],
+   "comments": 0,
+   "freshness": {
+    "age_days": 1.0,
+    "fresh": true,
+    "ttl_days": 7
+   },
+   "cases": 1
+  },
+  {
+   "id": "table:sg_health_retail_acko_prod_ios.tap_upload_kyc_document",
+   "kind": "table",
+   "ref": "sg_health_retail_acko_prod_ios.tap_upload_kyc_document",
+   "title": "tap upload kyc document",
+   "description": "",
+   "status": "observed",
+   "tags": [],
+   "lob": [],
+   "layer": "frontend-events",
+   "proves": [],
+   "facts": {
+    "partition_column": "_PARTITIONTIME",
+    "row_count": 140000,
+    "last_modified": "2026-12-06 05:40:12",
+    "time_columns": [
+     "created_at",
+     "updated_at"
+    ],
+    "key_columns": [
+     "id"
+    ]
+   },
+   "caveats": [],
+   "comments": 0,
+   "freshness": {
+    "age_days": 1.0,
+    "fresh": true,
+    "ttl_days": 7
+   },
+   "cases": 1
+  },
+  {
+   "id": "table:stream_ingestion_prod_silver.acko_central_tpd_communication_history",
+   "kind": "table",
+   "ref": "stream_ingestion_prod_silver.acko_central_tpd_communication_history",
+   "title": "acko central tpd communication history",
+   "description": "one row per provider event (request_id unique per row)",
+   "status": "candidate",
+   "tags": [
+    "communications",
+    "knowledge-pack"
+   ],
+   "lob": [],
+   "layer": "silver",
+   "proves": [
+    {
+     "state": "document.sent",
+     "how": "Send",
+     "confidence": 0.8
+    },
+    {
+     "state": "document.delivered",
+     "how": "Delivery",
+     "confidence": 0.8
+    },
+    {
+     "state": "document.opened",
+     "how": "Open / Click (closest proof of customer access)",
+     "confidence": 0.8
+    },
+    {
+     "state": "document.bounced",
+     "how": "Bounce",
+     "confidence": 0.8
+    }
+   ],
+   "facts": {
+    "partition_column": "_PARTITIONTIME",
+    "row_count": 980000000,
+    "last_modified": "2026-12-06 05:40:12",
+    "status_values": {
+     "status": [
+      {
+       "value": "Send",
+       "n": null
+      },
+      {
+       "value": "Delivery",
+       "n": null
+      },
+      {
+       "value": "Open",
+       "n": null
+      },
+      {
+       "value": "Click",
+       "n": null
+      },
+      {
+       "value": "Bounce",
+       "n": null
+      }
+     ]
+    },
+    "time_columns": [
+     "created_at",
+     "updated_at"
+    ],
+    "key_columns": [
+     "id"
+    ]
+   },
+   "caveats": [],
+   "comments": 0,
+   "freshness": {
+    "age_days": 0.3,
+    "fresh": true,
+    "ttl_days": 7
+   },
+   "cases": 1
+  }
+ ]
+}

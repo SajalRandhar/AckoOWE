@@ -1,0 +1,4 @@
+interface:
+  display_name: "Agent Architecture Designer"
+  short_description: "Select single-agent, tool-specialist or graph orchestration topology approp"
+  default_prompt: "Apply owe-agent-architecture-designer to the current authorized investigation and return evidence-backed artifacts."

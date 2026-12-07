@@ -1,0 +1,4 @@
+interface:
+  display_name: "Owe Knowledge Ingestion"
+  short_description: "Onboard docs, runbooks, policy terms, schemas or architectural evidence."
+  default_prompt: "Use $owe-knowledge-ingestion to onboard docs, runbooks, policy terms, schemas or architectural evidence."

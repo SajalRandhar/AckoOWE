@@ -1,60 +1,84 @@
-# AckoOWE — ACKO OWE Journey Mapping
+# ACKO OWE
 
-Evidence-backed product-journey mapping for ACKO OWE: read-only BigQuery replay, code-level lineage, disjunctive customer-promise workflow graphs with observed step timings, stuck-state checks, downstream-agent guardrails, and inactive activation drafts — plus a reusable skill that maps any product journey in the same format.
+> **OWE Journey Resolution (current build).** `./run-demo` starts the agentic platform at http://127.0.0.1:8776.
+> It opens on **Ask OWE**: describe a customer problem, and the Brief and live Source Discovery (BigQuery, Segment
+> events, code, Source Atlas) run on their own — see [owe/discovery](owe/discovery/README.md). Then:
+> source discovery → journey mapping → save in Journeybook → node approvals → journey approval → publish → state machine → Analyst →
+> Supervision → Doer / human specialist → Code-Fix from Git → engineer approval → release → verified on customers.
+> Every agent is a skill package in `owe/skills/` (SKILL.md + agent.py + evals). Read
+> [the platform guide](docs/OWE_PLATFORM.md). The earlier Pulse/Trace workspace still runs with `./run-legacy`.
 
-The first mapped journey is **motor car customer-initiated payment → policy issued** (`Motor_Payment_Policy_Journey.md`); the second — **retail health payment → policy** — is in [`journey-maps/health_payment_policy/`](journey-maps/health_payment_policy/). Project background, roles, and current status are in [`context.md`](context.md).
+OWE is the selected Ackathon 2026 proposal for an enterprise product intelligence and customer obligation platform. The repository contains the platform foundation, a synthetic Pulse workspace, and a configurable example journey.
 
-## What's here
+**Start here:** [Product scope](docs/PRODUCT_SCOPE.md) is the living record of confirmed direction, the proposed first build, open scope choices, and acceptance criteria. Update it when a decision changes; do not treat a proposal as an approved requirement.
+
+Related records: [use cases](docs/USE_CASES.md) keep domain examples separate from platform scope; [repository architecture](docs/REPOSITORY_ARCHITECTURE.md) defines the required modular agent, memory, toolkit, and evaluation boundaries. [AGENTS.md](AGENTS.md) gives contributors the working rules.
+
+The [Settings and access design](docs/SETTINGS_AND_ACCESS.md) documents approved model options, source connection requirements, and proposed OWE roles. The [platform design](docs/PLATFORM_DESIGN.md) tracks module responsibilities, implementation state, and review decisions. Use [deployment configuration](docs/DEPLOYMENT_CONFIGURATION.md) and [the environment template](.env.example) to set up Google Workspace and Bifrost.
+
+The 4 December 2026 enterprise handover supplied the initial project context. Newer decisions made with the project owner take precedence over that handover. Historical reference architecture remains context, not a build instruction.
+
+The [Enterprise Skills integration](agents/enterprise_skills/README.md) brings the 70-skill v1.1.0 catalog into OWE. Trace records which skills were considered and why, and Pulse stores its selected skill with the snapshot. Authenticated clients can inspect the catalog at `/api/skills`.
+
+[Trace conversations](agents/trace_conversation/README.md) use the shared provider and model selector, support manual or automatic skill selection, and save questions, cited replies, and configuration in the employee's Trace history.
+
+## Run the demo
+
+From the repository root on macOS or Linux, with Python 3.11+ and Git installed:
+
+```sh
+./run-demo
+```
+
+## Journey agent skills
+
+Standalone agent modules kept alongside the platform work (merged from `ag_dev`):
 
 | Path | What it is |
 |---|---|
-| `Motor_Payment_Policy_Journey.md` | Motor payment → policy journey map: workflow graph with per-edge observed timings, promise outcomes, stuck checks, guardrails, activation gates |
-| `motor_payment_policy_draft.json` | Inactive machine-readable draft (`activate: false`, all production bindings null) |
-| `journey-maps/health_payment_policy/` | Second mapped journey: **health payment → policy**, same artifact format — adds the underwriting middle (STP/tele-mer eligibility, PPMC home/lab tests) as count-labelled edges |
-| `journey_replay_ctes.sql`, `replay_original.sql` | Shared read-only replay CTEs and the aggregate outcome rollup |
-| `step_sla_analysis.sql` / `step_sla_results.json` | Per-step interval percentiles (p50/p80/p90/p95/p99) |
-| `all_case_timings.sql` / `all_case_timings.json` | Per-case timings for 851 pseudonymous journeys |
-| `promise_outcomes.sql`, `promise_case_classification.json`, `promise_outcomes_results.json` | Promise-level classification (policy issued OR refund processed) |
-| `refund_record_age.sql` / `refund_record_age_results.json` | Refund record-age cross-check (record-update proxy, not settlement) |
-| `candidate_tables.json`, `candidate_classification.csv` | BigQuery discovery: scoped candidates and classification |
-| `sample_cases.sql` / `sample_cases.json`, `history_status_discovery.sql` | Representative case excerpts; blocked history query documenting the cost guard |
-| `.cursor/skills/product-journey-mapper/` | The reusable **product-journey-mapper** skill: SKILL.md, output contract, evidence rules, SQL patterns, templates, validator |
-| `mcp-server/` | Shared **acko-owe-data** MCP server: guarded read-only BigQuery + read-only GitHub + the validator as agent tools — one connection replaces per-person `gh`/`bq` credential setup |
+| `analyst_agent/` | The **Analyst Agent**: `analyst_agent/skill/` is the reusable **journey-analyst** skill — in-depth read-only per-case analysis of a mapped journey — promise classification, blocked/overdue transitions, evidence attachment, owner recommendation — emitting the structured `case_findings.json` handoff for the Supervision module. `analyst_agent/monitor/` is the runtime for approved SLA monitoring: it calls verified Node status adapters, evaluates node, escalation, and customer SLAs, records each assessment in SQLite, and serves the Supervisor a versioned JSON-Lines inbox |
 | `supervisor_agent/` | The **Supervision Agent**: `supervisor_agent/skill/` is the reusable **journey-supervisor** skill — consumes analyst `case_findings.json`, builds one task per actionable case, resolves assignees via the approved owner mapping (draft-only until approved), tracks the recovery SLA, rechecks via approved probes, and reassigns/escalates; emits `task_ledger.json` / `assignment_queue.csv` / `escalations.json` / `recheck_log.json` under `supervisor_agent/runs/<run_id>_s/`. Orchestration only — no financial, issuance, provider or customer-facing actions |
-| `analyst_agent/` | The **Analyst Agent**: `analyst_agent/skill/` is the reusable **journey-analyst** skill (Analyst Agent): in-depth read-only per-case analysis of a mapped journey — promise classification, blocked/overdue transitions, evidence attachment, owner recommendation — emitting the structured `case_findings.json` handoff for the Supervision module |
-| `context.md` | Project context, design decisions, verified map, handoff gaps |
 
-## Headline results (cohort: 27 Nov 2026 10:00–12:00 IST, cutoff 4 Dec 2026, 851 scoped journeys)
-
-- **Promise met via issuance:** 590 — S1 → S0 end-to-end p50 **188s**, p95 3,866s
-- **Promise met via refund (provisional):** 11 — full-amount `refunded` PayIn records, settlement unverified; S1 → refund-arm completion p50 ≈ **3.2 days**
-- **Open (inspection pending):** 3 · **No recorded capture:** 62 all-attempts-failed + 184 open/abandoned + 1 money-moved-without-recorded-capture (review)
-- **At-risk / breach classes:** 0 observed (retained for monitoring)
-
-Observed percentiles are descriptive statistics, **not SLAs**. The customer promise is disjunctive — policy issued **or** refund processed — and the refund arm needs its own deadline, Journey Manager approval, and a settlement-evidence binding before activation.
-
-**Health payment → policy** (cohort: 19 Nov 2026 10:00–12:00 IST, cutoff 4 Dec 2026; 112 scoped journeys — added in PR #1, [`journey-maps/health_payment_policy/`](journey-maps/health_payment_policy/)):
-
-- **Promise met via issuance:** 4 — S1 → S0 p50 344,349s (≈ 4.0 days), p95 991,193s · **via refund (provisional):** 5 — S1 → refund-arm completion p50 385,274s (≈ 4.5 days)
-- **Open:** 5 paid with neither arm evidenced · **No recorded capture:** 16 all-attempts-failed + 26 open/pending · **Renewal/instalment (outside the fresh-issuance denominator):** 55 · **Unclassifiable:** 1
-- **Key finding:** the proposal version machine writes nothing after payment starts; the underwriting middle (STP/TELEMER eligibility, PPMC home/lab tests) is observable only in `health_risk_assessment_proposal_dim` and `Health.health_risk_assessment`, so those edges are count-labelled, not timed. KYC stays an activation gate — no joinable surface for the current proposal ID space.
-
-## Collaborating
-
-- **Map a new journey:** invoke the **journey-mapper** skill (`.cursor/skills/product-journey-mapper/SKILL.md`) with the journey name, e.g. *"map the renewal journey"*. Outputs land in `journey-maps/<slug>/` in the fixed artifact format. Before calling a graph complete, run the mandatory fulfilment-middle sweep ([`reference/middle-layer-discovery.md`](.cursor/skills/product-journey-mapper/reference/middle-layer-discovery.md)) — the health mapping's v1 graph omitted the entire underwriting middle, and this second pass is what caught it.
-- **Connect the shared data server:** [`mcp-server/`](mcp-server/README.md) centralizes the two connections discovery needs — BigQuery and GitHub — behind one guarded, read-only MCP endpoint, so nobody wires personal warehouse credentials anymore. The evidence rules are enforced **in code** (single `SELECT`/`WITH` only; a dry run must fit the byte budget before anything executes; PII-named columns only pass inside `SHA256(...)`; `job_id` + console URL on every response), and the validator ships as the `validate_journey_outputs` tool. Local stdio and one-URL Cloud Run deployment are documented in [`mcp-server/README.md`](mcp-server/README.md).
-- **Supervise an analyst run:** invoke the **journey-supervisor** skill (`supervisor_agent/skill/SKILL.md`), e.g. *"supervise run_2026-12-06T0936Z"*. Validate with `python3 supervisor_agent/skill/scripts/validate_outputs.py supervisor_agent/runs/<run_id>_s`. Tasks are assignments, not executed recovery actions; Doer/human specialists act under their own capabilities.
 - **Analyze a mapped journey:** invoke the **journey-analyst** skill (`analyst_agent/skill/SKILL.md`) with the journey and scope, e.g. *"analyze the motor payment journey for the 27 Nov cohort"*. Outputs land in `analyst_agent/runs/<run_id>/` and never modify the map; validate with `python3 analyst_agent/skill/scripts/validate_outputs.py analyst_agent/runs/<run_id>`. The Analyst identifies and recommends only — no assignment, alerting, or recovery.
-- **Validate any change:**
-  ```
-  python3 .cursor/skills/product-journey-mapper/scripts/validate_outputs.py <dir>
-  ```
-  The motor exemplar at the repo root passes unchanged; keep every journey's outputs green before opening a PR.
-- **Extend the motor map:** follow the output contract (`.cursor/skills/product-journey-mapper/reference/output-contract.md`); never invent numbers — missing evidence stays `n=0` / null.
-- **Read-only discipline:** discovery touches only warehouse SELECTs, metadata listings, and source code. No application API calls, writes, webhook replay, or events. **GET ≠ read-only** (payment `/verify`, `/details` and the proposal V2 GET can mutate or trigger callbacks).
+- **Monitor an approved policy:** see [`analyst_agent/monitor/README.md`](analyst_agent/monitor/README.md) — `assess` a batch of S1 instances, run the `watch` worker once per approved journey version, and read the Supervisor inbox with `inbox`. Live reads need operator-controlled, side-effect-verified status bindings.
+- **Supervise an analyst run:** invoke the **journey-supervisor** skill (`supervisor_agent/skill/SKILL.md`), e.g. *"supervise run_2026-12-06T0936Z"*. Validate with `python3 supervisor_agent/skill/scripts/validate_outputs.py supervisor_agent/runs/<run_id>_s`. Tasks are assignments, not executed recovery actions; Doer/human specialists act under their own capabilities.
+- **Map a new journey:** invoke the **journey-mapper** skill (`.cursor/skills/product-journey-mapper/SKILL.md`). Outputs land in `journey-maps/<slug>/` in the fixed artifact format; validate with `python3 .cursor/skills/product-journey-mapper/scripts/validate_outputs.py <dir>`.
 
-## Data caveats
+Open [OWE Demo](http://127.0.0.1:8776), select a problem in **Pulse**, and choose **Start Trace**. The demo uses synthetic data and runs without credentials or a Python package install. It saves demo runs in `.owe/demo.sqlite3`. Pass a port to the launcher if 8776 is in use, for example `./run-demo 8876`.
 
-- This repository is **public by owner decision (2026-12-04)**. Per-case files use salted-SHA256 pseudonyms that are re-identifiable with internal warehouse access; the per-run salt is **not** committed. Treat per-case money amounts as sensitive.
-- No credentials, tokens, API keys, or customer PII are stored here.
-- Warehouse `refunded` status evidences a refund record, **not** bank-settlement proof. The activation draft stays `activate: false` until production bindings are verified and Journey Manager approves.
+For live access, follow the [deployment configuration](docs/DEPLOYMENT_CONFIGURATION.md) and supply the approved connections in the local environment or a deployment secret store. Install `requirements-platform.txt`, then run `python3 -m apps.workspace.server --env-file .env`.
+
+The default model path uses [Bifrost](https://github.com/maximhq/bifrost). OWE uses the model-list behavior from the [Ackathon OpenCode guide](https://docs.google.com/document/d/1ukD6oDoFhLZNXW1KuDpI5RcWRQayHZMH/edit). Google sign-in verification uses [google-auth](https://github.com/googleapis/google-auth-library-python), tested at `2.63.3`, and credential encryption uses [cryptography](https://github.com/pyca/cryptography), tested at `49.0.0`.
+
+## Repository research and reuse
+
+For each difficult subsystem, actively search relevant GitHub repositories and official documentation before designing from scratch. Learn from strong implementations of graph editing, layout, code analysis, process mining, durable workflows, and policy enforcement. Record the exact repository and the part worth studying here; before adopting code or a dependency, check its current license, maintenance, security posture, API fit, and an OWE-specific proof of concept. External projects are design references, not evidence of how ACKO's systems behave or automatic technology choices.
+
+The ACKO organization is [ackotech](https://github.com/ackotech). The project owner reports access to it. Access available to this workspace or a build agent must be verified separately before inspecting private repositories. The OWE workspace is hosted separately from the ACKO source repositories it reads.
+
+For employee sign-in, OWE reviewed the [standalone Helix AI OAuth flow and callback configuration](docs/DEPLOYMENT_CONFIGURATION.md#standalone-helix-ai-reference). The deployed client must be approved for OWE.
+
+Initial public research candidates, checked for repository identity on 4 December 2026:
+
+| OWE problem | Repository to study | Candidate lesson; adoption status |
+| --- | --- | --- |
+| Portable specialist guidance | [agentskills/agentskills](https://github.com/agentskills/agentskills), [Agent Skills specification](https://agentskills.io/specification) | Adopted the portable `SKILL.md` format from the supplied OWE pack and the catalog-first loading pattern. Reference only, with no upstream code dependency. |
+| Interactive journey canvas | [xyflow/xyflow](https://github.com/xyflow/xyflow) | Node and edge UI patterns; research candidate. |
+| Trace diagram layout | [dagrejs/dagre](https://github.com/dagrejs/dagre/tree/496afb7f9b567f9c39cc83124f067ae30d3ffa31) | Adopted MIT 3.1.4 browser bundle with license notices. OWE uses it for layout and draws selectable evidence cards in the app. |
+| Automatic graph layout | [kieler/elkjs](https://github.com/kieler/elkjs) | Directed graph positioning; research candidate. |
+| Source-code parsing | [tree-sitter/tree-sitter](https://github.com/tree-sitter/tree-sitter) | Incremental syntax trees for code discovery; research candidate. |
+| Evidence-led source discovery | [morluto/rea at 57a33161](https://github.com/morluto/rea/tree/57a33161a36411c796049312045bd5a3dea0d265) | MIT. Adapted the question → inspection → cited evidence and coverage workflow in OWE's ACKO GitHub reader. |
+| GitHub MCP code search | [GitHub MCP Server v2.3.0](https://github.com/github/github-mcp-server/releases/tag/v2.3.0) and [MCP Python SDK v1.30.0](https://github.com/modelcontextprotocol/python-sdk/releases/tag/v1.30.0) | MIT. OWE uses the official client over stdio and limits the server to `search_code`. Verified the release checksum and single-tool catalog on macOS. Private ACKO access needs an approved GitHub App installation. |
+| Cross-file code discovery | [SCIP](https://github.com/scip-code/scip), [OpenRewrite](https://github.com/openrewrite/rewrite), [Joern](https://github.com/joernio/joern) | Candidate symbol, Java and code property graph adapters. The [discovery harness](docs/DISCOVERY_HARNESS.md) describes how to validate them. |
+| Observed process discovery | [PM4Py](https://github.com/process-intelligence-solutions/pm4py) | Process-mining methods; research candidate. Its AGPL license needs explicit review before reuse. |
+| Durable orchestration | [temporalio/temporal](https://github.com/temporalio/temporal) | Retry, timer, and workflow-state patterns; research candidate. |
+| Journey agent orchestration | [LangGraph 1.2.25](https://github.com/langchain-ai/langgraph/releases/tag/1.2.25), [official workflow guidance](https://docs.langchain.com/oss/python/langgraph/thinking-in-langgraph), [MIT license](https://github.com/langchain-ai/langgraph/blob/main/LICENSE), [security advisories](https://github.com/langchain-ai/langgraph/security/advisories) | Evaluated 7 Dec 2026. Active maintenance and MIT fit; security advisories require release-specific review before dependency adoption. OWE adopts explicit state steps, durable draft state and content-bound human gates as patterns; the zero-install demo does not import LangGraph. |
+| Shared agent artifact database | [PostgreSQL JSONB](https://www.postgresql.org/docs/current/datatype-json.html), [full-text search](https://www.postgresql.org/docs/current/textsearch.html), [SQLite WAL](https://www.sqlite.org/wal.html) | Evaluated 7 Dec 2026. PostgreSQL is the production target for indexed metadata, variable JSON and prose search. SQLite is adopted in the zero-install local demo at `.owe/studio/agent_artifacts.sqlite3`; one-writer WAL is a local concurrency limit. No external DB dependency or live production binding has been adopted. |
+| Policy gate | [open-policy-agent/opa](https://github.com/open-policy-agent/opa) | Explicit policy decisions outside agent prompts; research candidate. |
+| Source pattern analysis | [semgrep/semgrep](https://github.com/semgrep/semgrep) | Code-pattern rules and findings; research candidate. |
+
+When a candidate is evaluated, update this table with the checked release or commit, practical fit, license decision, and whether OWE adopted, adapted, or rejected it. Add new candidates as the build exposes new problems.
+
+The installed [product-journey-mapper skill](.cursor/skills/product-journey-mapper/SKILL.md) came from [SajalRandhar/AckoOWE](https://github.com/SajalRandhar/AckoOWE/tree/b46e0d68387c3f166ce7134bde1b7262e4b228ac/.cursor/skills/product-journey-mapper) at commit `b46e0d68387c3f166ce7134bde1b7262e4b228ac` (2026-12-04). No root LICENSE file was present in the inspected checkout. It is installed as reference material with no runtime dependency; the local validator change handles explicitly unobserved timings without fabricating percentiles.
+
+For local Trace, OWE Engineering uses the official [GitHub CLI v2.106.1](https://github.com/cli/cli/releases/tag/v2.106.1) (MIT, macOS arm64 archive checked against the published SHA-256) as an optional read transport. See [local GitHub CLI setup](integrations/README.md#local-github-cli).

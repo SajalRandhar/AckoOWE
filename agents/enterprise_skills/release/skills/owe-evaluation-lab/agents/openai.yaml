@@ -1,0 +1,4 @@
+interface:
+  display_name: "Owe Evaluation Lab"
+  short_description: "A skill, model, rule or agent is changed before promotion."
+  default_prompt: "Use $owe-evaluation-lab to a skill, model, rule or agent is changed before promotion."

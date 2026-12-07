@@ -1,0 +1,4 @@
+interface:
+  display_name: "Owe Journey Discovery"
+  short_description: "PM asks OWE to discover an end-to-end journey from checkout to fulfillment."
+  default_prompt: "Use $owe-journey-discovery to pM asks OWE to discover an end-to-end journey from checkout to fulfillment."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Owe Replay Simulator"
+  short_description: "A PM or engineer asks if a changed rule would have acted differently."
+  default_prompt: "Use $owe-replay-simulator to a PM or engineer asks if a changed rule would have acted differently."

@@ -1,0 +1,479 @@
+{
+ "version": "2026-12-05",
+ "project": "storm-wall-185017",
+ "location": "asia-south1",
+ "provenance": "Discovered on 2026-12-05 with metadata reads and aggregate-only queries (no customer rows read). Counts are one-day or 30-day aggregates and are context, not production metrics.",
+ "cost_rules": [
+  "Plan every query from dataset-scoped INFORMATION_SCHEMA.COLUMNS (is_partitioning_column, clustering_ordinal_position) and __TABLES__ (rows, bytes); the source-discovery skill does this automatically and refuses queries without a partition predicate.",
+  "Use dataset-scoped metadata (`<dataset>.__TABLES__`, `<dataset>.INFORMATION_SCHEMA.COLUMNS`): ~10 MB. Region-level INFORMATION_SCHEMA.COLUMNS billed 7 GB once — avoid.",
+  "Always filter the partition column with a lower bound at the event window start. Partition columns here are load/update times that are >= event time, so a lower bound is safe; do not upper-bound them when looking for events up to now.",
+  "Select narrow columns only. Never select free-text or payload columns (content_data, rendered_body_response, communication_data, enriched_communication_data, metadata, pg_response*, pg_txn_summary_raw_pgresponse, card_details).",
+  "Dry-run first and set maximum_bytes_billed (adapter default 5 GB).",
+  "Aggregate in BigQuery; only bring counts and hashed or masked identifiers into OWE."
+ ],
+ "pii_rules": [
+  "claim_stages.stage_text for stage 35 (email threads) embeds insured name, policy number, claim number and vehicle number — map to the category 'Email thread' and never store the text.",
+  "Columns named email, phone, *_customer_name, *_customer_phone, account_number, ifsc, upi_id, payer_vpa, name_on_card are PII: never select them; use *_hashed variants for joins when needed."
+ ],
+ "sources": [
+  {
+   "id": "payin.payment",
+   "domain": "payments",
+   "trust": "system_of_record",
+   "table": "payinservice_silver.payment_flat",
+   "rows": 27964544,
+   "partition": "updated_on (TIMESTAMP, DAY)",
+   "grain": "one row per payment (latest state)",
+   "keys": [
+    "id",
+    "client_reference_id",
+    "pg_payment_id",
+    "combine_id"
+   ],
+   "status_columns": {
+    "status": [
+     "pending",
+     "success",
+     "failure"
+    ],
+    "webhook_status": [
+     "ORDER_SUCCEEDED",
+     "ORDER_FAILED",
+     "TXN_CREATED",
+     "REFUND_INITIATED",
+     "payment.captured (razorpay)",
+     "paid"
+    ]
+   },
+   "time_columns": {
+    "created_on": "STRING timestamp",
+    "payment_on": "STRING timestamp",
+    "updated_on": "TIMESTAMP"
+   },
+   "dimensions": [
+    "lob (auto, auto_motorapi, health, life, electronics, central, embedded, acko_drive, labs)",
+    "pg (juspay dominant; razorpay; nond2c for partner API)",
+    "payment_method (UPI, VISA, MASTERCARD, RUPAY, AMEX, DINERS, NB_<bank>, PHONEPE, AMAZONPAY, PAY, COLLECT)"
+   ],
+   "observations": [
+    "4 Dec: auto UPI success via Juspay 6,854 payments; create→paid p50 20 s, p95 44 s.",
+    "Cards: create→paid p50 ~45 s. Health 'PAY' p50 ~5 min.",
+    "auto pending (no method yet) 2,256 rows/day — mostly abandonment; do not treat as stuck without an attempt.",
+    "auto_motorapi (partner API, pg nond2c) records create = paid (0 s)."
+   ],
+   "owe_states": {
+    "payment.initiated": "status='pending' with an attempt",
+    "payment.captured": "status='success' (webhook ORDER_SUCCEEDED / payment.captured / paid)",
+    "payment.failed": "status='failure' (ORDER_FAILED)"
+   }
+  },
+  {
+   "id": "payin.audit_log",
+   "domain": "payments",
+   "trust": "system_of_record (event log)",
+   "table": "payinservice_silver.audit_log_flat",
+   "rows": 92769777,
+   "partition": "timestamp (TIMESTAMP, DAY)",
+   "grain": "one row per activity (append-only)",
+   "keys": [
+    "context_payment_id",
+    "context_order_id",
+    "context_ekey",
+    "context_policy_number",
+    "context_trace_id",
+    "reference_id",
+    "primary_id"
+   ],
+   "activities": [
+    "OrderDetails.OrderCreated",
+    "Payment.PaymentCreated",
+    "PaymentAttempt.PaymentAttempted (context_status pending|success|failure|basba_block_fund)",
+    "PaymentCallback.PaymentCallbackSent (context_lob) — hand-off to the LOB service",
+    "Refund.RefundAttempted / RefundRetry",
+    "RefundCallback.RefundCallbackSent",
+    "payments_plan.PaymentPlanUpdated (draft|active|inactive)",
+    "Schedule.PaymentPlanCreated",
+    "instalments.AutoDebitExecution / AutoDebitSkipped / InstalmentNotificationStatusUpdated",
+    "subscription_mandate.MandateCreated / MandateUpdated / MandateCancelled"
+   ],
+   "observations": [
+    "4 Dec: 11,895 successful attempts vs 618 PaymentCallbackSent for lob=auto. Callback logging may be limited to some integration types (see context_callback_via_sqs) — verify before using as the issuance hand-off proof."
+   ],
+   "owe_states": {
+    "payment.initiated": "PaymentAttempted pending",
+    "payment.captured": "PaymentAttempted success",
+    "payment.failed": "PaymentAttempted failure",
+    "payment.handed_to_lob": "PaymentCallbackSent (candidate issuance hand-off proof)",
+    "refund.attempted": "RefundAttempted"
+   }
+  },
+  {
+   "id": "payin.order",
+   "domain": "payments",
+   "trust": "system_of_record",
+   "table": "payinservice_silver.order_details_flat",
+   "rows": 28821710,
+   "partition": "updated_on (TIMESTAMP, DAY)",
+   "grain": "one row per order",
+   "keys": [
+    "id",
+    "client_reference_id",
+    "ekey",
+    "context_policy_number",
+    "customer_id"
+   ],
+   "dimensions": [
+    "lob",
+    "context_journey",
+    "context_journey_type",
+    "payment_frequency",
+    "integration_type",
+    "psp"
+   ]
+  },
+  {
+   "id": "payin.refund",
+   "domain": "payments",
+   "trust": "system_of_record",
+   "table": "payinservice_silver.refund",
+   "rows": 501047,
+   "partition": "updated_on (TIMESTAMP, DAY)",
+   "grain": "one row per refund",
+   "keys": [
+    "id",
+    "payment_id",
+    "parent_refund_id",
+    "pg_payment_id"
+   ],
+   "observations": [
+    "arn (acquirer reference number) is the settlement proof: a refund without an ARN is initiated, not settled."
+   ],
+   "owe_states": {
+    "refund.initiated": "row exists",
+    "refund.settled": "arn present"
+   }
+  },
+  {
+   "id": "policy.ackore_policy",
+   "domain": "policy",
+   "trust": "candidate system of record (staging from prod replica)",
+   "table": "Stage.ackore_policy",
+   "grain": "one row per policy",
+   "keys": [
+    "policy_number",
+    "payment_id",
+    "refund_id"
+   ],
+   "time_columns": {
+    "issued_on": "issuance time"
+   },
+   "observations": [
+    "From the 5 Dec motor journey map: metadata only; lineage to the silver replica unresolved; `data` column carries a policy tag (sensitive)."
+   ],
+   "owe_states": {
+    "policy.issued": "issued_on present with policy_number"
+   }
+  },
+  {
+   "id": "policy.ackore_proposal",
+   "domain": "policy",
+   "trust": "candidate",
+   "table": "Stage.ackore_proposal",
+   "grain": "one row per proposal",
+   "keys": [
+    "payment_id"
+   ],
+   "observations": [
+    "Proposal ↔ payment join through payment_id is unverified."
+   ]
+  },
+  {
+   "id": "policy.ackore_policy_refund",
+   "domain": "policy",
+   "trust": "candidate",
+   "table": "Stage.ackore_policy_refund",
+   "grain": "one row per policy refund",
+   "observations": [
+    "Refund record is not settlement; use payin refund.arn for settlement proof."
+   ]
+  },
+  {
+   "id": "payin.legacy_stage",
+   "domain": "payments",
+   "trust": "candidate",
+   "table": "Stage.payinservice_payment",
+   "observations": [
+    "Earlier candidate; payinservice_silver.payment_flat is the richer silver table (statuses, webhook_status, pg, method)."
+   ]
+  },
+  {
+   "id": "comms.sureos",
+   "domain": "communications",
+   "trust": "system_of_record (latest status)",
+   "table": "mongo_sureos_silver.communication_history",
+   "rows": 1315289022,
+   "partition": "updated_on (TIMESTAMP, DAY)",
+   "grain": "one row per outbound/inbound message with its latest status",
+   "freshness": "silver lag ~1–6 h",
+   "keys": [
+    "_id",
+    "history_id",
+    "user_id",
+    "downstream_request_id",
+    "upstream_request_id"
+   ],
+   "status_columns": {
+    "status": [
+     "SENT_TO_PROVIDER",
+     "SENT",
+     "DELIVERED",
+     "READ",
+     "NOT_DELIVERED",
+     "HARD_BOUNCE",
+     "SOFT_BOUNCE",
+     "COMPLAINT",
+     "ANSWERED",
+     "NOT_ANSWERED"
+    ],
+    "channel": [
+     "WHATSAPP",
+     "SMS",
+     "EMAIL",
+     "PUSH_NOTIFICATION",
+     "CALL",
+     "AI_CALL",
+     "WEB_CHAT_SUMMARY"
+    ]
+   },
+   "observations": [
+    "~3.8 M outbound messages/day; WhatsApp dominates.",
+    "No lob/journey columns; the template is inside communication_data (heavy) — avoid."
+   ],
+   "owe_states": {
+    "document.sent": "SENT / SENT_TO_PROVIDER",
+    "document.delivered": "DELIVERED / READ",
+    "document.bounced": "NOT_DELIVERED / HARD_BOUNCE / SOFT_BOUNCE / COMPLAINT"
+   }
+  },
+  {
+   "id": "comms.ses_events",
+   "domain": "communications",
+   "trust": "provider events",
+   "table": "stream_ingestion_prod_silver.acko_central_tpd_communication_history",
+   "rows": 151843163,
+   "partition": "_silver_updated_at (TIMESTAMP, DAY)",
+   "grain": "one row per provider event (request_id unique per row)",
+   "freshness": "silver lag p50 ~3.6 days on settled partitions",
+   "filter_for_motor_policy_document": "lob='auto' AND journey='policy' AND message_type='transactional' AND channel='email'",
+   "status_columns": {
+    "status": [
+     "Send",
+     "Delivery",
+     "Open",
+     "Click",
+     "Bounce"
+    ]
+   },
+   "observations": [
+    "4 Dec: 3,267 Send, 1,541 Delivery, 4,198 Open, 214 Bounce for motor policy email.",
+    "failure_cause empty on Bounce rows; ~38% of rows lack user_id.",
+    "0 of 58,191 request_ids matched SureOS ids — link by user_id + time window."
+   ],
+   "owe_states": {
+    "document.sent": "Send",
+    "document.delivered": "Delivery",
+    "document.opened": "Open / Click (closest proof of customer access)",
+    "document.bounced": "Bounce"
+   }
+  },
+  {
+   "id": "claims.stages",
+   "domain": "claims",
+   "trust": "system_of_record (stage log)",
+   "table": "firefly_silver.claim_stages",
+   "rows": 14755730,
+   "partition": "updated_date (TIMESTAMP, DAY)",
+   "grain": "one row per claim stage (stage, stage_no, status, is_completed, time_spent)",
+   "keys": [
+    "id",
+    "claim_id",
+    "claim_id_a",
+    "task_id",
+    "associated_id"
+   ],
+   "stage_codes": {
+    "0": "Check Admissibility",
+    "1": "Survey",
+    "2": "Pickup And Survey",
+    "3": "Estimate",
+    "4": "Work Order",
+    "5": "Garage Invoice",
+    "6": "Assessment",
+    "7": "Service Provider",
+    "8": "Drop",
+    "9": "Payment / GST Payment",
+    "10": "Close Claim",
+    "11": "Service Provider Invoice",
+    "12": "Reopen Claim",
+    "13": "Payee",
+    "14": "Settlement type switched",
+    "16": "Vehicle reported to garage",
+    "17": "Self survey communication sent",
+    "19": "Customer callback request",
+    "22": "Claim Details",
+    "23": "First call",
+    "24": "Document Requested",
+    "25": "Reverted to Survey Completed",
+    "27": "Non Repair Adhoc Assessment",
+    "28": "Pay-In (customer liability)",
+    "33": "Self Pickup",
+    "35": "Email thread (PII in text)",
+    "36": "Vehicle not at garage",
+    "37": "Parts available"
+   },
+   "statuses": [
+    "Pending",
+    "Completed",
+    "APPROVED",
+    "REJECTED",
+    "Document Requested",
+    "Released",
+    "Re-released",
+    "Created",
+    "Offered",
+    "Re-offered",
+    "Accepted",
+    "Sent for Approval",
+    "Changes Requested",
+    "Approved",
+    "Rejected",
+    "Failed",
+    "Cancelled",
+    "Skipped",
+    "Uploaded",
+    "Drafted",
+    "Deleted",
+    "Unassigned",
+    "Requested followup",
+    "Not reachable",
+    "Callback Rescheduled",
+    "FE_STARTED_TRIP",
+    "FE_REACHED_GARAGE",
+    "FE_REACHED_CUSTOMER",
+    "VEHICLE_PICKED_UP"
+   ],
+   "canonical_path": [
+    "Claim Details",
+    "First call",
+    "Check Admissibility",
+    "Document Requested",
+    "Survey | Pickup And Survey | Self survey",
+    "Vehicle reported to garage",
+    "Estimate",
+    "Work Order",
+    "Assessment",
+    "Garage Invoice",
+    "Payee",
+    "Payment",
+    "Drop",
+    "Close Claim"
+   ],
+   "loops_and_exceptions": [
+    "Settlement type switches (Repair Cashless ↔ Reimbursement ↔ On Account ↔ Net of Salvage ↔ Total/Cash Loss)",
+    "Reopen Claim",
+    "Work Order / Assessment Re-released",
+    "Reverted to Survey Completed",
+    "Vehicle not at garage (not reported, customer took vehicle back, parts not available)",
+    "Customer callback request (Not reachable, Rescheduled)"
+   ],
+   "observations": [
+    "30-day window: ~20k Close Claim Completed, 15k Payment Completed, 3.6k Payment Rejected, 130 Payment Failed, 18.5k Document Requested Pending."
+   ]
+  },
+  {
+   "id": "claims.details",
+   "domain": "claims",
+   "trust": "system_of_record",
+   "table": "firefly_silver.claim_details_flat",
+   "rows": 1055762,
+   "partition": "updated_at",
+   "grain": "one row per claim"
+  },
+  {
+   "id": "claims.workflow_tasks",
+   "domain": "claims",
+   "trust": "system_of_record",
+   "table": "firefly_silver.claim_metadata_flat_workflow_task_context_*",
+   "partition": "root_updated_at",
+   "grain": "one row per workflow task",
+   "task_types": [
+    "initiate_settlement",
+    "review_settlement",
+    "release_work_order",
+    "repair",
+    "release_delivery_order",
+    "review_survey",
+    "release_damage_assessment",
+    "perform_qc",
+    "initiate_closure",
+    "review_closure",
+    "review_pickup"
+   ]
+  },
+  {
+   "id": "claims.comms_log",
+   "domain": "claims",
+   "trust": "system_of_record",
+   "table": "firefly_silver.firefly_communication_request_log",
+   "rows": 35454990,
+   "partition": "updated_at",
+   "grain": "one row per claims communication request"
+  },
+  {
+   "id": "claims.escalations",
+   "domain": "claims",
+   "table": "firefly_silver.escalation_details",
+   "rows": 2476,
+   "partition": "updated_at"
+  },
+  {
+   "id": "claims.payout",
+   "domain": "claims",
+   "trust": "system_of_record",
+   "table": "firefly_payment_manager_silver.firefly_ps_payment_flat",
+   "rows": 1165547,
+   "partition": "updated_on (TIMESTAMP, DAY)",
+   "grain": "one row per claim payout",
+   "keys": [
+    "id",
+    "claim_number",
+    "payment_workflow_id",
+    "request_id",
+    "uuid"
+   ],
+   "status_columns": {
+    "payment_status": "payout state",
+    "approval_status": "maker-checker state"
+   },
+   "observations": [
+    "utr is the payout settlement proof; payout_service_failure_reason explains failed payouts; reject_reason/reject_remark for rejected approvals."
+   ],
+   "owe_states": {
+    "payout.requested": "row created",
+    "payout.approved": "approval_status approved",
+    "payout.settled": "utr present",
+    "payout.failed": "payout_service_failure_reason present"
+   }
+  },
+  {
+   "id": "sureos.mongo",
+   "domain": "health, life, travel (+ shared)",
+   "trust": "most trusted (primary operational store)",
+   "connector": "owe/connectors/sureos_mongo.py",
+   "access": "read-only, URI from OWE_SUREOS_MONGO_URI; internal network only",
+   "observations": [
+    "Not reachable from the cloud workspace (internal DNS). Context is cached in .owe/context/sureos.json after the first explore on a VPN-connected machine."
+   ]
+  }
+ ]
+}

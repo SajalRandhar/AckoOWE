@@ -1,0 +1,4 @@
+interface:
+  display_name: "Owe Callgraph Assembler"
+  short_description: "Follow user action through code-level call and event chains."
+  default_prompt: "Use $owe-callgraph-assembler to follow user action through code-level call and event chains."

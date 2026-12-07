@@ -1,0 +1,4 @@
+interface:
+  display_name: "Agent Creator"
+  short_description: "Create an OWE agent definition with bounded tools, prompts, handoffs, evals"
+  default_prompt: "Apply owe-agent-creator to the current authorized investigation and return evidence-backed artifacts."

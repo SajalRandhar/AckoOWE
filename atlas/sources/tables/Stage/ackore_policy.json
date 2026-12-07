@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "id": "table:Stage.ackore_policy",
+  "kind": "table",
+  "ref": "Stage.ackore_policy",
+  "title": "ackore policy",
+  "description": "one row per policy",
+  "lob": [],
+  "tags": [
+    "knowledge-pack",
+    "policy"
+  ],
+  "layer": null,
+  "status": "candidate",
+  "proves": [
+    {
+      "state": "policy.issued",
+      "how": "issued_on present with policy_number",
+      "confidence": 0.8,
+      "case": null,
+      "at": "2026-12-06T13:08:39Z"
+    }
+  ],
+  "facts": {
+    "grain": "one row per policy",
+    "key_columns": [
+      "policy_number",
+      "payment_id",
+      "refund_id"
+    ],
+    "time_columns": [
+      "issued_on"
+    ],
+    "observations": [
+      "From the 5 Dec motor journey map: metadata only; lineage to the silver replica unresolved; `data` column carries a policy tag (sensitive)."
+    ],
+    "trust": "candidate system of record (staging from prod replica)"
+  },
+  "usage": {},
+  "caveats": [],
+  "owners": [],
+  "comments": [],
+  "provenance": {
+    "first_seen": "2026-12-06T13:08:39Z",
+    "last_verified": "2026-12-06T13:08:39Z",
+    "verified_by": "knowledge pack 2026-12-05",
+    "cases": [],
+    "evidence": [
+      {
+        "what": "knowledge pack 2026-12-05",
+        "source_id": "policy.ackore_policy",
+        "at": "2026-12-06T13:08:39Z",
+        "case": null
+      }
+    ]
+  },
+  "ttl_days": 7,
+  "history": [
+    {
+      "at": "2026-12-06T13:08:39Z",
+      "by": "knowledge pack 2026-12-05",
+      "change": "facts.grain, facts.key_columns, facts.time_columns, facts.observations, facts.trust, status\u2192candidate, description, tags, proves policy.issued"
+    }
+  ]
+}

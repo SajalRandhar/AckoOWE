@@ -1,0 +1,18 @@
+{
+  "promise_outcomes": {
+    "synthetic_policy_issued_pdf_delivery_unobserved": 1,
+    "synthetic_payment_captured_policy_unissued": 1,
+    "synthetic_policy_document_accessible": 1,
+    "synthetic_payment_failed": 1
+  },
+  "refund_arm_intervals_seconds": {
+    "payment_success_to_refund_record": {
+      "n": 0,
+      "p50": null,
+      "p95": null,
+      "note": "No timestamp pairs observed; record presence would not prove settlement."
+    }
+  },
+  "measurement_scope": "Synthetic local fixtures only; warehouse replay not run.",
+  "settlement_note": "Refund settlement is unverified; no compensation promise is approved."
+}

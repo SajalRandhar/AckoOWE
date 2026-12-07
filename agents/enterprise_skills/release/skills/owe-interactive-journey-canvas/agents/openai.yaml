@@ -1,0 +1,4 @@
+interface:
+  display_name: "Interactive Journey Canvas"
+  short_description: "Design an interactive React Flow journey explorer with evidence-aware nodes"
+  default_prompt: "Apply owe-interactive-journey-canvas to the current authorized investigation and return evidence-backed artifacts."

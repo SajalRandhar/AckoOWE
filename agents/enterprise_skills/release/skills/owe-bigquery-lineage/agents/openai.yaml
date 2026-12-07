@@ -1,0 +1,4 @@
+interface:
+  display_name: "Owe Bigquery Lineage"
+  short_description: "Trace BigQuery table-level dependencies and modeled customer states."
+  default_prompt: "Use $owe-bigquery-lineage to trace BigQuery table-level dependencies and modeled customer states."

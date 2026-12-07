@@ -1,0 +1,427 @@
+{
+  "schema_version": 1,
+  "id": "table:payinservice_silver.payment_flat",
+  "kind": "table",
+  "ref": "payinservice_silver.payment_flat",
+  "title": "payment flat",
+  "description": "Central payin silver; success means captured, but lob could not be profiled so health retail is not proven.",
+  "lob": [
+    "auto",
+    "health"
+  ],
+  "tags": [
+    "auto",
+    "health",
+    "knowledge-pack",
+    "payin",
+    "payment",
+    "payments",
+    "silver",
+    "upi"
+  ],
+  "layer": "silver",
+  "status": "candidate",
+  "proves": [
+    {
+      "state": "payment.initiated",
+      "how": "status='pending' with an attempt",
+      "confidence": 0.8,
+      "case": null,
+      "at": "2026-12-06T13:08:39Z"
+    },
+    {
+      "state": "payment.failed",
+      "how": "status='failure' (ORDER_FAILED)",
+      "confidence": 0.8,
+      "case": null,
+      "at": "2026-12-06T13:08:39Z"
+    },
+    {
+      "state": "payment.captured",
+      "how": "status = 'success' (profiled vocabulary pending/success/failure). Time column updated_at; partition ingested_date. webhook_status and gateway were not usable (gateway profile returned UNKNOWN).",
+      "key": "order_id",
+      "confidence": 0.58,
+      "case": "c261207-21ea1a",
+      "at": "2026-12-07T10:10:54Z"
+    }
+  ],
+  "facts": {
+    "partition_column": "ingested_date",
+    "row_count": 64000000,
+    "grain": "one row per payment (latest state)",
+    "key_columns": [
+      "payment_id",
+      "order_id"
+    ],
+    "status_values": {
+      "status": [
+        {
+          "value": "pending",
+          "n": null
+        },
+        {
+          "value": "success",
+          "n": null
+        },
+        {
+          "value": "failure",
+          "n": null
+        }
+      ],
+      "webhook_status": [
+        {
+          "value": "ORDER_SUCCEEDED",
+          "n": null
+        },
+        {
+          "value": "ORDER_FAILED",
+          "n": null
+        },
+        {
+          "value": "TXN_CREATED",
+          "n": null
+        },
+        {
+          "value": "REFUND_INITIATED",
+          "n": null
+        },
+        {
+          "value": "payment.captured (razorpay)",
+          "n": null
+        },
+        {
+          "value": "paid",
+          "n": null
+        }
+      ],
+      "lob": [
+        {
+          "value": "UNKNOWN",
+          "n": 1
+        }
+      ],
+      "payment_method": [
+        {
+          "value": "UNKNOWN",
+          "n": 1
+        }
+      ],
+      "gateway": [
+        {
+          "value": "UNKNOWN",
+          "n": 1
+        }
+      ]
+    },
+    "time_columns": [
+      "created_at",
+      "updated_at",
+      "ingested_date"
+    ],
+    "observations": [
+      "4 Dec: auto UPI success via Juspay 6,854 payments; create\u2192paid p50 20 s, p95 44 s.",
+      "Cards: create\u2192paid p50 ~45 s. Health 'PAY' p50 ~5 min.",
+      "auto pending (no method yet) 2,256 rows/day \u2014 mostly abandonment; do not treat as stuck without an attempt.",
+      "auto_motorapi (partner API, pg nond2c) records create = paid (0 s)."
+    ],
+    "trust": "system_of_record",
+    "columns": [
+      {
+        "column": "payment_id",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "order_id",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "lob",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "status",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "webhook_status",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "gateway",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "payment_method",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "amount",
+        "type": "NUMERIC",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "pg_response_payer_vpa",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": true,
+        "description": null
+      },
+      {
+        "column": "created_at",
+        "type": "TIMESTAMP",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "updated_at",
+        "type": "TIMESTAMP",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "ingested_date",
+        "type": "DATE",
+        "partition": true,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      }
+    ],
+    "clustering": [],
+    "status_columns": [
+      "status",
+      "webhook_status"
+    ],
+    "pii_columns": [
+      "pg_response_payer_vpa"
+    ],
+    "size_gb": 32.0,
+    "last_modified": "2026-12-06 05:40:12",
+    "profile_bytes": {
+      "lob": 167772160,
+      "payment_method": 167772160,
+      "gateway": 167772160
+    },
+    "latest_event": "2026-12-06 11:02:44",
+    "rows_7d": 412330,
+    "freshness_column": "updated_at"
+  },
+  "usage": {
+    "readers_7d": 9,
+    "queries_7d": 617,
+    "last_read": "2026-12-06 11:01:02"
+  },
+  "caveats": [
+    "Freshness figures matched the KYC freshness call exactly, so liveness is only weakly confirmed via last_modified 2026-12-06.",
+    "Freshness timestamp and 7-day row count matched other tables exactly (2026-12-06 11:02:44, 412330), which looks synthetic.",
+    "Health lob value not confirmed; lob profile was UNKNOWN.",
+    "Join key is order_id, not proposal_id; no proven link to kyc_request_flat.reference_id.",
+    "No payment service code in local clones; GitHub is not configured, so success is not code-confirmed.",
+    "No proposal_id on this table; join to auto_ackore_silver.policy is order_id.",
+    "Status profile served from Atlas with null counts, not a live 7-day distribution.",
+    "Status value counts were null in the Atlas profile.",
+    "lob profile returned only UNKNOWN n=1 from Atlas, so health retail cannot be filtered.",
+    "payment_method, gateway, and lob profiles returned only UNKNOWN, so this does not prove UPI, Juspay, Razorpay, or auto.",
+    "pg_response_payer_vpa is PII and was not sampled.",
+    "status and webhook vocabularies were served from Atlas with null counts, not a fresh value count.",
+    "webhook_status Atlas values are mixed gateway notes, not a clean enum; do not use payment.captured (razorpay) as a literal predicate."
+  ],
+  "owners": [],
+  "comments": [],
+  "provenance": {
+    "first_seen": "2026-12-06T13:08:39Z",
+    "last_verified": "2026-12-07T12:36:24Z",
+    "verified_by": "source-discovery agent",
+    "cases": [
+      "c261206-0dd767",
+      "c261207-617c79",
+      "c261207-21ea1a",
+      "c261207-2b15c4"
+    ],
+    "evidence": [
+      {
+        "what": "knowledge pack 2026-12-05",
+        "source_id": "payin.payment",
+        "at": "2026-12-06T13:08:39Z",
+        "case": null
+      },
+      {
+        "what": "schema",
+        "sql": "SELECT c.column_name AS column, c.data_type, c.is_partitioning_column = 'YES' AS is_partition,\n       c.clustering_ordinal_position AS cluster_pos, d.description\nFROM `storm-wall-185017.payinservice_silver.INFORMATION_SCHEMA.COLUMNS` c\nLEFT JOIN `storm-wall-185017.payinservice_silver.INFORMATION_SCHEMA.COLUMN_FIELD_PATHS` d\n  ON d.table_name = c.table_name AND d.field_path = c.column_name\nWHERE c.table_name = 'payment_flat' ORDER BY c.ordinal_position",
+        "at": "2026-12-06T13:24:25Z",
+        "case": "c261206-0dd767"
+      },
+      {
+        "what": "profile lob",
+        "sql": "SELECT CAST(lob AS STRING) AS value, COUNT(*) AS n\nFROM `storm-wall-185017.payinservice_silver.payment_flat` WHERE ingested_date >= DATE_SUB(CURRENT_DATE(), INTERVAL 7 DAY)\nGROUP BY value ORDER BY n DESC LIMIT 40",
+        "at": "2026-12-06T13:24:32Z",
+        "case": "c261206-0dd767"
+      },
+      {
+        "what": "freshness",
+        "sql": "SELECT MAX(updated_at) AS latest, COUNT(*) AS rows_7d\nFROM `storm-wall-185017.payinservice_silver.payment_flat` WHERE ingested_date >= DATE_SUB(CURRENT_DATE(), INTERVAL 7 DAY)",
+        "at": "2026-12-06T13:25:22Z",
+        "case": "c261206-0dd767"
+      },
+      {
+        "what": "proves payment.captured",
+        "steps": [
+          103,
+          106,
+          115,
+          117,
+          137
+        ],
+        "at": "2026-12-06T13:26:29Z",
+        "case": "c261206-0dd767"
+      },
+      {
+        "what": "profile payment_method",
+        "sql": "SELECT CAST(payment_method AS STRING) AS value, COUNT(*) AS n\nFROM `storm-wall-185017.payinservice_silver.payment_flat` WHERE ingested_date >= DATE_SUB(CURRENT_DATE(), INTERVAL 7 DAY)\nGROUP BY value ORDER BY n DESC LIMIT 40",
+        "at": "2026-12-07T07:14:22Z",
+        "case": "c261207-617c79"
+      },
+      {
+        "what": "profile gateway",
+        "sql": "SELECT CAST(gateway AS STRING) AS value, COUNT(*) AS n\nFROM `storm-wall-185017.payinservice_silver.payment_flat` WHERE ingested_date >= DATE_SUB(CURRENT_DATE(), INTERVAL 7 DAY)\nGROUP BY value ORDER BY n DESC LIMIT 40",
+        "at": "2026-12-07T07:14:22Z",
+        "case": "c261207-617c79"
+      },
+      {
+        "what": "freshness",
+        "sql": "SELECT MAX(updated_at) AS latest, COUNT(*) AS rows_7d\nFROM `storm-wall-185017.payinservice_silver.payment_flat` WHERE ingested_date >= DATE_SUB(CURRENT_DATE(), INTERVAL 7 DAY)",
+        "at": "2026-12-07T07:15:00Z",
+        "case": "c261207-617c79"
+      },
+      {
+        "what": "proves payment.captured",
+        "steps": [
+          37,
+          50,
+          52,
+          54,
+          65,
+          92,
+          94
+        ],
+        "at": "2026-12-07T07:16:06Z",
+        "case": "c261207-617c79"
+      },
+      {
+        "what": "freshness",
+        "sql": "SELECT MAX(updated_at) AS latest, COUNT(*) AS rows_7d\nFROM `storm-wall-185017.payinservice_silver.payment_flat` WHERE ingested_date >= DATE_SUB(CURRENT_DATE(), INTERVAL 7 DAY)",
+        "at": "2026-12-07T10:10:11Z",
+        "case": "c261207-21ea1a"
+      },
+      {
+        "what": "proves payment.captured",
+        "steps": [
+          56,
+          63,
+          122
+        ],
+        "at": "2026-12-07T10:10:54Z",
+        "case": "c261207-21ea1a"
+      }
+    ]
+  },
+  "ttl_days": 7,
+  "history": [
+    {
+      "at": "2026-12-06T13:08:39Z",
+      "by": "knowledge pack 2026-12-05",
+      "change": "facts.partition_column, facts.row_count, facts.grain, facts.key_columns, facts.status_values, facts.time_columns, facts.observations, facts.trust, status\u2192candidate, description, tags, proves payment.initiated, proves payment.captured, proves payment.failed"
+    },
+    {
+      "at": "2026-12-06T13:24:25Z",
+      "by": "source-discovery agent",
+      "change": "facts.columns, facts.partition_column, facts.clustering, facts.time_columns, facts.status_columns, facts.key_columns, facts.pii_columns, facts.row_count, facts.size_gb, facts.last_modified, layer"
+    },
+    {
+      "at": "2026-12-06T13:24:32Z",
+      "by": "source-discovery agent",
+      "change": "facts.status_values, facts.profile_bytes"
+    },
+    {
+      "at": "2026-12-06T13:25:22Z",
+      "by": "source-discovery agent",
+      "change": "facts.latest_event, facts.rows_7d, facts.freshness_column"
+    },
+    {
+      "at": "2026-12-06T13:26:29Z",
+      "by": "source-discovery agent",
+      "change": "description, tags, lob, caveats, proves payment.captured"
+    },
+    {
+      "at": "2026-12-06T13:26:38Z",
+      "by": "source-discovery agent",
+      "change": "usage"
+    },
+    {
+      "at": "2026-12-07T07:14:22Z",
+      "by": "source-discovery agent",
+      "change": "facts.status_values, facts.profile_bytes"
+    },
+    {
+      "at": "2026-12-07T07:14:22Z",
+      "by": "source-discovery agent",
+      "change": "facts.status_values, facts.profile_bytes"
+    },
+    {
+      "at": "2026-12-07T07:16:06Z",
+      "by": "source-discovery agent",
+      "change": "description, tags, lob, caveats, proves payment.captured"
+    },
+    {
+      "at": "2026-12-07T07:16:16Z",
+      "by": "source-discovery agent",
+      "change": "usage"
+    },
+    {
+      "at": "2026-12-07T10:10:54Z",
+      "by": "source-discovery agent",
+      "change": "description, caveats, proves payment.captured"
+    },
+    {
+      "at": "2026-12-07T10:11:07Z",
+      "by": "source-discovery agent",
+      "change": "usage"
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Owe Process Mining"
+  short_description: "Discover common and exceptional flow variants from event logs."
+  default_prompt: "Use $owe-process-mining to discover common and exceptional flow variants from event logs."

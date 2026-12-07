@@ -1,0 +1,84 @@
+{
+  "lob": "health",
+  "journey": "Health retail purchase: quote \u2192 proposal \u2192 payment \u2192 KYC \u2192 policy issued \u2192 documents",
+  "states": {
+    "health.proposal.created": {
+      "status": "gap",
+      "sources": []
+    },
+    "payment.captured": {
+      "status": "partial",
+      "sources": [
+        {
+          "kind": "table",
+          "ref": "payinservice_silver.payment_flat",
+          "how": "status = 'success' (Atlas vocabulary pending/success/failure; live counts not returned). Partition ingested_date. Time column updated_at. Do not filter lob: 7-day profile returned only UNKNOWN.",
+          "key": "payment_id, order_id (order_id not proven equal to health proposal_id or kyc reference_id)",
+          "confidence": 0.66
+        },
+        {
+          "kind": "event",
+          "ref": "sg_central_payment_acko_prod.payment_success",
+          "how": "Event row exists (customer-facing payment success). Volume stable over 14 days; no drop flag. Schema returned only id/status/timestamps, so no proposal or lob predicate.",
+          "key": "unknown \u2014 describe returned a stub schema with id only",
+          "confidence": 0.4
+        }
+      ]
+    },
+    "kyc.initiated": {
+      "status": "proven",
+      "sources": [
+        {
+          "kind": "table",
+          "ref": "central_kyc_prod_silver.kyc_request_flat",
+          "how": "status = 'INITIATED' AND kyc_purpose = 'PROPOSAL'. Partition updated_on. Code: INITIATED means customer redirected to the provider. This is a current snapshot, not a history of customers who have since moved on.",
+          "key": "reference_id (code join), also kyc_id and user_id",
+          "confidence": 0.72
+        },
+        {
+          "kind": "event",
+          "ref": "sg_health_retail_acko_prod_ios.tap_upload_kyc_document",
+          "how": "Event row exists for an iOS health-retail KYC document upload tap. Not a backend initiation proof. Last full day 2026-12-05 was 992 vs 12-day mean 1995 (about 50% drop from 2026-12-04).",
+          "key": "unknown \u2014 event schema stub has only id",
+          "confidence": 0.35
+        }
+      ]
+    },
+    "kyc.manual_review": {
+      "status": "gap",
+      "sources": []
+    },
+    "kyc.decided": {
+      "status": "proven",
+      "sources": [
+        {
+          "kind": "code",
+          "ref": "kyc-service/src/kyc/service.py",
+          "how": "on_provider_callback sets VERIFICATION_PENDING on timeout, SUCCESS and publishes kyc.verified when match_score >= 0.8 and documents_ok, PARTIAL_SUCCESS when score matches but documents are not ok, else FAILED. Writes table kyc_request.",
+          "key": "reference_id",
+          "confidence": 0.85
+        },
+        {
+          "kind": "table",
+          "ref": "central_kyc_prod_silver.kyc_request_flat",
+          "how": "status = 'REJECTED' AND kyc_purpose = 'PROPOSAL'. Time column updated_on. Enum comment says ops rejected after manual review. 7-day volume 235. The provider callback in kyc-service does not set REJECTED.",
+          "key": "reference_id",
+          "confidence": 0.6
+        }
+      ]
+    },
+    "policy.issued": {
+      "status": "gap",
+      "sources": []
+    },
+    "kyc.manual_review.volume_30d": {
+      "status": "gap",
+      "sources": []
+    }
+  },
+  "cases": [
+    "c261206-0dd767",
+    "c261206-0dd767"
+  ],
+  "updated": "2026-12-06T13:32:38Z"
+}

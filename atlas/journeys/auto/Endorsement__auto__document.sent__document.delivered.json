@@ -1,0 +1,34 @@
+{
+  "lob": "auto",
+  "journey": "Endorsement (auto): document.sent \u2192 document.delivered",
+  "states": {
+    "document.sent": {
+      "status": "partial",
+      "sources": [
+        {
+          "kind": "event",
+          "ref": "sg_health_retail_acko_prod_ios.tap_upload_kyc_document",
+          "how": "event fired",
+          "key": "user_id / anonymous_id",
+          "confidence": 0.4
+        }
+      ]
+    },
+    "document.delivered": {
+      "status": "partial",
+      "sources": [
+        {
+          "kind": "event",
+          "ref": "sg_health_retail_acko_prod_ios.tap_upload_kyc_document",
+          "how": "event fired",
+          "key": "user_id / anonymous_id",
+          "confidence": 0.4
+        }
+      ]
+    }
+  },
+  "cases": [
+    "c261207-120fed"
+  ],
+  "updated": "2026-12-07T13:46:31Z"
+}

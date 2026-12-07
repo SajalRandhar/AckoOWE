@@ -1,0 +1,4 @@
+interface:
+  display_name: "Owe Data Schema Discovery"
+  short_description: "Discover entity and state storage across distributed databases."
+  default_prompt: "Use $owe-data-schema-discovery to discover entity and state storage across distributed databases."

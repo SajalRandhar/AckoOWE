@@ -1,0 +1,4 @@
+interface:
+  display_name: "Agent Execution Tracing"
+  short_description: "Observe and debug multi-agent decisions, tool calls, handoffs and outcomes "
+  default_prompt: "Apply owe-agent-execution-tracing to the current authorized investigation and return evidence-backed artifacts."

@@ -1,0 +1,129 @@
+{
+  "schema_version": 1,
+  "id": "event:sg_central_payment_acko_prod.payment_success",
+  "kind": "event",
+  "ref": "sg_central_payment_acko_prod.payment_success",
+  "title": "payment success",
+  "description": "Central Segment payment_success; not health-scoped and not joinable to a proposal.",
+  "lob": [
+    "auto",
+    "health"
+  ],
+  "tags": [
+    "payment",
+    "segment"
+  ],
+  "layer": "frontend-events",
+  "status": "candidate",
+  "proves": [
+    {
+      "state": "payment.captured",
+      "how": "Event row exists. Schema stub has id/status/timestamps only; no lob or order_id. Volume stable (~2100/day, no drop through 2026-12-05).",
+      "key": "id",
+      "confidence": 0.32,
+      "case": "c261207-21ea1a",
+      "at": "2026-12-07T10:10:54Z"
+    }
+  ],
+  "facts": {
+    "daily_volume_avg": 2100,
+    "latest_day": "2026-12-06"
+  },
+  "usage": {},
+  "caveats": [
+    "Amplitude and Segment tracking plan are not configured.",
+    "Do not advance the state machine on this event.",
+    "No proposal_id or order_id in the described schema.",
+    "Not health-retail specific.",
+    "Not proven health-retail-only.",
+    "Not system of record.",
+    "Same stub schema on payment_initiated and payment_failed.",
+    "Schema stub; do not assume proposal_id."
+  ],
+  "owners": [],
+  "comments": [],
+  "provenance": {
+    "first_seen": "2026-12-06T13:24:25Z",
+    "last_verified": "2026-12-07T10:10:54Z",
+    "verified_by": "source-discovery agent",
+    "cases": [
+      "c261206-0dd767",
+      "c261207-617c79",
+      "c261207-21ea1a"
+    ],
+    "evidence": [
+      {
+        "what": "daily volume",
+        "sql": "SELECT DATE(_PARTITIONTIME) AS day, COUNT(*) AS events\nFROM `storm-wall-185017.sg_central_payment_acko_prod.payment_success`\nWHERE _PARTITIONTIME >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 14 DAY)\nGROUP BY day ORDER BY day",
+        "at": "2026-12-06T13:24:25Z",
+        "case": "c261206-0dd767"
+      },
+      {
+        "what": "proves payment.captured",
+        "steps": [
+          64,
+          80,
+          112,
+          135
+        ],
+        "at": "2026-12-06T13:26:29Z",
+        "case": "c261206-0dd767"
+      },
+      {
+        "what": "daily volume",
+        "sql": "SELECT DATE(_PARTITIONTIME) AS day, COUNT(*) AS events\nFROM `storm-wall-185017.sg_central_payment_acko_prod.payment_success`\nWHERE _PARTITIONTIME >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 14 DAY)\nGROUP BY day ORDER BY day",
+        "at": "2026-12-07T07:14:30Z",
+        "case": "c261207-617c79"
+      },
+      {
+        "what": "proves payment.captured",
+        "steps": [
+          58,
+          69,
+          98
+        ],
+        "at": "2026-12-07T07:16:15Z",
+        "case": "c261207-617c79"
+      },
+      {
+        "what": "daily volume",
+        "sql": "SELECT DATE(_PARTITIONTIME) AS day, COUNT(*) AS events\nFROM `storm-wall-185017.sg_central_payment_acko_prod.payment_success`\nWHERE _PARTITIONTIME >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 14 DAY)\nGROUP BY day ORDER BY day",
+        "at": "2026-12-07T10:09:59Z",
+        "case": "c261207-21ea1a"
+      },
+      {
+        "what": "proves payment.captured",
+        "steps": [
+          42,
+          119,
+          126
+        ],
+        "at": "2026-12-07T10:10:54Z",
+        "case": "c261207-21ea1a"
+      }
+    ]
+  },
+  "ttl_days": 3,
+  "history": [
+    {
+      "at": "2026-12-06T13:24:25Z",
+      "by": "source-discovery agent",
+      "change": "facts.daily_volume_avg, facts.latest_day, layer"
+    },
+    {
+      "at": "2026-12-06T13:26:29Z",
+      "by": "source-discovery agent",
+      "change": "status\u2192candidate, description, tags, lob, caveats, proves payment.captured"
+    },
+    {
+      "at": "2026-12-07T07:16:15Z",
+      "by": "source-discovery agent",
+      "change": "description, lob, caveats, proves payment.captured"
+    },
+    {
+      "at": "2026-12-07T10:10:54Z",
+      "by": "source-discovery agent",
+      "change": "description, caveats, proves payment.captured"
+    }
+  ]
+}

@@ -1,0 +1,101 @@
+{
+  "schema_version": 1,
+  "id": "table:sg_health_retail_acko_prod_ios.tap_upload_kyc_document",
+  "kind": "table",
+  "ref": "sg_health_retail_acko_prod_ios.tap_upload_kyc_document",
+  "title": "tap upload kyc document",
+  "description": "",
+  "lob": [],
+  "tags": [],
+  "layer": "frontend-events",
+  "status": "observed",
+  "proves": [],
+  "facts": {
+    "columns": [
+      {
+        "column": "id",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "status",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "created_at",
+        "type": "TIMESTAMP",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "updated_at",
+        "type": "TIMESTAMP",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "_PARTITIONTIME",
+        "type": "TIMESTAMP",
+        "partition": true,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      }
+    ],
+    "partition_column": "_PARTITIONTIME",
+    "clustering": [],
+    "time_columns": [
+      "created_at",
+      "updated_at"
+    ],
+    "status_columns": [
+      "status"
+    ],
+    "key_columns": [
+      "id"
+    ],
+    "pii_columns": [],
+    "row_count": 140000,
+    "size_gb": 0.07,
+    "last_modified": "2026-12-06 05:40:12"
+  },
+  "usage": {},
+  "caveats": [],
+  "owners": [],
+  "comments": [],
+  "provenance": {
+    "first_seen": "2026-12-06T13:25:22Z",
+    "last_verified": "2026-12-06T13:25:22Z",
+    "verified_by": "source-discovery agent",
+    "cases": [
+      "c261206-0dd767"
+    ],
+    "evidence": [
+      {
+        "what": "schema",
+        "sql": "SELECT c.column_name AS column, c.data_type, c.is_partitioning_column = 'YES' AS is_partition,\n       c.clustering_ordinal_position AS cluster_pos, d.description\nFROM `storm-wall-185017.sg_health_retail_acko_prod_ios.INFORMATION_SCHEMA.COLUMNS` c\nLEFT JOIN `storm-wall-185017.sg_health_retail_acko_prod_ios.INFORMATION_SCHEMA.COLUMN_FIELD_PATHS` d\n  ON d.table_name = c.table_name AND d.field_path = c.column_name\nWHERE c.table_name = 'tap_upload_kyc_document' ORDER BY c.ordinal_position",
+        "at": "2026-12-06T13:25:22Z",
+        "case": "c261206-0dd767"
+      }
+    ]
+  },
+  "ttl_days": 7,
+  "history": [
+    {
+      "at": "2026-12-06T13:25:22Z",
+      "by": "source-discovery agent",
+      "change": "facts.columns, facts.partition_column, facts.clustering, facts.time_columns, facts.status_columns, facts.key_columns, facts.pii_columns, facts.row_count, facts.size_gb, facts.last_modified, layer"
+    }
+  ]
+}

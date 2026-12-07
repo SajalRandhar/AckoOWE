@@ -1,0 +1,1 @@
+-- BLOCKED REVIEW SCAFFOLD: no executable CTEs until approved source lineage and a stable join are verified. Metadata only; no rows were queried. See mapping section 2 and candidate_classification.csv.

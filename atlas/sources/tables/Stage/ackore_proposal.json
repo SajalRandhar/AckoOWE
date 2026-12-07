@@ -1,0 +1,127 @@
+{
+  "schema_version": 1,
+  "id": "table:Stage.ackore_proposal",
+  "kind": "table",
+  "ref": "Stage.ackore_proposal",
+  "title": "ackore proposal",
+  "description": "one row per proposal",
+  "lob": [],
+  "tags": [
+    "knowledge-pack",
+    "policy"
+  ],
+  "layer": "bronze",
+  "status": "candidate",
+  "proves": [],
+  "facts": {
+    "grain": "one row per proposal",
+    "key_columns": [
+      "id"
+    ],
+    "observations": [
+      "Proposal \u2194 payment join through payment_id is unverified."
+    ],
+    "trust": "candidate",
+    "columns": [
+      {
+        "column": "id",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "status",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "created_at",
+        "type": "TIMESTAMP",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "updated_at",
+        "type": "TIMESTAMP",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "_PARTITIONTIME",
+        "type": "TIMESTAMP",
+        "partition": true,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      }
+    ],
+    "partition_column": "_PARTITIONTIME",
+    "clustering": [],
+    "time_columns": [
+      "created_at",
+      "updated_at"
+    ],
+    "status_columns": [
+      "status"
+    ],
+    "pii_columns": []
+  },
+  "usage": {
+    "readers_7d": 21,
+    "queries_7d": 137,
+    "last_read": "2026-12-06 11:01:02"
+  },
+  "caveats": [],
+  "owners": [],
+  "comments": [],
+  "provenance": {
+    "first_seen": "2026-12-06T13:08:39Z",
+    "last_verified": "2026-12-07T07:16:16Z",
+    "verified_by": "source-discovery agent",
+    "cases": [
+      "c261206-0dd767",
+      "c261207-617c79"
+    ],
+    "evidence": [
+      {
+        "what": "knowledge pack 2026-12-05",
+        "source_id": "policy.ackore_proposal",
+        "at": "2026-12-06T13:08:39Z",
+        "case": null
+      },
+      {
+        "what": "schema",
+        "sql": "SELECT c.column_name AS column, c.data_type, c.is_partitioning_column = 'YES' AS is_partition,\n       c.clustering_ordinal_position AS cluster_pos, d.description\nFROM `storm-wall-185017.Stage.INFORMATION_SCHEMA.COLUMNS` c\nLEFT JOIN `storm-wall-185017.Stage.INFORMATION_SCHEMA.COLUMN_FIELD_PATHS` d\n  ON d.table_name = c.table_name AND d.field_path = c.column_name\nWHERE c.table_name = 'ackore_proposal' ORDER BY c.ordinal_position",
+        "at": "2026-12-06T13:23:43Z",
+        "case": "c261206-0dd767"
+      }
+    ]
+  },
+  "ttl_days": 7,
+  "history": [
+    {
+      "at": "2026-12-06T13:08:39Z",
+      "by": "knowledge pack 2026-12-05",
+      "change": "facts.grain, facts.key_columns, facts.observations, facts.trust, status\u2192candidate, description, tags"
+    },
+    {
+      "at": "2026-12-06T13:23:43Z",
+      "by": "source-discovery agent",
+      "change": "facts.columns, facts.partition_column, facts.clustering, facts.time_columns, facts.status_columns, facts.key_columns, facts.pii_columns, layer"
+    },
+    {
+      "at": "2026-12-06T13:26:38Z",
+      "by": "source-discovery agent",
+      "change": "usage"
+    }
+  ]
+}

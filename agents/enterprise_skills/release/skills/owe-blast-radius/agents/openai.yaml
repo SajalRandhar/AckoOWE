@@ -1,0 +1,4 @@
+interface:
+  display_name: "Owe Blast Radius"
+  short_description: "A product regression may affect silent customers without tickets."
+  default_prompt: "Use $owe-blast-radius to a product regression may affect silent customers without tickets."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Owe Brand Escalation Signal"
+  short_description: "Public and internal signals indicate possible widespread broken experience."
+  default_prompt: "Use $owe-brand-escalation-signal to public and internal signals indicate possible widespread broken experience."

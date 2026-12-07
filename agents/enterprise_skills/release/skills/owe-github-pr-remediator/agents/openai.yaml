@@ -1,0 +1,4 @@
+interface:
+  display_name: "Owe Github Pr Remediator"
+  short_description: "A verified code problem admits a small, reviewable patch."
+  default_prompt: "Use $owe-github-pr-remediator to a verified code problem admits a small, reviewable patch."

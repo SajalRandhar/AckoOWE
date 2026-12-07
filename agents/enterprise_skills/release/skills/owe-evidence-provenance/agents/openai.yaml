@@ -1,0 +1,4 @@
+interface:
+  display_name: "Owe Evidence Provenance"
+  short_description: "A conclusion needs trustworthy traceable evidence."
+  default_prompt: "Use $owe-evidence-provenance to a conclusion needs trustworthy traceable evidence."

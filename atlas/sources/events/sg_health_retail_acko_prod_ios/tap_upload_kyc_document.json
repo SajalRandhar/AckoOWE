@@ -1,0 +1,153 @@
+{
+  "schema_version": 1,
+  "id": "event:sg_health_retail_acko_prod_ios.tap_upload_kyc_document",
+  "kind": "event",
+  "ref": "sg_health_retail_acko_prod_ios.tap_upload_kyc_document",
+  "title": "tap upload kyc document",
+  "description": "iOS health retail document-upload tap; volume dropped after 2026-12-04.",
+  "lob": [
+    "auto",
+    "health"
+  ],
+  "tags": [
+    "document",
+    "health",
+    "ios",
+    "kyc",
+    "segment"
+  ],
+  "layer": "frontend-events",
+  "status": "candidate",
+  "proves": [
+    {
+      "state": "kyc.initiated",
+      "how": "Event row exists for an iOS document-upload tap. Not a backend initiation. Last full day 2026-12-05 was 992 vs 12-day mean 1995 (~50% drop from 2026-12-04).",
+      "key": "id",
+      "confidence": 0.28,
+      "case": "c261207-21ea1a",
+      "at": "2026-12-07T10:11:06Z"
+    },
+    {
+      "state": "document.sent",
+      "how": "event fired",
+      "key": "user_id / anonymous_id",
+      "confidence": 0.4,
+      "case": "c261207-120fed",
+      "at": "2026-12-07T13:46:31Z"
+    },
+    {
+      "state": "document.delivered",
+      "how": "event fired",
+      "key": "user_id / anonymous_id",
+      "confidence": 0.4,
+      "case": "c261207-120fed",
+      "at": "2026-12-07T13:46:31Z"
+    }
+  ],
+  "facts": {
+    "daily_volume_avg": 1918,
+    "latest_day": "2026-12-06"
+  },
+  "usage": {},
+  "caveats": [
+    "Do not advance the state machine on this event.",
+    "Schema stub has no proposal_id.",
+    "Schema stub; no proposal_id.",
+    "Tap is not KYC initiated and not manual review.",
+    "Tap is not manual review and not KYC initiated.",
+    "iOS only; no Android or web health KYC event found."
+  ],
+  "owners": [],
+  "comments": [],
+  "provenance": {
+    "first_seen": "2026-12-06T13:24:25Z",
+    "last_verified": "2026-12-07T13:46:31Z",
+    "verified_by": "source-discovery agent",
+    "cases": [
+      "c261206-0dd767",
+      "c261207-21ea1a",
+      "c261207-120fed"
+    ],
+    "evidence": [
+      {
+        "what": "daily volume",
+        "sql": "SELECT DATE(_PARTITIONTIME) AS day, COUNT(*) AS events\nFROM `storm-wall-185017.sg_health_retail_acko_prod_ios.tap_upload_kyc_document`\nWHERE _PARTITIONTIME >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 14 DAY)\nGROUP BY day ORDER BY day",
+        "at": "2026-12-06T13:24:25Z",
+        "case": "c261206-0dd767"
+      },
+      {
+        "what": "proves kyc.initiated",
+        "steps": [
+          64,
+          80,
+          110,
+          139
+        ],
+        "at": "2026-12-06T13:26:29Z",
+        "case": "c261206-0dd767"
+      },
+      {
+        "what": "daily volume",
+        "sql": "SELECT DATE(_PARTITIONTIME) AS day, COUNT(*) AS events\nFROM `storm-wall-185017.sg_health_retail_acko_prod_ios.tap_upload_kyc_document`\nWHERE _PARTITIONTIME >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 14 DAY)\nGROUP BY day ORDER BY day",
+        "at": "2026-12-07T10:09:59Z",
+        "case": "c261207-21ea1a"
+      },
+      {
+        "what": "proves kyc.initiated",
+        "steps": [
+          42,
+          117,
+          128
+        ],
+        "at": "2026-12-07T10:11:06Z",
+        "case": "c261207-21ea1a"
+      },
+      {
+        "what": "daily volume",
+        "sql": "SELECT DATE(_PARTITIONTIME) AS day, COUNT(*) AS events\nFROM `storm-wall-185017.sg_health_retail_acko_prod_ios.tap_upload_kyc_document`\nWHERE _PARTITIONTIME >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 14 DAY)\nGROUP BY day ORDER BY day",
+        "at": "2026-12-07T13:46:31Z",
+        "case": "c261207-120fed"
+      },
+      {
+        "what": "proves document.sent",
+        "steps": [],
+        "at": "2026-12-07T13:46:31Z",
+        "case": "c261207-120fed"
+      },
+      {
+        "what": "proves document.delivered",
+        "steps": [],
+        "at": "2026-12-07T13:46:31Z",
+        "case": "c261207-120fed"
+      }
+    ]
+  },
+  "ttl_days": 3,
+  "history": [
+    {
+      "at": "2026-12-06T13:24:25Z",
+      "by": "source-discovery agent",
+      "change": "facts.daily_volume_avg, facts.latest_day, layer"
+    },
+    {
+      "at": "2026-12-06T13:26:29Z",
+      "by": "source-discovery agent",
+      "change": "status\u2192candidate, description, tags, lob, caveats, proves kyc.initiated"
+    },
+    {
+      "at": "2026-12-07T10:11:06Z",
+      "by": "source-discovery agent",
+      "change": "description, caveats, proves kyc.initiated"
+    },
+    {
+      "at": "2026-12-07T13:46:31Z",
+      "by": "source-discovery agent",
+      "change": "tags, lob, proves document.sent"
+    },
+    {
+      "at": "2026-12-07T13:46:31Z",
+      "by": "source-discovery agent",
+      "change": "proves document.delivered"
+    }
+  ]
+}

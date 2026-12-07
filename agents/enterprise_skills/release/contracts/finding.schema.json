@@ -1,0 +1,45 @@
+{
+  "type": "object",
+  "required": [
+    "finding_id",
+    "taxonomy",
+    "journey_id",
+    "status",
+    "evidence_refs",
+    "unknowns"
+  ],
+  "properties": {
+    "finding_id": {
+      "type": "string"
+    },
+    "taxonomy": {
+      "type": "string"
+    },
+    "journey_id": {
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "hypothesis",
+        "corroborated",
+        "verified",
+        "resolved",
+        "dismissed"
+      ]
+    },
+    "evidence_refs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "unknowns": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false
+}
