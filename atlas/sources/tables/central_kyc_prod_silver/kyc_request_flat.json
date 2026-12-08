@@ -4,7 +4,7 @@
   "kind": "table",
   "ref": "central_kyc_prod_silver.kyc_request_flat",
   "title": "kyc request flat",
-  "description": "KYC complete only when kyc_request_flat.status = SUCCESS.",
+  "description": "KYC service defines SUCCESS as complete and explicitly distinguishes PARTIAL_SUCCESS; production silver flat table contains status, updated_on, and reference_id.",
   "lob": [
     "auto",
     "health"
@@ -14,6 +14,7 @@
     "decision",
     "health",
     "kyc",
+    "production",
     "proposal",
     "silver"
   ],
@@ -51,6 +52,14 @@
       "confidence": 0.76,
       "case": "c261207-21ea1a",
       "at": "2026-12-07T10:10:54Z"
+    },
+    {
+      "state": "auto.kyc_completed",
+      "how": "KYC completion only when status = 'SUCCESS'; code says PARTIAL_SUCCESS is not complete. Use updated_on as the status-update timestamp and reference_id as the proposed purchase correlation key; confirm mapping to proposal_id before joining.",
+      "key": "reference_id (proposal correlation per code; validate against proposal_id in consuming system)",
+      "confidence": 0.88,
+      "case": "c261207-63d5d5",
+      "at": "2026-12-07T16:31:18Z"
     }
   ],
   "facts": {
@@ -343,6 +352,7 @@
     "7-day counts: INITIATED 4222, CREATED 4461, SUCCESS 50608.",
     "Cannot scope to health retail.",
     "Code writes central_kyc_prod.kyc_request; this silver flat is the analytical copy.",
+    "Code/table linkage is from demo bundled implementation; validate same mapping against production service deployment.",
     "Customers already in SUCCESS/REJECTED/FAILED are not in this predicate even if they started KYC.",
     "Demo code writes central_kyc_prod.kyc_request; silver flat is the queryable copy.",
     "Do not treat PARTIAL_SUCCESS or VERIFICATION_PENDING as approved.",
@@ -362,32 +372,22 @@
     "kyc_purpose is PROPOSAL vs ENDORSEMENT, not LOB, so auto cannot be filtered here.",
     "reference_id is the code join key but is not proven equal to a health proposal_id.",
     "reference_id is the only business key, and code does not say it equals proposal_id or order_id.",
+    "reference_id mapping to proposal_id is not confirmed as identical; do not assume without consumer-side validation.",
     "user_id exists but auto_ackore_silver.policy has no user_id."
   ],
   "owners": [],
   "comments": [],
   "provenance": {
     "first_seen": "2026-12-06T13:23:17Z",
-    "last_verified": "2026-12-07T10:11:07Z",
+    "last_verified": "2026-12-07T16:31:55Z",
     "verified_by": "source-discovery agent",
     "cases": [
       "c261206-0dd767",
       "c261207-617c79",
-      "c261207-21ea1a"
+      "c261207-21ea1a",
+      "c261207-63d5d5"
     ],
     "evidence": [
-      {
-        "what": "profile created_for",
-        "sql": "SELECT CAST(created_for AS STRING) AS value, COUNT(*) AS n\nFROM `storm-wall-185017.central_kyc_prod_silver.kyc_request_flat` WHERE updated_on >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 7 DAY)\nGROUP BY value ORDER BY n DESC LIMIT 40",
-        "at": "2026-12-06T13:23:30Z",
-        "case": "c261206-0dd767"
-      },
-      {
-        "what": "profile tenant_id",
-        "sql": "SELECT CAST(tenant_id AS STRING) AS value, COUNT(*) AS n\nFROM `storm-wall-185017.central_kyc_prod_silver.kyc_request_flat` WHERE updated_on >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 7 DAY)\nGROUP BY value ORDER BY n DESC LIMIT 40",
-        "at": "2026-12-06T13:23:35Z",
-        "case": "c261206-0dd767"
-      },
       {
         "what": "profile config_id",
         "sql": "SELECT CAST(config_id AS STRING) AS value, COUNT(*) AS n\nFROM `storm-wall-185017.central_kyc_prod_silver.kyc_request_flat` WHERE updated_on >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 7 DAY)\nGROUP BY value ORDER BY n DESC LIMIT 40",
@@ -483,6 +483,24 @@
         ],
         "at": "2026-12-07T10:10:54Z",
         "case": "c261207-21ea1a"
+      },
+      {
+        "what": "freshness",
+        "sql": "SELECT MAX(updated_on) AS latest, COUNT(*) AS rows_7d\nFROM `storm-wall-185017.central_kyc_prod_silver.kyc_request_flat` WHERE updated_on >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 7 DAY)",
+        "at": "2026-12-07T16:30:49Z",
+        "case": "c261207-63d5d5"
+      },
+      {
+        "what": "proves auto.kyc_completed",
+        "steps": [
+          35,
+          44,
+          47,
+          50,
+          53
+        ],
+        "at": "2026-12-07T16:31:18Z",
+        "case": "c261207-63d5d5"
       }
     ]
   },
@@ -567,6 +585,11 @@
       "at": "2026-12-07T10:11:07Z",
       "by": "source-discovery agent",
       "change": "usage"
+    },
+    {
+      "at": "2026-12-07T16:31:18Z",
+      "by": "source-discovery agent",
+      "change": "description, tags, caveats, proves auto.kyc_completed"
     }
   ]
 }

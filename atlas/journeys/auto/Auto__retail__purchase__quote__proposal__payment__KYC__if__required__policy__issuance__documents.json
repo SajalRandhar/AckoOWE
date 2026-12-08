@@ -1,0 +1,78 @@
+{
+  "lob": "auto",
+  "journey": "Auto retail purchase: quote/proposal \u2192 payment \u2192 KYC (if required) \u2192 policy issuance \u2192 documents",
+  "states": {
+    "auto.proposal_created": {
+      "status": "gap",
+      "sources": []
+    },
+    "payment.initiated": {
+      "status": "gap",
+      "sources": []
+    },
+    "payment.captured": {
+      "status": "gap",
+      "sources": []
+    },
+    "auto.kyc_completed": {
+      "status": "proven",
+      "sources": [
+        {
+          "kind": "table",
+          "ref": "central_kyc_prod_silver.kyc_request_flat",
+          "how": "KYC completion only when status = 'SUCCESS'; code says PARTIAL_SUCCESS is not complete. Use updated_on as the status-update timestamp and reference_id as the proposed purchase correlation key; confirm mapping to proposal_id before joining.",
+          "key": "reference_id (proposal correlation per code; validate against proposal_id in consuming system)",
+          "confidence": 0.88
+        }
+      ]
+    },
+    "auto.policy_issued": {
+      "status": "gap",
+      "sources": []
+    },
+    "auto.documents_available": {
+      "status": "gap",
+      "sources": []
+    },
+    "auto.checkout_action_observed": {
+      "status": "partial",
+      "sources": [
+        {
+          "kind": "event",
+          "ref": "sg_auto_buy_prod.tap_btn_checkout_cta",
+          "how": "Event firing indicates a checkout CTA interaction; event props include step for UI context, but it does not prove backend proposal creation, payment success, or issuance.",
+          "key": "event identity/properties require customer and proposal ID validation before journey joins",
+          "confidence": 0.57
+        }
+      ]
+    },
+    "auto.kyc_status_observed": {
+      "status": "partial",
+      "sources": [
+        {
+          "kind": "event",
+          "ref": "sg_auto_buy_prod.autobuy_kyc_status",
+          "how": "Event property kyc_status reports a frontend KYC status for proposal_id; treat only as customer-flow telemetry and not authoritative completion without the backend SUCCESS record.",
+          "key": "proposal_id",
+          "confidence": 0.66
+        }
+      ]
+    },
+    "payment.initiation_observed": {
+      "status": "partial",
+      "sources": [
+        {
+          "kind": "event",
+          "ref": "sg_central_payment_acko_prod.payment_initiated",
+          "how": "Event indicates an initiation signal only; it does not prove payment capture/success and was not joined to an auto proposal in this discovery.",
+          "key": "No validated auto proposal join key",
+          "confidence": 0.38
+        }
+      ]
+    }
+  },
+  "cases": [
+    "c261207-63d5d5"
+  ],
+  "updated": "2026-12-07T16:32:01Z"
+}

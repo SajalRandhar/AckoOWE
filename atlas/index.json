@@ -1,6 +1,6 @@
 {
- "generated": "2026-12-07T13:46:31Z",
- "count": 31,
+ "generated": "2026-12-07T16:31:55Z",
+ "count": 32,
  "entries": [
   {
    "id": "code:kyc-service/src/kyc/service.py",
@@ -46,7 +46,7 @@
    ],
    "comments": 0,
    "freshness": {
-    "age_days": 0.1,
+    "age_days": 0.3,
     "fresh": true,
     "ttl_days": 30
    },
@@ -57,16 +57,106 @@
    "kind": "event",
    "ref": "sg_auto_buy_prod.autobuy_kyc_status",
    "title": "autobuy kyc status",
-   "description": "",
-   "status": "observed",
-   "tags": [],
-   "lob": [],
+   "description": "Bundled frontend emits autobuy_kyc_status with kyc_status and proposal_id; corresponding Segment event volume is active.",
+   "status": "candidate",
+   "tags": [
+    "auto",
+    "frontend-event",
+    "kyc"
+   ],
+   "lob": [
+    "auto"
+   ],
    "layer": "frontend-events",
-   "proves": [],
+   "proves": [
+    {
+     "state": "auto.kyc_status_observed",
+     "how": "Event property kyc_status reports a frontend KYC status for proposal_id; treat only as customer-flow telemetry and not authoritative completion without the backend SUCCESS record.",
+     "confidence": 0.66
+    }
+   ],
    "facts": {
     "daily_volume_avg": 10662
    },
-   "caveats": [],
+   "caveats": [
+    "2026-12-06 count is partial day; no drop flag was raised.",
+    "Backend table status is authoritative; frontend event alone is not proof."
+   ],
+   "comments": 0,
+   "freshness": {
+    "age_days": 0.0,
+    "fresh": true,
+    "ttl_days": 3
+   },
+   "cases": 3
+  },
+  {
+   "id": "event:sg_auto_buy_prod.tap_btn_checkout_cta",
+   "kind": "event",
+   "ref": "sg_auto_buy_prod.tap_btn_checkout_cta",
+   "title": "tap btn checkout cta",
+   "description": "Bundled auto checkout KYC component emits tap_btn_checkout_cta; production Segment event is present with active daily volume.",
+   "status": "candidate",
+   "tags": [
+    "auto",
+    "checkout",
+    "frontend-event"
+   ],
+   "lob": [
+    "auto"
+   ],
+   "layer": "frontend-events",
+   "proves": [
+    {
+     "state": "auto.checkout_action_observed",
+     "how": "Event firing indicates a checkout CTA interaction; event props include step for UI context, but it does not prove backend proposal creation, payment success, or issuance.",
+     "confidence": 0.57
+    }
+   ],
+   "facts": {
+    "daily_volume_avg": 7800
+   },
+   "caveats": [
+    "Frontend event is not a system-of-record state; validate identity/join properties before use.",
+    "Volume shows 2026-12-06 partial-day count; no drop flag was raised."
+   ],
+   "comments": 0,
+   "freshness": {
+    "age_days": 0.0,
+    "fresh": true,
+    "ttl_days": 3
+   },
+   "cases": 1
+  },
+  {
+   "id": "event:sg_central_payment_acko_prod.payment_initiated",
+   "kind": "event",
+   "ref": "sg_central_payment_acko_prod.payment_initiated",
+   "title": "payment initiated",
+   "description": "Production Segment event for general payment initiation with active volume; auto-specific linkage not established.",
+   "status": "candidate",
+   "tags": [
+    "frontend-event",
+    "payment"
+   ],
+   "lob": [
+    "auto"
+   ],
+   "layer": "frontend-events",
+   "proves": [
+    {
+     "state": "payment.initiation_observed",
+     "how": "Event indicates an initiation signal only; it does not prove payment capture/success and was not joined to an auto proposal in this discovery.",
+     "confidence": 0.38
+    }
+   ],
+   "facts": {
+    "daily_volume_avg": 2100
+   },
+   "caveats": [
+    "No code linkage or validated proposal/order key; cannot establish auto-specific coverage.",
+    "Not proof of successful or captured payment."
+   ],
    "comments": 0,
    "freshness": {
     "age_days": 0.0,
@@ -74,29 +164,6 @@
     "ttl_days": 3
    },
    "cases": 2
-  },
-  {
-   "id": "event:sg_central_payment_acko_prod.payment_initiated",
-   "kind": "event",
-   "ref": "sg_central_payment_acko_prod.payment_initiated",
-   "title": "payment initiated",
-   "description": "",
-   "status": "observed",
-   "tags": [],
-   "lob": [],
-   "layer": "frontend-events",
-   "proves": [],
-   "facts": {
-    "daily_volume_avg": 2100
-   },
-   "caveats": [],
-   "comments": 0,
-   "freshness": {
-    "age_days": 0.3,
-    "fresh": true,
-    "ttl_days": 3
-   },
-   "cases": 1
   },
   {
    "id": "event:sg_central_payment_acko_prod.payment_success",
@@ -136,7 +203,7 @@
    ],
    "comments": 0,
    "freshness": {
-    "age_days": 0.1,
+    "age_days": 0.3,
     "fresh": true,
     "ttl_days": 3
    },
@@ -191,7 +258,7 @@
    ],
    "comments": 0,
    "freshness": {
-    "age_days": 0.0,
+    "age_days": 0.1,
     "fresh": true,
     "ttl_days": 3
    },
@@ -230,7 +297,7 @@
    "caveats": [],
    "comments": 0,
    "freshness": {
-    "age_days": 1.0,
+    "age_days": 1.1,
     "fresh": true,
     "ttl_days": 7
    },
@@ -254,7 +321,7 @@
    "caveats": [],
    "comments": 0,
    "freshness": {
-    "age_days": 1.0,
+    "age_days": 1.1,
     "fresh": true,
     "ttl_days": 7
    },
@@ -287,7 +354,7 @@
    "caveats": [],
    "comments": 0,
    "freshness": {
-    "age_days": 0.3,
+    "age_days": 0.4,
     "fresh": true,
     "ttl_days": 7
    },
@@ -311,7 +378,7 @@
    "caveats": [],
    "comments": 0,
    "freshness": {
-    "age_days": 1.0,
+    "age_days": 1.1,
     "fresh": true,
     "ttl_days": 7
    },
@@ -382,7 +449,7 @@
    ],
    "comments": 0,
    "freshness": {
-    "age_days": 0.0,
+    "age_days": 0.2,
     "fresh": true,
     "ttl_days": 7
    },
@@ -434,7 +501,7 @@
    "caveats": [],
    "comments": 0,
    "freshness": {
-    "age_days": 0.1,
+    "age_days": 0.3,
     "fresh": true,
     "ttl_days": 7
    },
@@ -486,7 +553,7 @@
    "caveats": [],
    "comments": 0,
    "freshness": {
-    "age_days": 0.1,
+    "age_days": 0.3,
     "fresh": true,
     "ttl_days": 7
    },
@@ -538,7 +605,7 @@
    "caveats": [],
    "comments": 0,
    "freshness": {
-    "age_days": 0.1,
+    "age_days": 0.3,
     "fresh": true,
     "ttl_days": 7
    },
@@ -570,7 +637,7 @@
    "caveats": [],
    "comments": 0,
    "freshness": {
-    "age_days": 1.0,
+    "age_days": 1.1,
     "fresh": true,
     "ttl_days": 7
    },
@@ -581,13 +648,14 @@
    "kind": "table",
    "ref": "central_kyc_prod_silver.kyc_request_flat",
    "title": "kyc request flat",
-   "description": "KYC complete only when kyc_request_flat.status = SUCCESS.",
+   "description": "KYC service defines SUCCESS as complete and explicitly distinguishes PARTIAL_SUCCESS; production silver flat table contains status, updated_on, and reference_id.",
    "status": "candidate",
    "tags": [
     "auto",
     "decision",
     "health",
     "kyc",
+    "production",
     "proposal",
     "silver"
    ],
@@ -616,6 +684,11 @@
      "state": "kyc.approved",
      "how": "status = 'SUCCESS' on updated_on. Code sets SUCCESS only when match_score >= 0.8 and documents_ok, then publishes kyc.verified on reference_id. PARTIAL_SUCCESS is identity matched with document pending and is NOT complete. REJECTED is an ops rejection, not approval.",
      "confidence": 0.76
+    },
+    {
+     "state": "auto.kyc_completed",
+     "how": "KYC completion only when status = 'SUCCESS'; code says PARTIAL_SUCCESS is not complete. Use updated_on as the status-update timestamp and reference_id as the proposed purchase correlation key; confirm mapping to proposal_id before joining.",
+     "confidence": 0.88
     }
    ],
    "facts": {
@@ -702,6 +775,7 @@
     "7-day counts: INITIATED 4222, CREATED 4461, SUCCESS 50608.",
     "Cannot scope to health retail.",
     "Code writes central_kyc_prod.kyc_request; this silver flat is the analytical copy.",
+    "Code/table linkage is from demo bundled implementation; validate same mapping against production service deployment.",
     "Customers already in SUCCESS/REJECTED/FAILED are not in this predicate even if they started KYC.",
     "Demo code writes central_kyc_prod.kyc_request; silver flat is the queryable copy.",
     "Do not treat PARTIAL_SUCCESS or VERIFICATION_PENDING as approved.",
@@ -721,15 +795,16 @@
     "kyc_purpose is PROPOSAL vs ENDORSEMENT, not LOB, so auto cannot be filtered here.",
     "reference_id is the code join key but is not proven equal to a health proposal_id.",
     "reference_id is the only business key, and code does not say it equals proposal_id or order_id.",
+    "reference_id mapping to proposal_id is not confirmed as identical; do not assume without consumer-side validation.",
     "user_id exists but auto_ackore_silver.policy has no user_id."
    ],
    "comments": 0,
    "freshness": {
-    "age_days": 0.1,
+    "age_days": 0.0,
     "fresh": true,
     "ttl_days": 7
    },
-   "cases": 3
+   "cases": 4
   },
   {
    "id": "table:firefly_payment_manager_silver.firefly_ps_payment_flat",
@@ -910,7 +985,7 @@
    "caveats": [],
    "comments": 0,
    "freshness": {
-    "age_days": 1.0,
+    "age_days": 1.1,
     "fresh": true,
     "ttl_days": 7
    },
@@ -937,7 +1012,7 @@
    "caveats": [],
    "comments": 0,
    "freshness": {
-    "age_days": 1.0,
+    "age_days": 1.1,
     "fresh": true,
     "ttl_days": 7
    },
@@ -963,7 +1038,7 @@
    "caveats": [],
    "comments": 0,
    "freshness": {
-    "age_days": 1.0,
+    "age_days": 1.1,
     "fresh": true,
     "ttl_days": 7
    },
@@ -997,7 +1072,7 @@
    "caveats": [],
    "comments": 0,
    "freshness": {
-    "age_days": 1.0,
+    "age_days": 1.1,
     "fresh": true,
     "ttl_days": 7
    },
@@ -1024,7 +1099,7 @@
    "caveats": [],
    "comments": 0,
    "freshness": {
-    "age_days": 1.0,
+    "age_days": 1.1,
     "fresh": true,
     "ttl_days": 7
    },
@@ -1051,7 +1126,7 @@
    "caveats": [],
    "comments": 0,
    "freshness": {
-    "age_days": 1.0,
+    "age_days": 1.1,
     "fresh": true,
     "ttl_days": 7
    },
@@ -1176,7 +1251,7 @@
    "caveats": [],
    "comments": 0,
    "freshness": {
-    "age_days": 0.3,
+    "age_days": 0.4,
     "fresh": true,
     "ttl_days": 7
    },
@@ -1237,7 +1312,7 @@
    "caveats": [],
    "comments": 0,
    "freshness": {
-    "age_days": 0.2,
+    "age_days": 0.3,
     "fresh": true,
     "ttl_days": 7
    },
@@ -1271,7 +1346,7 @@
    "caveats": [],
    "comments": 0,
    "freshness": {
-    "age_days": 1.0,
+    "age_days": 1.1,
     "fresh": true,
     "ttl_days": 7
    },
@@ -1408,7 +1483,7 @@
    ],
    "comments": 0,
    "freshness": {
-    "age_days": 0.0,
+    "age_days": 0.2,
     "fresh": true,
     "ttl_days": 7
    },
@@ -1452,7 +1527,7 @@
    "caveats": [],
    "comments": 0,
    "freshness": {
-    "age_days": 1.0,
+    "age_days": 1.1,
     "fresh": true,
     "ttl_days": 7
    },
@@ -1484,7 +1559,7 @@
    "caveats": [],
    "comments": 0,
    "freshness": {
-    "age_days": 0.3,
+    "age_days": 0.4,
     "fresh": true,
     "ttl_days": 7
    },
@@ -1516,7 +1591,7 @@
    "caveats": [],
    "comments": 0,
    "freshness": {
-    "age_days": 0.3,
+    "age_days": 0.4,
     "fresh": true,
     "ttl_days": 7
    },
@@ -1548,7 +1623,7 @@
    "caveats": [],
    "comments": 0,
    "freshness": {
-    "age_days": 1.0,
+    "age_days": 1.1,
     "fresh": true,
     "ttl_days": 7
    },
@@ -1580,7 +1655,7 @@
    "caveats": [],
    "comments": 0,
    "freshness": {
-    "age_days": 1.0,
+    "age_days": 1.1,
     "fresh": true,
     "ttl_days": 7
    },
@@ -1660,7 +1735,7 @@
    "caveats": [],
    "comments": 0,
    "freshness": {
-    "age_days": 0.3,
+    "age_days": 0.4,
     "fresh": true,
     "ttl_days": 7
    },

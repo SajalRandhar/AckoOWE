@@ -4,27 +4,46 @@
   "kind": "event",
   "ref": "sg_auto_buy_prod.autobuy_kyc_status",
   "title": "autobuy kyc status",
-  "description": "",
-  "lob": [],
-  "tags": [],
+  "description": "Bundled frontend emits autobuy_kyc_status with kyc_status and proposal_id; corresponding Segment event volume is active.",
+  "lob": [
+    "auto"
+  ],
+  "tags": [
+    "auto",
+    "frontend-event",
+    "kyc"
+  ],
   "layer": "frontend-events",
-  "status": "observed",
-  "proves": [],
+  "status": "candidate",
+  "proves": [
+    {
+      "state": "auto.kyc_status_observed",
+      "how": "Event property kyc_status reports a frontend KYC status for proposal_id; treat only as customer-flow telemetry and not authoritative completion without the backend SUCCESS record.",
+      "key": "proposal_id",
+      "confidence": 0.66,
+      "case": "c261207-63d5d5",
+      "at": "2026-12-07T16:31:25Z"
+    }
+  ],
   "facts": {
     "daily_volume_avg": 10662,
     "latest_day": "2026-12-06"
   },
   "usage": {},
-  "caveats": [],
+  "caveats": [
+    "2026-12-06 count is partial day; no drop flag was raised.",
+    "Backend table status is authoritative; frontend event alone is not proof."
+  ],
   "owners": [],
   "comments": [],
   "provenance": {
     "first_seen": "2026-12-07T07:14:30Z",
-    "last_verified": "2026-12-07T12:36:03Z",
+    "last_verified": "2026-12-07T16:31:25Z",
     "verified_by": "source-discovery agent",
     "cases": [
       "c261207-617c79",
-      "c261207-2b15c4"
+      "c261207-2b15c4",
+      "c261207-63d5d5"
     ],
     "evidence": [
       {
@@ -38,6 +57,22 @@
         "sql": "SELECT DATE(_PARTITIONTIME) AS day, COUNT(*) AS events\nFROM `storm-wall-185017.sg_auto_buy_prod.autobuy_kyc_status`\nWHERE _PARTITIONTIME >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 14 DAY)\nGROUP BY day ORDER BY day",
         "at": "2026-12-07T12:36:03Z",
         "case": "c261207-2b15c4"
+      },
+      {
+        "what": "daily volume",
+        "sql": "SELECT DATE(_PARTITIONTIME) AS day, COUNT(*) AS events\nFROM `storm-wall-185017.sg_auto_buy_prod.autobuy_kyc_status`\nWHERE _PARTITIONTIME >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 14 DAY)\nGROUP BY day ORDER BY day",
+        "at": "2026-12-07T16:31:04Z",
+        "case": "c261207-63d5d5"
+      },
+      {
+        "what": "proves auto.kyc_status_observed",
+        "steps": [
+          23,
+          64,
+          69
+        ],
+        "at": "2026-12-07T16:31:25Z",
+        "case": "c261207-63d5d5"
       }
     ]
   },
@@ -47,6 +82,11 @@
       "at": "2026-12-07T07:14:30Z",
       "by": "source-discovery agent",
       "change": "facts.daily_volume_avg, facts.latest_day, layer"
+    },
+    {
+      "at": "2026-12-07T16:31:25Z",
+      "by": "source-discovery agent",
+      "change": "status\u2192candidate, description, tags, lob, caveats, proves auto.kyc_status_observed"
     }
   ]
 }

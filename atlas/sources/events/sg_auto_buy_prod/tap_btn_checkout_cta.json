@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "id": "event:sg_auto_buy_prod.tap_btn_checkout_cta",
+  "kind": "event",
+  "ref": "sg_auto_buy_prod.tap_btn_checkout_cta",
+  "title": "tap btn checkout cta",
+  "description": "Bundled auto checkout KYC component emits tap_btn_checkout_cta; production Segment event is present with active daily volume.",
+  "lob": [
+    "auto"
+  ],
+  "tags": [
+    "auto",
+    "checkout",
+    "frontend-event"
+  ],
+  "layer": "frontend-events",
+  "status": "candidate",
+  "proves": [
+    {
+      "state": "auto.checkout_action_observed",
+      "how": "Event firing indicates a checkout CTA interaction; event props include step for UI context, but it does not prove backend proposal creation, payment success, or issuance.",
+      "key": "event identity/properties require customer and proposal ID validation before journey joins",
+      "confidence": 0.57,
+      "case": "c261207-63d5d5",
+      "at": "2026-12-07T16:31:21Z"
+    }
+  ],
+  "facts": {
+    "daily_volume_avg": 7800,
+    "latest_day": "2026-12-06"
+  },
+  "usage": {},
+  "caveats": [
+    "Frontend event is not a system-of-record state; validate identity/join properties before use.",
+    "Volume shows 2026-12-06 partial-day count; no drop flag was raised."
+  ],
+  "owners": [],
+  "comments": [],
+  "provenance": {
+    "first_seen": "2026-12-07T16:31:04Z",
+    "last_verified": "2026-12-07T16:31:21Z",
+    "verified_by": "source-discovery agent",
+    "cases": [
+      "c261207-63d5d5"
+    ],
+    "evidence": [
+      {
+        "what": "daily volume",
+        "sql": "SELECT DATE(_PARTITIONTIME) AS day, COUNT(*) AS events\nFROM `storm-wall-185017.sg_auto_buy_prod.tap_btn_checkout_cta`\nWHERE _PARTITIONTIME >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 14 DAY)\nGROUP BY day ORDER BY day",
+        "at": "2026-12-07T16:31:04Z",
+        "case": "c261207-63d5d5"
+      },
+      {
+        "what": "proves auto.checkout_action_observed",
+        "steps": [
+          23,
+          64,
+          67
+        ],
+        "at": "2026-12-07T16:31:21Z",
+        "case": "c261207-63d5d5"
+      }
+    ]
+  },
+  "ttl_days": 3,
+  "history": [
+    {
+      "at": "2026-12-07T16:31:04Z",
+      "by": "source-discovery agent",
+      "change": "facts.daily_volume_avg, facts.latest_day, layer"
+    },
+    {
+      "at": "2026-12-07T16:31:21Z",
+      "by": "source-discovery agent",
+      "change": "status\u2192candidate, description, tags, lob, caveats, proves auto.checkout_action_observed"
+    }
+  ]
+}
