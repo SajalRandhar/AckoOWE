@@ -3,6 +3,45 @@
 Keep this file short. Append a new dated entry each time a conversation is compacted.
 Facts only; mark unverified items as such. Never store keys, tokens or customer data here.
 
+## 2026-12-08: Node validity v1, amenable guardrail tiers, vahan token route
+
+**Owner asks:** make nodes practical (a node is approvable only with a bound proof signal and a composed
+verification curl); the guardrail tier picker must be amenable ("I can't change the access to api action…
+I can change to autonomous or assisted"); same for "Who runs the recovery curl"; name the API that issues
+the `$OWE_TOKEN` bearer token the composed cURLs carry.
+
+**Changes**
+- **Node validity policy v1** (`owe/skills/journey_mapping/validity.py`): operational = ≥1 bound proof
+  (code-verified event / linked warehouse source / live case source) **and** a composed verification curl.
+  `Engine.approve_node` refuses a non-operational node; the Publisher blocks the journey; migration
+  (`'validity' not in st`) resets approvals. UI: operational-definition block + chips, dashed gap nodes.
+- **Case binding + vahan fixture**: `draft_from_handoff(bind=, events=)` binds handoff steps via
+  `case.read` (case repos) then `git.read`; `build_vahan` fixture (`acko-rto-vahan`) with a passive
+  `GET /vahan/cases/{order_id}/status`, an idempotent `POST …/redrive`, k8s ingress hosts on all 3
+  branches, and a multi-runtime World where `_create_policy` publishes `policy.issued` (CDC-style).
+- **Guardrail rubric v2** (owner decision, 8 Dec): the code-evidence floor is a *recommendation*, not a
+  lock. Any tier may be picked; a looser choice records `guardrail.override` (floor, rubric rule, note)
+  on the node and shows at approval; tightening clears it. The Publisher refuses a looser tier whose
+  override is not recorded. Two refusals remain (sense, not access): autonomy / `ai_agent` with no
+  composed recovery action. Evidence is never rewritten (`safe_to_repeat` stays honest).
+- **Recovery automation v2** (`properties.py`): defaults unchanged (writes → human); the select is
+  amenable — flipping to the AI agent is a recorded per-node override in the basis text.
+- **Token route** (journey-mapping 2.4.0): the fixture declares `POST /vahan/auth/token`
+  (`service/auth.py`, labeled synthetic); `_token_source` in `curls.py` names it in each curl note with
+  pinned `file:line@sha` evidence; services without one keep the placeholder. The route's docstring
+  names no `vahan.*` topic, so it can never be picked as a recovery action.
+
+**Checked:** 95/95 tests; live at 127.0.0.1:8776 — 9 vahan states valid, tier flipped to Autonomous and
+recovery to AI agent through the UI, override chip + honest "No idempotency guard" badge + token-documented
+cURLs all visible. Journey stays `publishable: false` (fixture binding ≠ verified deployed repo; `matched=0`
+is honest). **Not verified:** any live ACKO/Parivahan access (all fixture-labeled), real identity-provider
+binding for the token, physical source lineage, refund bank-settlement proof.
+
+**Git:** commits `9943f5c` (validity), `368da92` (rubric v2), `8642328` (amenable select), `0dd58c2`
+(token route) on `ag_dev`; pushed `ag_dev → sr_dev` (fast-forward `9943f5c..0dd58c2`); local `sr_dev`
+matches. `origin/ag_dev` (34c4829) and `origin/main`/`pt_dev` (87ef019) do not have this work.
+Untracked: `AckoOWE-87ef019.zip` (never commit); `.owe/` stays gitignored.
+
 ## 2026-12-07: Console cleanup, Voice of Customer on Ask, Journey Manager rework
 
 **Owner asks:** nav order Ask · Cases · Journeys (with history) · Atlas; one Journeybook (merged into Journeys);
