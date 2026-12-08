@@ -28,6 +28,13 @@ SOURCES = [
     # Verified 2026-12-05 (metadata + aggregate-only queries, see owe/sql/comms_proof.sql):
     ('document.sent', 'SureOS comms history', 'storm-wall-185017.mongo_sureos_silver.communication_history'),
     ('document.', 'SES email events', 'storm-wall-185017.stream_ingestion_prod_silver.acko_central_tpd_communication_history'),
+    # Fixture-labeled families from the synthetic acko-rto-vahan service: the demo
+    # stand-in for the real RTO integration. Tables are fixture-prefixed so no node
+    # built on them can claim a live warehouse binding.
+    ('vahan.', 'Vahan RTO integration (fixture)', 'fixture.acko_rto_vahan.upload_events'),
+    ('customer.', 'Customer actions (fixture)', 'fixture.acko_rto_vahan.customer_events'),
+    ('support.', 'Support contacts (fixture)', 'fixture.acko_rto_vahan.support_contacts'),
+    ('recovery.', 'Recovery log (fixture)', 'fixture.acko_rto_vahan.recovery_log'),
 ]
 
 FIRST = ['Aarav', 'Diya', 'Kabir', 'Isha', 'Rohan', 'Meera', 'Vihaan', 'Ananya', 'Arnav', 'Saanvi',
@@ -40,6 +47,14 @@ LATENCY = {  # minutes, publish → handler
     'policy.issue_requested': (0.3, 2.0),
     'document.generate_requested': (0.2, 1.5),
     'document.send_requested': (0.2, 1.0),
+    # RTO Vahan upload steps (fixture service): the external RTO round trip is the slow hop.
+    'vahan.details_requested': (0.3, 2.0),
+    'vahan.upload_requested': (0.5, 2.5),
+    'vahan.submit_requested': (0.5, 2.0),
+    'vahan.response_check': (2.0, 8.0),
+    'vahan.confirm_check': (1.0, 4.0),
+    'vahan.notify_customer': (0.2, 1.5),
+    'vahan.support_followup': (6.0, 30.0),
 }
 
 
@@ -88,9 +103,11 @@ class Event:
 class ServiceRuntime:
     """Loads one Git commit of the service and runs its handlers."""
 
-    def __init__(self, repo: Path, deploy_root: Path):
+    def __init__(self, repo: Path, deploy_root: Path,
+                 modules: tuple = ('checkout', 'payments', 'issuance', 'documents')):
         self.repo = repo
         self.deploy_root = deploy_root
+        self.module_names = modules
         self.sha = None
         self.handlers: dict[str, list] = {}
         self.modules: dict[str, types.ModuleType] = {}
@@ -114,7 +131,7 @@ class ServiceRuntime:
         try:
             import importlib
             runtime = importlib.import_module('service.runtime')
-            for mod in ('checkout', 'payments', 'issuance', 'documents'):
+            for mod in self.module_names:
                 try:
                     self.modules[mod] = importlib.import_module('service.' + mod)
                 except ModuleNotFoundError:
@@ -139,8 +156,11 @@ class ServiceRuntime:
 class World:
     """Customers, external dependencies and the deployed service, on a virtual clock."""
 
-    def __init__(self, runtime: ServiceRuntime, seed: int = 7, on_event=None):
+    def __init__(self, runtime: ServiceRuntime, seed: int = 7, on_event=None, extra_runtimes=()):
         self.rt = runtime
+        self.rts = [runtime, *extra_runtimes]  # extra deployed services that subscribe to source topics
+        self._fn_rt = {}  # handler -> the runtime that owns it (filled as topics are delivered)
+        self._active = runtime
         self.rng = random.Random(seed)
         self.t = 0.0
         self.queue: list = []
@@ -180,6 +200,10 @@ class World:
 
     def _create_policy(self, order):
         self.policies.add(order.id)
+        # The policy store notifies the bus when it creates a record (CDC): a deployed
+        # service that subscribes to policy.issued reacts to the new policy — e.g. the
+        # RTO Vahan fixture uploads the record to Vahan.
+        self._publish('policy.issued', order)
         return 'POL' + order.id[4:] + '%03d' % self.rng.randint(100, 999)
 
     def _render(self, order, timeout):
@@ -196,8 +220,8 @@ class World:
         frame = sys._getframe(2)
         source, table = source_for(name)
         ev = Event(next(self.event_ids), order.id, name, round(self.t, 3), source, table,
-                   self._handler[0], self.rt.rel(frame.f_code.co_filename), frame.f_lineno,
-                   self.rt.sha[:7], attrs)
+                   self._handler[0], self._active.rel(frame.f_code.co_filename), frame.f_lineno,
+                   self._active.sha[:7], attrs)
         self.events.append(ev)
         self.on_event(ev)
 
@@ -206,24 +230,32 @@ class World:
         self._schedule(self.rng.uniform(lo, hi), topic, order.id, **payload)
 
     def invoke(self, fn, order, *args, **kw):
-        self.rt.runtime.bind(self.runtime_ctx)
+        rt = self._fn_rt.get(fn, self.rt)
+        rt.runtime.bind(self.runtime_ctx)
+        self._active = rt
         code = fn.__code__
-        self._handler = (fn.__name__, self.rt.rel(code.co_filename))
+        self._handler = (fn.__name__, rt.rel(code.co_filename))
         try:
             fn(order, *args, **kw)
         except Exception as exc:  # the service crashed: keep the log line as evidence
             tb = traceback.extract_tb(exc.__traceback__)
-            frame = next((f for f in reversed(tb) if str(self.rt.root) in f.filename), tb[-1])
+            frame = next((f for f in reversed(tb) if str(rt.root) in f.filename), tb[-1])
             self.errors.append(dict(t=round(self.t, 3), order_id=order.id, handler=fn.__name__,
-                                    file=self.rt.rel(frame.filename), line=frame.lineno,
+                                    file=rt.rel(frame.filename), line=frame.lineno,
                                     code=(frame.line or '').strip(), type=type(exc).__name__,
-                                    message=str(exc), sha=self.rt.sha[:7]))
+                                    message=str(exc), sha=rt.sha[:7]))
         finally:
+            self._active = self.rt
             self._handler = ('', '')
 
     def deliver(self, topic, order_id, **kw):
         order = self.orders[order_id]
-        for fn in self.rt.handlers.get(topic, []):
+        fns = []
+        for rt in self.rts:  # every deployed service that subscribed to this topic
+            for fn in rt.handlers.get(topic, []):
+                self._fn_rt.setdefault(fn, rt)
+                fns.append(fn)
+        for fn in fns:
             self.invoke(fn, order, **kw)
 
     # ---- customers ------------------------------------------------------------------

@@ -28,6 +28,7 @@ from owe import fixture_monitor, fixture_repo
 from owe.discovery.connectors.deployments import HostRegistry
 from owe.journey_approval import journey_digest, node_digest, unapproved_nodes
 from owe.skills.publisher.agent import validate as validate_journey
+from owe.skills.journey_mapping import validity
 from owe.skillkit import Context, Ledger, Toolkit, load_skills
 from owe.storage.artifact_store import ArtifactStore
 from owe.world import ServiceRuntime, World
@@ -65,9 +66,17 @@ class Engine:
         self.repo = fixture_repo.build(self.dir / 'repos' / 'motor-checkout-service')
         self.ops_repo = fixture_repo.build_ops(self.dir / 'repos' / 'acko-ops-console')
         self.k8s_repo = fixture_repo.build_kubernetes(self.dir / 'repos' / 'acko-kubernetes')
+        # Case-scoped source repositories a Casebook handoff can bind to. The vahan
+        # service is a synthetic, labeled fixture: it stands in for the real RTO
+        # integration and never claims live ACKO or Parivahan access.
+        self.vahan_repo = fixture_repo.build_vahan(self.dir / 'repos' / 'acko-rto-vahan')
+        self.case_repos = {'acko-rto-vahan': self.vahan_repo}
         self.hosts = self._load_hosts()
         self.runtime = ServiceRuntime(self.repo, self.dir / 'deploy')
-        self.world = World(self.runtime, seed=seed, on_event=self.on_source_event)
+        self.vahan_runtime = ServiceRuntime(self.vahan_repo, self.dir / 'deploy-vahan',
+                                            modules=('vahan_flow', 'status_api', 'support_tools'))
+        self.world = World(self.runtime, seed=seed, on_event=self.on_source_event,
+                           extra_runtimes=[self.vahan_runtime])
         self.pending = []  # (visible_t, event) for sources that land late
         self.skills = load_skills()
         self.toolkit = Toolkit()
@@ -102,6 +111,7 @@ class Engine:
         self.notifications, self.feed, self.deploys = [], [], []
         self.series = defaultdict(lambda: defaultdict(int))
         sha = self.runtime.deploy('main')
+        self.vahan_runtime.deploy('main')
         self.deploys.append(dict(sha=sha, t=0.0, by='baseline', note='Production at start of demo'))
         self.world.advance(WARMUP_MIN)  # six hours of source history before OWE is switched on
         self.log('system', f'Connected to source events: {len(self.world.events):,} events from {len(self.world.orders):,} customers in the last 6 h.')
@@ -127,6 +137,7 @@ class Engine:
         self.notifications, self.feed, self.deploys = d['notifications'], d['feed'], d['deploys']
         self.series = defaultdict(lambda: defaultdict(int), {int(k): defaultdict(int, v) for k, v in d['series'].items()})
         self.runtime.deploy(self.deploys[-1]['sha'])
+        self.vahan_runtime.deploy('main')
         self.world.load(d['world'])
         byid = {ev.id: ev for ev in self.world.events}
         self.pending = [(t, byid[i]) for t, i in self._pending_ids if i in byid]
@@ -156,7 +167,7 @@ class Engine:
             return
         changed = False
         for st in draft.get('states', []):
-            if 'recovery_automation' not in st:
+            if 'recovery_automation' not in st or 'validity' not in st:
                 backfill_node(st, draft.get('journey_id'))
                 st.update(approval=None, review_checks={}, draft_status='unsaved', saved_digest=None)
                 changed = True
@@ -196,11 +207,20 @@ class Engine:
             raise RuntimeError(p.stderr.strip() or p.stdout.strip())
         return p.stdout
 
+    def _tool_case_read(self, service, *args):
+        repo = (self.case_repos or {}).get(service)
+        if repo is None:
+            raise RuntimeError(f'No case-scoped source repository named {service!r}.')
+        return self._git(*args, cwd=repo)
+
     def _register_tools(self):
         T = self.toolkit
         T.register('git.read', lambda *a: self._git(*a), doc='Read-only git: log, show, ls-tree, diff, blame.')
         T.register('ops.read', lambda *a: self._git(*a, cwd=self.ops_repo),
                     doc='Read-only git on the internal ops console repository (recovery endpoints).')
+        T.register('case.read', self._tool_case_read,
+                    doc='Read-only git on a case-scoped source repository, by service name '
+                        '(e.g. acko-rto-vahan, the synthetic RTO Vahan fixture).')
         T.register('deployments.read', lambda: self.hosts.view(),
                     doc='Service host registry mined from infrastructure manifests, all branches. Read-only.')
         T.register('git.worktree', self._tool_worktree, True, 'Create an isolated branch worktree for a fix.')
@@ -307,10 +327,14 @@ class Engine:
         with self.lock:
             out, ctx = self.run_skill('journey-mapping', intent=intent or self.journey['intent'],
                                       sha=self.runtime.sha, handoff=handoff,
-                                      service=Path(self.repo).name)
+                                      service=Path(self.repo).name,
+                                      case_services=sorted(getattr(self, 'case_repos', {}) or {})
+                                      if handoff else None)
             if handoff:
                 prob = handoff.get('problem') or {}
-                name = str(prob.get('journey') or '').split(':')[0].strip()
+                raw = str(prob.get('journey') or '')
+                named = re.match(r'\s*(.+?)\s*\([^)]*\)\s*:', raw)  # “RTO: Vahan Upload (auto): states…”
+                name = (named.group(1) if named else raw.split(':')[0]).strip()
                 if not name or name.lower().startswith('unknown'):
                     name = str(prob.get('title') or 'Unnamed journey').strip()
                 name = name[:80]
@@ -533,6 +557,14 @@ class Engine:
             missing = [label for k, label in self.REVIEW_CHECKS if not (st.get('review_checks') or {}).get(k)]
             if missing:
                 return dict(ok=False, errors=['Tick every review check first: ' + '; '.join(missing)])
+            # Validity policy v1 (owner-confirmed): an approvable node is operational — it
+            # carries a bound proof signal and a verification curl. A gap node is visible
+            # and editable, but approving it would promise support a status it cannot see.
+            v = st.get('validity') or validity.assess(st)
+            if not v.get('valid'):
+                return dict(ok=False, errors=[
+                    v.get('definition')
+                    or 'Node is not operational: bind a proof signal and compose a verification curl first.'])
             if st.get('saved_digest') != node_digest(st, draft['sha']):
                 st['saved_digest'] = node_digest(st, draft['sha'])   # approving saves the reviewed configuration
                 st['draft_status'] = 'saved'

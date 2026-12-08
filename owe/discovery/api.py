@@ -12,6 +12,7 @@ from . import atlas, llm
 from .casebook import Casebook
 from .config import settings
 from .discovery import Runner
+from ..skills.journey_mapping import validity
 
 PACK = Path(__file__).resolve().parents[1] / "context" / "sources.json"
 BOOK: Casebook | None = None
@@ -137,6 +138,7 @@ def send_to_mapping(case, engine) -> dict:
             b = bindings.get(st["id"])
             if b and b.get("sources"):
                 st["live_sources"] = b["sources"]
+                st["validity"] = validity.assess(st)  # case sources bound after the draft: recompute the verdict
                 matched += 1
         draft["discovery"] = {"case": case.id, "title": p.get("title"), "decision": h.get("decision"),
                               "states": len(bindings), "matched": matched,

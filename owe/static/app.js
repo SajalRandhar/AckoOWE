@@ -131,11 +131,11 @@ function graph(states, edges, o = {}) {
     const p = pos[s.id], live = o.live ? (o.live[s.id] || 0) : null, bad = o.overdue ? (o.overdue[s.id] || 0) : 0;
     const term = o.terminal ? (o.terminal[s.id] || 0) : 0;
     const sub = o.live ? (s.kind === 'success' || s.kind === 'closed' ? `${term.toLocaleString()} reached` : `${live} in state`) : (s.sla_value != null ? `p50 ${s.sla_value} ${esc(s.sla_unit)}* · ${esc(s.owner || '')}` : esc(s.owner || s.kind));
-    return `<g class="node ${s.kind} ${o.sel === s.id ? 'sel' : ''} ${bad ? 'hot' : ''} ${s.escalation_node && !o.live ? 'esc' : ''}" transform="translate(${p.x},${p.y})" onclick="${o.click || ''}('${s.id}')">
+    return `<g class="node ${s.kind} ${o.sel === s.id ? 'sel' : ''} ${bad ? 'hot' : ''} ${s.escalation_node && !o.live ? 'esc' : ''} ${s.validity && !s.validity.valid && !o.live ? 'gap' : ''}" transform="translate(${p.x},${p.y})" onclick="${o.click || ''}('${s.id}')">
       <rect width="${W}" height="${H}"/>
       <text class="nl" x="12" y="22">${esc(s.label.length > 20 ? s.label.slice(0, 19) + '…' : s.label)}</text>
       <text class="ns" x="12" y="40">${sub}</text>
-      ${bad ? `<text class="nc" x="12" y="56" fill="var(--bad)">${bad} need attention</text>` : o.live ? '' : `<text class="ns" x="12" y="56">${s.guardrail ? ({ autonomous: '● Autonomous', assisted: '● Assisted', restricted: '● Restricted' }[s.guardrail.tier]) : s.kind}${s.escalation_node ? ' <tspan class="esc-mark">▲ re-check</tspan>' : ''}</text>`}
+      ${bad ? `<text class="nc" x="12" y="56" fill="var(--bad)">${bad} need attention</text>` : o.live ? '' : s.validity && !s.validity.valid ? `<text class="nc" x="12" y="56" fill="var(--bad)">✕ not operational</text>` : `<text class="ns" x="12" y="56">${s.guardrail ? ({ autonomous: '● Autonomous', assisted: '● Assisted', restricted: '● Restricted' }[s.guardrail.tier]) : s.kind}${s.escalation_node ? ' <tspan class="esc-mark">▲ re-check</tspan>' : ''}</text>`}
       ${risk.has(s.id) && !o.live ? `<g transform="translate(${W - 14},-8)"><circle r="10" class="risk-flag"/><text x="0" y="4" text-anchor="middle" fill="#fff" font-weight="700" font-size="12">!</text></g>` : ''}
     </g>`;
   }).join('');
@@ -289,7 +289,7 @@ function decisionCell(st, d) {
   if (st.approval) return `${STATUS_CHIP.approved}<div class="cell-sub mono">${esc(st.approval.id)}</div>`;
   return `${STATUS_CHIP[s]}<div class="dec">
       <button class="btn sm" ${pub || s === 'saved' ? 'disabled' : ''} onclick="event.stopPropagation();saveNode('${st.id}')">Save draft</button>
-      <button class="btn sm primary" ${pub || !allChecked ? 'disabled' : ''} title="${allChecked ? 'Saves and approves this node configuration' : 'Tick the three review checks first'}" onclick="event.stopPropagation();approveNode('${st.id}')">Approve</button></div>`;
+      <button class="btn sm primary" ${pub || !allChecked ? 'disabled' : ''} title="${allChecked ? ((st.validity || {}).valid ? 'Saves and approves this node configuration' : 'Blocked by the validity policy: ' + esc((st.validity || {}).definition || 'this node is not operational')) : 'Tick the three review checks first'}" onclick="event.stopPropagation();approveNode('${st.id}')">Approve</button></div>`;
 }
 
 const TIER_CHIP = { 'code-verified': 'ok', candidate: 'warn', gap: 'bad' };
@@ -302,6 +302,10 @@ function curlBlock(c, what) {
     <p class="small muted">route <span class="mono">${esc(c.route_evidence || '')}</span> · host <span class="mono">${esc(c.host)}</span> (${esc(c.host_env)})${alt ? ` · alternates ${esc(alt)}` : ''}<br>${esc(c.note || '')}</p>`;
 }
 
+const validityChip = st => (st.validity || {}).valid
+  ? '<span class="chip ok">operational</span>'
+  : '<span class="chip bad">not operational</span>';
+
 function nodeDetail(st, d) {
   const g = st.guardrail || {};
   const sp = st.sla_percentiles || {};
@@ -311,6 +315,9 @@ function nodeDetail(st, d) {
     <div class="nd-col">
       <h4>What this node means</h4>
       <label class="small muted">Label</label><input type="text" value="${esc(st.label)}" onchange="editState('${st.id}','label',this.value)">
+      <h4>Operational definition ${validityChip(st)}</h4>
+      <p class="small" style="margin-top:2px">${esc(st.validity?.definition || 'Not composed yet — re-run discovery at a pinned commit.')}</p>
+      ${(st.validity?.missing || []).length ? `<ul class="small muted" style="margin:2px 0 0;padding-left:18px">${st.validity.missing.map(m => `<li>${esc(m)}</li>`).join('')}</ul>` : ''}
       <p class="small" style="margin-top:8px">${esc(st.lineage?.summary || '')}</p>
       <p class="small muted">From ${esc((st.lineage?.incoming || []).join(', ') || 'journey start')} → ${esc((st.lineage?.outgoing || []).join(', ') || 'promise terminal')}</p>
       <h4>Identity</h4>
@@ -384,16 +391,17 @@ P.studio = async () => {
     <div class="card"><label class="small muted">Customer promise</label><textarea id="intent" rows="2">${esc(s.journey.intent)}</textarea><div class="row" style="margin-top:10px"><button class="btn primary" onclick="doDiscover()">✦ Map the journey from code</button><span class="muted small">Repo ${esc(j.repo.name)} · deployed ${j.repo.deployed.slice(0, 7)}</span></div></div>`;
   const states = d.states, pub = d.status === 'published';
   const okN = states.filter(x => x.approval).length, all = okN === states.length;
+  const blocked = states.filter(x => x.validity && !x.validity.valid).length;
   const saved = !!d.saved_digest, approved = !!d.journey_approval;
   const tab = JM.tab;
-  const next = pub ? 'Published. Editing any node starts a new draft.' : !all ? `Review each node: tick the checks, then Approve. ${states.length - okN} left.` : !saved ? 'All nodes approved. Save the journey to history.' : !approved ? 'Saved. Approve the journey to unlock publishing.' : 'Approved. Publish to start monitoring.';
+  const next = pub ? 'Published. Editing any node starts a new draft.' : blocked ? `${states.length - okN} left · ${blocked} not operational (no bound proof signal and verification curl — they cannot be approved).` : !all ? `Review each node: tick the checks, then Approve. ${states.length - okN} left.` : !saved ? 'All nodes approved. Save the journey to history.' : !approved ? 'Saved. Approve the journey to unlock publishing.' : 'Approved. Publish to start monitoring.';
   return `<div class="page-h"><div><span class="kicker">Design and publish · Journey Manager</span><h1>${esc(d.journey_name || s.journey.name)}</h1><p class="clamp" title="${esc(d.intent)}" onclick="this.classList.toggle('full')">${esc(d.intent)}</p></div><div class="grow"></div>
     <span class="chip ${pub ? 'ok' : approved ? 'info' : 'warn'}">${esc((d.status || 'draft').replaceAll('_', ' '))}</span>${why(d.decision)}</div>
   ${gates(j, d)}
   ${d.findings.map(f => `<div class="banner risk"><span>⚠</span><div><b>Code risk: ${esc(f.title)}</b>${esc(f.detail)} <span class="mono">${esc(f.at.file)}:${f.at.line}</span></div></div>`).join('')}
   ${(d.problems || []).length ? `<div class="banner risk"><span>✕</span><div><b>Publisher blocked</b>${d.problems.map(esc).join('<br>')}</div></div>` : ''}
   <div class="jm-bar card">
-    <div class="jm-prog"><div class="row between"><b>${okN} of ${states.length} nodes approved</b><span class="small muted">${esc(next)}</span></div><div class="bar"><i style="width:${Math.round(okN * 100 / states.length)}%"></i></div></div>
+    <div class="jm-prog"><div class="row between"><b>${okN} of ${states.length} nodes approved</b>${blocked ? `<span class="chip bad" title="Validity policy v1: these nodes have no bound proof signal and no verification curl; the approval gate refuses them.">${blocked} not operational</span>` : ''}<span class="small muted">${esc(next)}</span></div><div class="bar"><i style="width:${Math.round(okN * 100 / states.length)}%"></i></div></div>
     <div class="jm-acts">
       <button class="btn" onclick="reviewMonitor()">Analyst monitoring</button>
       <button class="btn" onclick="saveJourney()" ${pub || (saved && d.journeybook_id) ? 'disabled' : ''}>${saved ? '✓ Saved' : 'Save journey'}</button>
@@ -405,7 +413,7 @@ P.studio = async () => {
   <div class="jm-list"><div class="jm-head"><span>Node</span><span>Owner</span><span>Target*</span><span>Who recovers</span><span>Decision</span></div>
     ${states.map((st, i) => `<div class="jm-node ${JM.open === st.id ? 'open' : ''} ${nodeStatus(st)}" id="row-${esc(st.id)}" style="--i:${i}">
       <div class="jm-main" onclick="JMtoggle('${st.id}')">
-        <div class="nl"><span class="num">${i + 1}</span><div><b>${esc(st.label)}</b><div class="cell-sub"><span class="kind k-${esc(st.kind)}">${esc(st.kind)}</span><span class="mono">${esc(st.id)}</span>${st.escalation_node ? '<span class="chip ok">▲ escalation</span>' : ''}${d.findings.some(f => f.state === st.id) ? '<span class="risk">⚠ code risk</span>' : ''}</div></div></div>
+        <div class="nl"><span class="num">${i + 1}</span><div><b>${esc(st.label)}</b><div class="cell-sub"><span class="kind k-${esc(st.kind)}">${esc(st.kind)}</span><span class="mono">${esc(st.id)}</span>${st.validity && !st.validity.valid ? '<span class="chip bad" title="' + esc(st.validity.definition || 'Not operational') + '">not operational</span>' : ''}${st.escalation_node ? '<span class="chip ok">▲ escalation</span>' : ''}${d.findings.some(f => f.state === st.id) ? '<span class="risk">⚠ code risk</span>' : ''}</div></div></div>
         <div>${reviewable(st) ? ownerCell(st) : `<span class="small muted">${esc(st.owner || '—')}</span>`}</div>
         <div>${targetCell(st)}</div>
         <div>${reviewable(st) ? tierPicker(st) : '<span class="muted small">Final state · no recovery</span>'}</div>

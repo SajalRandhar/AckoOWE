@@ -1,5 +1,5 @@
 id: journey-mapping
-version: 2.2.0
+version: 2.3.0
 owner: OWE Engineering
 mode: read-only-agent
 entrypoint: owe.skills.journey_mapping.agent:run
@@ -10,8 +10,9 @@ allowed_tools:
   - git.read
   - events.read
   - ops.read
+  - case.read
   - deployments.read
 timeout_seconds: 30
 abstention: return a partial draft or needs_sources with exact source gaps; never infer authorization
-approval_gate: node configuration approvals, then journey approval, then explicit publish
+approval_gate: node configuration approvals, then journey approval, then explicit publish; validity policy v1 — a node with no bound proof signal and no verification curl cannot be approved
 source_versions: pinned_git_sha_and_event_sample_window

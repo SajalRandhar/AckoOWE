@@ -47,3 +47,22 @@ These are useful design candidates illustrated by this case, not new product-sco
 5. Replay normal, late, failed, inspection, refund, duplicate, and uncertain cases before a human approves a journey version. Keep production activation disabled until those checks and action policies are complete.
 
 The source HLD's linear S1 → capture → issuance accepted → S0 diagram is a useful teaching view for one path. The platform graph must also represent alternate configurations, concurrent financial and fulfillment states, missing evidence, and multiple obligations. The linked policy PDF extension is a review draft: its separate issuance, PDF generation, delivery and access states are not production-verified, and its replay/percentile results are unavailable.
+
+## RTO Vahan policy-record update
+
+**Status:** Platform capability exercised against a synthetic, labeled fixture service (`acko-rto-vahan`). The fixture stands in for the real RTO integration so journey binding and verification can be demonstrated end-to-end; nothing here claims live ACKO or Parivahan access, and every event family it emits lands in `fixture.acko_rto_vahan.*` tables on fixture-tier hosts.  
+**Case material:** Casebook case `c261208-d67ddc` (auto line of business; nine enumerated states from `customer.action_initiated` to `recovery.confirmed`).
+
+### Confirmed decision — node validity policy v1 (8 December 2026)
+
+The project owner confirmed: **a journey node is valid — approvable — only when it carries at least one bound proof signal (a code-verified emitting event, a linked warehouse source, or a live case source) *and* a composed verification cURL** a support operator can run to see one customer's status at that step. Without both, a node is "human-sensible" but not practical: support cannot see the customer's status there, so it must remain an explicit gap and cannot be approved.
+
+The platform enforces this in engine code, not prompts:
+
+- **`owe/skills/journey_mapping/validity.py`** — versioned `NODE_VALIDITY_POLICY` (v1). Every node carries a `validity` block: verdict, an operational definition ("proven by X; verify via Y", or the explicit gap text drawn from the case investigation), bound proof list, verification curl, and what is missing.
+- **Node approval gate** — `Engine.approve_node` refuses a node whose validity verdict is false, with the node's own gap definition as the error. Saving the configuration stays allowed; approval is the gate.
+- **Journey validation** — the Publisher's `validate` lists every non-operational state as a blocking error, so a journey containing a gap node cannot be approved or published even if every other gate passes.
+- **Case-journey binding** — a Casebook handoff binds each enumerated step to pinned, code-scoped source code (the case repository, else the primary service). Bound steps carry the full per-node property set (emitters, system of record, observed SLA sample, guardrail, verification and recovery cURLs); the graph comes from the code, not the ticket's linear guess. Steps no reachable code proves stay explicit gaps carrying the case's gap note.
+
+Bound case journeys remain `publishable: false` until the deployed Git and runtime binding is verified: nodes may be individually approvable (bound proof at a pinned commit), but activation still requires the real repository. Verification and recovery cURLs are documentation only — the platform never executes them, and a dangerous GET (a read that mutates or fires callbacks) never qualifies as a verification probe.
+

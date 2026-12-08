@@ -13,6 +13,8 @@ from __future__ import annotations
 
 import math
 
+from owe.skills.journey_mapping import validity
+
 # ---------------------------------------------------------------------------
 # Escalation nodes — where the Analyst Agent re-fills state values.
 #
@@ -135,5 +137,6 @@ def backfill_node(node: dict, journey_id: str | None = None) -> dict:
                                          summary='Backfilled from the guardrail rubric.'))
     node.setdefault('verification_curl', None)
     node.setdefault('recovery_curl', None)
+    node.setdefault('validity', validity.assess(node))
     node.setdefault('evidence_tiers', dict(migration='backfilled defaults; re-discover at a pinned commit for full evidence'))
     return node

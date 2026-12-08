@@ -421,11 +421,14 @@ spec:
 
 K8S_BRANCHES = {
     'master': {'motor-checkout-service': 'api.motor.acko.tech',
-               'acko-ops-console': 'ops-console.internal.acko.tech'},
+               'acko-ops-console': 'ops-console.internal.acko.tech',
+               'acko-rto-vahan': 'rto-vahan.internal.acko.tech'},
     'deploy-uat': {'motor-checkout-service': 'api.motor.uat.ackodev.com',
-                   'acko-ops-console': 'ops-console.uat.ackodev.com'},
+                   'acko-ops-console': 'ops-console.uat.ackodev.com',
+                   'acko-rto-vahan': 'rto-vahan.uat.ackodev.com'},
     'PE-12500-staging-cutover': {'motor-checkout-service': 'api.motor.stg.ackodev.com',
-                                 'acko-ops-console': 'ops-console.stg.ackodev.com'},
+                                 'acko-ops-console': 'ops-console.stg.ackodev.com',
+                                 'acko-rto-vahan': 'rto-vahan.stg.ackodev.com'},
 }
 
 CODEOWNERS = '''# Service ownership
@@ -547,4 +550,210 @@ def build_kubernetes(repo: Path) -> Path:
         git(repo, 'add', '-A')
         git(repo, 'commit', '-q', '-m', f'deploy: ingress hosts for {branch}')
     git(repo, 'checkout', '-q', 'master')
+    return repo
+
+
+# ---------------------------------------------------------------------------
+# Synthetic, labeled fixture service: the RTO Vahan upload integration.
+#
+# It stands in for the real RTO integration so the platform can bind journey
+# nodes and compose cURLs against real code, without claiming live ACKO or
+# Parivahan access. Its events land in fixture-labeled tables and every host
+# it deploys on is fixture-tier, so nothing built from it can claim a
+# code-verified or live binding.
+# ---------------------------------------------------------------------------
+VAHAN_README = '''# acko-rto-vahan (fixture)
+
+RTO Vahan upload: issued policy → Vahan (Parivahan) policy record update →
+customer visibility, with a support fallback when the RTO acknowledgement is
+late.
+
+Synthetic, labeled fixture service. Its events land in fixture-labeled tables
+(`fixture.acko_rto_vahan.*`) and the hosts it deploys on are fixture-tier.
+'''
+
+VAHAN_CODEOWNERS = '''# Service ownership
+/service/vahan_flow.py     @acko/rto-integration
+/service/status_api.py     @acko/rto-integration
+/service/support_tools.py  @acko/rto-integration
+'''
+
+VAHAN_FLOW = '''"""RTO Vahan upload: policy details → Vahan (Parivahan) record update → customer visibility.
+
+Fixture service (synthetic, labeled). One case runs the mainline path; when the
+RTO acknowledgement is late the customer contacts support and the case recovers
+through the fallback branch.
+"""
+from service.runtime import emit, publish, subscribe, route
+
+
+@route('POST', '/vahan/cases/{order_id}/begin')
+@subscribe('policy.issued')
+def start_rto_upload(order):
+    """Entry: the RTO Vahan upload begins when the policy is issued (event- or API-triggered).
+
+    The customer's action is initiated by the request; assembling the upload
+    details can be re-queued by re-sending vahan.details_requested.
+    """
+    emit('customer.action_initiated', order, channel='app')
+    publish('vahan.details_requested', order)
+
+
+@subscribe('vahan.details_requested')
+def assemble_policy_details(order):
+    """Collect the policy and vehicle details the RTO upload requires."""
+    emit('policy.details_ready', order)
+    publish('vahan.upload_requested', order)
+
+
+@subscribe('vahan.upload_requested')
+def queue_upload(order):
+    """Create the Vahan upload job for this policy."""
+    emit('vahan.upload_prepared', order)
+    publish('vahan.submit_requested', order)
+
+
+@subscribe('vahan.submit_requested')
+def submit_to_vahan(order):
+    """Submit the policy record to the Vahan (Parivahan) endpoint."""
+    emit('vahan.upload_submitted', order, attempt=1)
+    publish('vahan.response_check', order)
+
+
+@subscribe('vahan.response_check')
+def record_vahan_response(order):
+    """Record the RTO acknowledgement; a late one opens the support path."""
+    acknowledged = int(order.id[4:]) % 8 != 0  # fixture: one case in eight is not acknowledged in time
+    emit('vahan.response_received', order, acknowledged=acknowledged)
+    if not acknowledged:
+        emit('support.contact_created', order, channel='in_app')
+        publish('vahan.support_followup', order)
+    else:
+        publish('vahan.confirm_check', order)
+
+
+@subscribe('vahan.confirm_check')
+def confirm_policy_update(order):
+    """Confirm the Vahan policy update from the authoritative read-back."""
+    emit('vahan.policy_update_confirmed', order)
+    publish('vahan.notify_customer', order)
+
+
+@subscribe('vahan.notify_customer')
+def surface_customer_status(order):
+    """Make the updated Vahan status visible to the customer."""
+    emit('customer.status_visible', order, surface='policy_app')
+
+
+@subscribe('vahan.support_followup')
+def recover_after_support(order):
+    """After support intervention, the update is confirmed and the customer is told."""
+    emit('recovery.confirmed', order, by='support')
+'''
+
+VAHAN_STATUS_API = '''"""Read-only status probes for support and OWE. Never writes, never triggers side effects."""
+from service.runtime import route
+
+# Systems of record read by this probe: journey state -> fixture-labeled source.
+# The platform reads these refs from Git (with file:line evidence) before it
+# composes any verification curl from this route.
+STATE_TABLES = {
+    'customer.action_initiated': 'fixture.acko_rto_vahan.customer_events',
+    'policy.details_ready': 'storm-wall-185017.Stage.ackore_policy',
+    'vahan.upload_prepared': 'fixture.acko_rto_vahan.upload_events',
+    'vahan.upload_submitted': 'fixture.acko_rto_vahan.upload_events',
+    'vahan.response_received': 'fixture.acko_rto_vahan.upload_events',
+    'vahan.policy_update_confirmed': 'fixture.acko_rto_vahan.upload_events',
+    'customer.status_visible': 'fixture.acko_rto_vahan.customer_events',
+    'support.contact_created': 'fixture.acko_rto_vahan.support_contacts',
+    'recovery.confirmed': 'fixture.acko_rto_vahan.recovery_log',
+}
+
+
+@route('GET', '/vahan/cases/{order_id}/status')
+def vahan_case_status(order_id):
+    """Passive probe: the Vahan upload status for one case — current step, RTO
+    reference and the state timestamps, joined from the systems of record above.
+
+    Read-only by contract: never writes, never re-fires an integration call.
+    """
+    return {'order_id': order_id, 'state': 'derived from the systems of record above'}
+'''
+
+VAHAN_SUPPORT_TOOLS = '''"""Support tools that mutate: the re-drive that un-sticks a Vahan case.
+
+A GET here would NOT be a passive probe; this endpoint is a POST on purpose.
+Idempotent per case and step: duplicate re-drives are recorded and ignored.
+"""
+from service.runtime import route, publish
+
+_REDRIVEN = set()
+
+
+def already_redriven(order_id, step):
+    """Duplicate re-drives are ignored: the receiving handler treats them as replays."""
+    key = (order_id, step)
+    if key in _REDRIVEN:
+        return True
+    _REDRIVEN.add(key)
+    return False
+
+
+@route('POST', '/vahan/cases/{order_id}/redrive')
+def redrive_step(order_id, step):
+    """Re-drive one Vahan step for a case.
+
+    Re-sends one internal command: vahan.details_requested, vahan.upload_requested,
+    vahan.submit_requested, vahan.response_check, vahan.confirm_check,
+    vahan.notify_customer or vahan.support_followup. Idempotent per case and
+    step; the receiving handler ignores duplicate deliveries.
+    """
+    if already_redriven(order_id, step):
+        return {'order_id': order_id, 'step': step, 'redriven': False, 'duplicate': True}
+    publish(step, order_id)
+    return {'order_id': order_id, 'step': step, 'redriven': True}
+'''
+
+# (when, author, message, files)
+VAHAN_HISTORY = [
+    ('2026-12-04T15:10:00+05:30', 'Devika Nair <devika.nair@acko.tech>',
+     'feat: RTO Vahan upload flow with customer status and support fallback', {
+         'README.md': VAHAN_README, '.gitignore': '__pycache__/\n*.pyc\n', 'service/__init__.py': '',
+         'service/runtime.py': RUNTIME, 'service/vahan_flow.py': VAHAN_FLOW,
+     }),
+    ('2026-12-05T11:35:00+05:30', 'Devika Nair <devika.nair@acko.tech>',
+     'feat: read-only case status probe for support and OWE', {
+         'service/status_api.py': VAHAN_STATUS_API,
+     }),
+    ('2026-12-07T09:20:00+05:30', 'Imran Qureshi <imran.qureshi@acko.tech>',
+     'feat: idempotent step re-drive for support recovery', {
+         'service/support_tools.py': VAHAN_SUPPORT_TOOLS,
+     }),
+    ('2026-12-07T09:45:00+05:30', 'Platform Bot <platform-bot@acko.tech>',
+     'chore: add CODEOWNERS', {
+         'CODEOWNERS': VAHAN_CODEOWNERS,
+     }),
+]
+
+
+def build_vahan(repo: Path) -> Path:
+    """Case-scoped source repository: the synthetic RTO Vahan upload service."""
+    if (repo / '.git').exists():
+        return repo
+    repo.mkdir(parents=True, exist_ok=True)
+    git(repo, 'init', '-q', '-b', 'main')
+    git(repo, 'config', 'user.name', 'OWE')
+    git(repo, 'config', 'user.email', 'owe@acko.tech')
+    git(repo, 'config', 'commit.gpgsign', 'false')
+    for when, author, message, files in VAHAN_HISTORY:
+        for rel, content in files.items():
+            path = repo / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(content)
+        git(repo, 'add', '-A')
+        name, email = author.rsplit(' <', 1)
+        env = {'GIT_AUTHOR_DATE': when, 'GIT_COMMITTER_DATE': when, 'GIT_AUTHOR_NAME': name,
+               'GIT_AUTHOR_EMAIL': email.rstrip('>'), 'GIT_COMMITTER_NAME': name,
+               'GIT_COMMITTER_EMAIL': email.rstrip('>')}
+        git(repo, 'commit', '-q', '-m', message, env=env)
     return repo

@@ -11,6 +11,12 @@ def validate(draft) -> list[str]:
     errors = []
     if draft.get('publishable') is False:
         errors.append('Candidate journey lacks a verified deployed Git and runtime binding.')
+    for s in draft['states']:
+        v = s.get('validity') or {}
+        if not v.get('valid'):
+            errors.append(f'“{s["label"]}” is not an operational node: '
+                          + '; '.join(v.get('missing') or
+                                      ['no bound proof signal and no verification curl']))
     states = {s['id']: s for s in draft['states']}
     starts = [s for s in draft['states'] if s['kind'] == 'start']
     if len(starts) != 1:
@@ -71,7 +77,7 @@ def run(ctx):
             'owner', 'recovery_owner', 'source', 'emitters', 'guardrail', 'approval',
             'clock_start', 'stop_condition', 'race_condition',
             'node_id', 'sla_percentile', 'escalation_node', 'escalation_reason', 'next_best_sla',
-            'recovery_automation', 'verification_curl', 'recovery_curl')
+            'recovery_automation', 'verification_curl', 'recovery_curl', 'validity')
     states = [{k: s.get(k) for k in keep} for s in draft['states']]
     edges = [dict(id=e['id'], **{'from': e['from'], 'to': e['to']}) for e in draft['edges']]
     version_id = f'v{len(journey["versions"]) + 1}'

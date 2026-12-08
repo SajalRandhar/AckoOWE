@@ -16,10 +16,11 @@ from pathlib import Path
 from owe.world import source_for
 from owe.skills.journey_mapping.monitor import fixture_proposal, measure_spans
 from owe.skills.journey_mapping.properties import (
-    ESCALATION_POLICY, RECOVERY_AUTOMATION_POLICY, backfill_node, percentiles,
+    ESCALATION_POLICY, RECOVERY_AUTOMATION_POLICY, percentiles,
     recommend_automation, recommend_escalation,
 )
 from owe.skills.journey_mapping import curls as curl_composer
+from owe.skills.journey_mapping import validity
 
 LABELS = {
     'checkout.started': 'Checkout started', 'payment.initiated': 'Payment initiated',
@@ -27,9 +28,15 @@ LABELS = {
     'policy.issued': 'Policy issued', 'policy.issuance_blocked': 'Issuance blocked',
     'document.generated': 'Policy PDF generated', 'document.sent': 'PDF sent to customer',
     'document.delivered': 'PDF delivered', 'document.bounced': 'Delivery bounced',
+    'customer.action_initiated': 'Customer action initiated', 'policy.details_ready': 'Policy details ready',
+    'vahan.upload_prepared': 'Vahan upload prepared', 'vahan.upload_submitted': 'Vahan upload submitted',
+    'vahan.response_received': 'Vahan response received', 'vahan.policy_update_confirmed': 'Vahan policy update confirmed',
+    'customer.status_visible': 'Customer status visible', 'support.contact_created': 'Support contact created',
+    'recovery.confirmed': 'Recovery confirmed',
 }
 TEAMS = {'@acko/motor-growth': 'Motor Growth', '@acko/payments': 'Payments',
-         '@acko/policy-platform': 'Policy Platform', '@acko/document-services': 'Document Services'}
+         '@acko/policy-platform': 'Policy Platform', '@acko/document-services': 'Document Services',
+         '@acko/rto-integration': 'RTO Integration'}
 from owe.skills.journey_mapping.properties import RECOVERY_QUEUES  # single definition lives with the policies
 
 
@@ -419,6 +426,7 @@ def draft_journey(repo, sha: str, events, now: float, intent: str,
             recovery_curl=(st['recovery_curl'] or {}).get('tier'),
             retry_safety=f'code@{sha[:7]}',
         )
+        st['validity'] = validity.assess(st)
     for st in states:
         st['lineage'] = dict(incoming=[e['from'] for e in edges if e['to'] == st['id']],
                              outgoing=[e['to'] for e in edges if e['from'] == st['id']],
@@ -430,64 +438,266 @@ def draft_journey(repo, sha: str, events, now: float, intent: str,
         ops_commit=ops_origin)
 
 
-def draft_from_handoff(handoff: dict, intent: str) -> dict:
-    """Preserve enumerated case steps when no matching Git/runtime binding exists.
+def draft_from_handoff(handoff: dict, intent: str, bind: dict | None = None,
+                       events=None, now: float | None = None) -> dict:
+    """Draft a case journey, binding every enumerated step to pinned code where it exists.
 
-    A Casebook source hint is evidence to inspect, not proof of a deployed path.
-    This candidate is intentionally ineligible for Publisher activation.
+    A Casebook handoff enumerates states a support investigation believes exist. The
+    mapper keeps the enumeration but refuses to take it on faith: each step is bound
+    against a pinned, code-scoped source (the case repository, else the primary
+    service). A bound step carries exactly what a code-first draft carries —
+    emitters, system of record, observed SLA sample, guardrail, verification and
+    recovery cURLs. A step no reachable code proves stays an explicit gap: it keeps
+    the case's gap note, the validity policy marks it not-operational, and the
+    approval gate refuses it. This candidate remains ineligible for Publisher
+    activation until the deployed binding is verified.
     """
     bindings = handoff.get('states') or {}
     ids = list(bindings)
     if not ids:
         raise ValueError('The Casebook handoff has no enumerated journey states.')
+    now = now if now is not None else 0.0
+    code = (bind or {}).get('code') or {}
+    sha = (bind or {}).get('sha') or 'unbound'
+    service = (bind or {}).get('service')
+    routes = (bind or {}).get('routes') or []
+    registry = (bind or {}).get('hosts') or {}
+    bound_ids = {sid for sid in ids if code.get('emitters', {}).get(sid)}
+    edge_pairs = {tuple(k.split('→')) for k in code.get('edges', {})
+                  if all(s in bound_ids for s in k.split('→'))}
+    if bind:
+        dwell, stalled, entered, observed, n_cases, edge_dwell = sample_stats(
+            events or [], bound_ids, edge_pairs, now)
+        ownership = ownership_candidates(bind['read'], sha, code.get('files', []))
+    else:
+        dwell, stalled, entered, observed, n_cases, edge_dwell = (defaultdict(list), defaultdict(int),
+                                                                 defaultdict(int), defaultdict(int), 0, defaultdict(list))
+        ownership = {}
+    succ = defaultdict(set)
+    for a, b in edge_pairs:
+        succ[a].add(b)
     states = []
     for index, sid in enumerate(ids):
         item = bindings[sid]
-        terminal = index == len(ids) - 1
-        kind = 'start' if index == 0 else 'success' if terminal and any(
-            token in sid.lower() for token in ('delivered', 'accessible', 'issued', 'settled', 'completed')) else 'step'
-        target = None if terminal else 30
-        value, unit = display_duration(target)
-        states.append(dict(
-            id=sid, label=label(sid), actor='Unverified', kind=kind,
-            sla_min=target, breach_threshold_min=None, sla_value=value, sla_unit=unit,
-            sla_basis='provisional candidate; no measured transition duration', sla_status='proposed_not_approved',
-            owner='Unassigned', owner_handle=None, owner_candidates={}, recovery_owner='Unassigned',
-            emitters=[], source=dict(name='Unbound', table='unbound'),
-            stats=dict(entered=0, p50=None, p95=None, stalled_pct=0, n=0),
-            confidence='low', notes=['Required process step; deployed Git and runtime transition unverified.'],
-            clock_start=f'Authoritative {sid} entry evidence to be bound',
-            stop_condition='Next authoritative transition evidence to be bound',
-            race_condition='Correlation, duplicate and late-event semantics unknown.',
-            guardrail=assess_guardrail(dict(tier='restricted', recommended='restricted', rubric=['unverified'], action=None,
-                                            reason='No verified recovery action or idempotency evidence.'), f'{sid} {label(sid)}'),
-            lineage=dict(incoming=ids[index - 1:index], outgoing=ids[index + 1:index + 2],
-                         summary='Process-enumerated candidate; no deployed code path verified.'),
-            source_hints=item.get('sources', []), approval=None,
-        ))
-    edges = [dict(id=f'{a}→{b}', **{'from': a, 'to': b}, evidence=[], observed=0,
-                  stats=dict(p50=None, p60=None, p90=None, p95=None, n=0),
-                  classification='unknown') for a, b in zip(ids, ids[1:])]
+        emit_refs = list(code.get('emitters', {}).get(sid, []))
+        if sid in bound_ids:
+            terminal = not succ.get(sid)
+            kind = ('start' if index == 0 else 'success' if terminal and any(
+                token in sid.lower() for token in ('delivered', 'accessible', 'issued', 'settled',
+                                                   'completed', 'confirmed', 'visible')) else 'exception'
+                    if terminal else 'step')
+            team_handle = next((code['owners'].get(r['file']) for r in emit_refs if code['owners'].get(r['file'])), None)
+            p50, p95 = _pct(dwell[sid], .5), _pct(dwell[sid], .95)
+            stalled_pct = round(100 * stalled[sid] / entered[sid], 1) if entered[sid] else 0
+            target, basis = suggest_sla(p50, kind)
+            value, unit = (None, None) if kind in ('success', 'closed') else display_duration(target)
+            notes = []
+            if kind in ('step', 'start') and stalled_pct >= 5:
+                notes.append(f'{stalled_pct}% of {entered[sid]} sampled runs never left this state within 60 min.')
+            st = dict(
+                id=sid, label=label(sid), kind=kind,
+                actor='System' if kind != 'exception' else 'Operations or system; confirm owner',
+                sla_min=None if kind in ('success', 'closed') else target,
+                breach_threshold_min=None if kind in ('success', 'closed') else (
+                    max(5, int(math.ceil(p95 * 1.5 / 5.0)) * 5) if p95 is not None else target),
+                sla_value=value, sla_unit=unit,
+                sla_basis=basis if kind not in ('success', 'closed') else 'terminal; no dwell target',
+                sla_status='proposed_not_approved',
+                owner=TEAMS.get(team_handle, team_handle or 'Unassigned'), owner_handle=team_handle,
+                owner_candidates={r['file']: ownership.get(r['file']) for r in emit_refs},
+                recovery_owner=next((q for w, q in RECOVERY_QUEUES if w in sid), None)
+                or (TEAMS.get(team_handle, 'Unassigned') + ' on-call'),
+                emitters=emit_refs, source=dict(zip(('name', 'table'), source_for(sid))),
+                stats=dict(entered=entered[sid], p50=p50, p95=p95, stalled_pct=stalled_pct,
+                           n=len(dwell[sid])),
+                confidence='high' if entered[sid] >= 30 else 'medium',
+                notes=notes,
+                clock_start=f'Authoritative {sid} event',
+                stop_condition='Next authoritative state event on a verified transition' if not terminal
+                else 'Promise outcome proof',
+                race_condition='Reconcile duplicate and late events by journey and attempt identity; preserve original clock.',
+                binding=dict(service=service, sha=sha[:7], scope='case-scoped source repository, fixture-labeled'),
+                source_hints=item.get('sources', []), approval=None,
+            )
+            st['guardrail'] = recommend_guardrail(st, code, succ) or dict(
+                tier='restricted', rubric=['terminal'], action=None, reason='Terminal state has no recovery action.')
+            st['guardrail']['recommended'] = st['guardrail']['tier']
+            st['guardrail'] = assess_guardrail(st['guardrail'], f'{sid} {label(sid)}')
+        else:
+            terminal = index == len(ids) - 1
+            kind = 'start' if index == 0 else 'success' if terminal and any(
+                token in sid.lower() for token in ('delivered', 'accessible', 'issued', 'settled',
+                                                   'completed', 'confirmed', 'visible')) else 'step'
+            target = None if terminal else 30
+            value, unit = display_duration(target)
+            st = dict(
+                id=sid, label=label(sid), actor='Unverified', kind=kind,
+                sla_min=target, breach_threshold_min=None, sla_value=value, sla_unit=unit,
+                sla_basis='provisional candidate; no measured transition duration', sla_status='proposed_not_approved',
+                owner='Unassigned', owner_handle=None, owner_candidates={}, recovery_owner='Unassigned',
+                emitters=[], source=dict(name='Unbound', table='unbound'),
+                stats=dict(entered=0, p50=None, p95=None, stalled_pct=0, n=0),
+                confidence='low', notes=['Required process step; deployed Git and runtime transition unverified.'],
+                clock_start=f'Authoritative {sid} entry evidence to be bound',
+                stop_condition='Next authoritative transition evidence to be bound',
+                race_condition='Correlation, duplicate and late-event semantics unknown.',
+                guardrail=assess_guardrail(dict(tier='restricted', recommended='restricted', rubric=['unverified'], action=None,
+                                                reason='No verified recovery action or idempotency evidence.'), f'{sid} {label(sid)}'),
+                lineage=dict(incoming=ids[index - 1:index], outgoing=ids[index + 1:index + 2],
+                             summary='Process-enumerated candidate; no deployed code path verified.'),
+                source_hints=item.get('sources', []), approval=None,
+                handoff_gap=item.get('gap'),
+            )
+        states.append(st)
+
+    # ---- per-node properties (same contracts as a code-first draft) ----
     for st in states:
-        backfill_node(st)
-    return dict(states=states, edges=edges, findings=[],
-                code=dict(files=[], functions=0, entries=[], callbacks={}, subscribers={}, owners={}, handlers={}),
-                sample=dict(cases=0, window_min=None), intent=intent, sha='unbound', publishable=False,
-                source_gaps=['No scoped deployed Git repository and authoritative runtime transition binding for this case.'],
-                handoff_case=handoff.get('case'))
+        st['node_id'] = st['id']
+        case_sources = (bindings.get(st['id']) or {}).get('sources') or []
+        if case_sources:
+            st['live_sources'] = case_sources  # the case investigation's own source links are live case sources
+        st['sla_percentiles'] = percentiles(dwell[st['id']])
+        st['sla_percentile'] = 'p50'
+        emitter_calls = sorted({c for r in st['emitters']
+                                for c in (code['handlers'].get(r['fn']) or {}).get('calls', [])})
+        queue = next((q for w, q in RECOVERY_QUEUES if w in st['id']), None)
+        g = st.get('guardrail') or {}
+        bound = st['id'] in bound_ids
+        st['verification_curl'] = (curl_composer.compose_verification(st['id'], routes, registry, service, sha)
+                                   if bound else None)
+        st['recovery_curl'] = (curl_composer.compose_recovery(st['id'], g, routes, [], registry, service, sha)
+                               if bound else None)
+        automation, basis = recommend_automation(st['recovery_curl'], g)
+        st['recovery_automation'] = automation
+        st['recovery_automation_basis'] = basis
+        st['recovery_automation_default'] = automation
+        h = next((code['handlers'].get(r['fn']) for r in st['emitters']
+                  if code['handlers'].get(r['fn'])), None) or {}
+        st['retry_safety'] = dict(
+            tier=g.get('tier'), floor=g.get('floor'), rubric=g.get('rubric'),
+            idempotent_line=h.get('idempotent_line'), financial=h.get('financial'),
+            safe_to_repeat=(g.get('floor') == 'autonomous'),
+            evidence=(f"{h['file']}:{h['idempotent_line']}" if h.get('idempotent_line') else g.get('evidence')),
+            summary=('Handler has an idempotency guard; re-sending is safe.' if h.get('idempotent_line')
+                     else 'No idempotency guard found on the emitting handler; a person reviews repeats.'),
+        )
+        st['evidence_tiers'] = dict(
+            sla='observed_sample' if (st['stats']['n'] or 0) > 0 else 'demo_estimate',
+            timings='observed_sample' if (st['stats']['n'] or 0) > 0 else 'unmeasured',
+            owner='candidate · CODEOWNERS + Git history' if st['emitters'] else 'unassigned — explicit gap',
+            escalation=f'policy · escalation rule v{ESCALATION_POLICY["version"]}',
+            recovery_automation=f'policy · automation v{RECOVERY_AUTOMATION_POLICY["version"]} + guardrail rubric floor',
+            verification_curl=(st['verification_curl'] or {}).get('tier'),
+            recovery_curl=(st['recovery_curl'] or {}).get('tier'),
+            retry_safety=f'code@{sha[:7]}' if bound else 'unbound',
+            binding=f'case-scoped fixture source {service}@{sha[:7]}' if bound else 'unbound — explicit gap',
+        )
+        st['escalation_node'], st['escalation_reason'] = recommend_escalation(st['kind'], emitter_calls, queue)
+        st['next_best_sla'] = st['sla_min'] if st['escalation_node'] else None
+        st['validity'] = validity.assess(st)
+
+    # ---- edges: the code graph for bound states; the case's sequence only where code is silent ----
+    edges = [dict(id=f'{a}→{b}', **{'from': a, 'to': b},
+                  evidence=code.get('edges', {}).get(f'{a}→{b}', []),
+                  observed=observed.get((a, b), 0),
+                  stats=percentiles(edge_dwell.get((a, b), [])))
+             for a, b in sorted(edge_pairs)]
+    for a, b in zip(ids, ids[1:]):
+        if a in bound_ids and b in bound_ids:
+            continue  # both ends bound: the code graph is authoritative, never the ticket's guess
+        if not any(e['from'] == a and e['to'] == b for e in edges):
+            edges.append(dict(id=f'{a}→{b}', **{'from': a, 'to': b}, evidence=[], observed=0,
+                              stats=dict(p50=None, p60=None, p90=None, p95=None, n=0),
+                              classification='unknown'))
+    for st in states:
+        if 'lineage' not in st:
+            st['lineage'] = dict(incoming=[e['from'] for e in edges if e['to'] == st['id']],
+                                 outgoing=[e['to'] for e in edges if e['from'] == st['id']],
+                                 summary=f"{st['label']} is emitted by {', '.join(r['fn'] + '()' for r in st['emitters'])}.")
+
+    unbound_ids = [sid for sid in ids if sid not in bound_ids]
+    source_gaps = []
+    if unbound_ids:
+        source_gaps.append('No emitting code was found for: ' + ', '.join(unbound_ids)
+                           + '. These steps stay explicit gaps until a scoped source repository proves them.')
+    if bind:
+        source_gaps.append(f'Case steps are bound to the case-scoped source {service}@{sha[:7]} '
+                           '(fixture-labeled). Publisher activation still requires the verified '
+                           'deployed Git and runtime binding.')
+    else:
+        source_gaps.append('No scoped deployed Git repository and authoritative runtime transition binding for this case.')
+    return dict(states=states, edges=edges, findings=code.get('findings', []), code=dict(
+        files=code.get('files', []), functions=code.get('functions', 0), entries=code.get('entries', []),
+        callbacks=code.get('callbacks', {}), subscribers=code.get('subscribers', {}), owners=code.get('owners', {}),
+        handlers=code.get('handlers', {})),
+        sample=dict(cases=n_cases, window_min=round(now) if bind else None), intent=intent, sha=sha,
+        publishable=False, source_gaps=source_gaps, handoff_case=handoff.get('case'),
+        **({'case_binding': dict(service=service, sha=sha, bound=sorted(bound_ids), unbound=unbound_ids)}
+           if bind else {}))
+
+
+def _case_source_candidates(ctx):
+    """Pinned, code-scoped sources a case journey may bind to: case repositories, then the primary service."""
+    out = []
+    for service in ctx.input.get('case_services') or []:
+        if 'case.read' in ctx.skill.tools:
+            out.append((service, (lambda s: lambda *a: ctx.tool('case.read', s, *a))(service)))
+    if 'git.read' in ctx.skill.tools:
+        out.append((ctx.input.get('service') or 'service', lambda *a: ctx.tool('git.read', *a)))
+    return out
 
 
 def run(ctx):
     """Skill entrypoint. Input: intent, sha. Output: draft journey graph with evidence."""
     if ctx.input.get('handoff'):
-        draft = draft_from_handoff(ctx.input['handoff'], ctx.input['intent'])
-        ctx.decide(kind='draft', title='Preserved case journey as a candidate draft',
-                   subject=dict(type='journey', id=draft.get('handoff_case') or 'candidate'),
-                   summary=f'{len(draft["states"])} process-enumerated nodes; deployed Git path and timing unverified.',
-                   reasoning=['Casebook source hints are candidates, not permission or proof.',
-                              'Publication remains blocked until a scoped code and runtime binding is verified.'],
-                   evidence=[], confidence=None, alternatives=[],
-                   policy=['Read-only candidate; no recovery or publish permission.'], outcome='draft')
+        bind = None
+        for service, read in _case_source_candidates(ctx):
+            try:
+                sha = git(read, 'rev-parse', 'HEAD').strip()
+                code = analyse_code(read, sha)
+            except RuntimeError:
+                continue  # source unreachable: degrade to explicit gaps, never guess
+            hits = sum(1 for sid in (ctx.input['handoff'].get('states') or {})
+                       if code['emitters'].get(sid))
+            if hits and (not bind or hits > bind['hits']):
+                bind = dict(service=service, sha=sha, read=read, code=code, hits=hits,
+                            routes=curl_composer.scan_routes(read, sha),
+                            hosts=ctx.tool('deployments.read') if 'deployments.read' in ctx.skill.tools else None)
+        events = ctx.tool('events.read') if 'events.read' in ctx.skill.tools else []
+        draft = draft_from_handoff(ctx.input['handoff'], ctx.input['intent'], bind=bind,
+                                   events=events, now=ctx.now)
+        bound = [s for s in draft['states'] if s['emitters']]
+        case = draft.get('handoff_case') or 'candidate'
+        if bind:
+            ctx.decide(kind='draft', title='Bound the case journey to pinned code',
+                       subject=dict(type='journey', id=case),
+                       summary=(f"{len(bound)} of {len(draft['states'])} case states are emitted by "
+                                f"{bind['service']}@{bind['sha'][:7]}; each carries its proof signal, "
+                                'observed SLA sample and verification curl.'),
+                       reasoning=[
+                           'Casebook state hints are candidates; the mapper binds each one to emitting code before treating it as operational.',
+                           f"Bound steps carry emitters, systems of record, observed dwell and verification cURLs from {bind['service']} at {bind['sha'][:7]} (fixture-labeled source).",
+                           'Unbound steps stay explicit gaps with the case investigation note; validity policy v1 refuses their approval.',
+                           'Publication remains blocked until the verified deployed Git and runtime binding exists.',
+                       ],
+                       evidence=[dict(type='code', label=f"{r['fn']}() {r['file']}:{r['line']}",
+                                      ref=f"@{bind['sha'][:7]}")
+                                 for s in bound for r in s['emitters'][:1]][:8],
+                       confidence=0.8 if len(bound) == len(draft['states']) else 0.6, alternatives=[],
+                       policy=['Read-only candidate; no recovery or publish permission.',
+                               'Validity policy v1: a node needs a bound proof signal and a verification curl before it can be approved.'],
+                       outcome='draft')
+        else:
+            ctx.decide(kind='draft', title='Preserved case journey as a candidate draft',
+                       subject=dict(type='journey', id=case),
+                       summary=f'{len(draft["states"])} process-enumerated nodes; deployed Git path and timing unverified.',
+                       reasoning=['Casebook source hints are candidates, not permission or proof.',
+                                  'No reachable case-scoped source emits these states; every node stays an explicit gap.',
+                                  'Publication remains blocked until a scoped code and runtime binding is verified.'],
+                       evidence=[], confidence=None, alternatives=[],
+                       policy=['Read-only candidate; no recovery or publish permission.',
+                               'Validity policy v1: a node needs a bound proof signal and a verification curl before it can be approved.'],
+                       outcome='draft')
         return draft
     sha = ctx.input['sha']
     read = lambda *a: ctx.tool('git.read', *a)

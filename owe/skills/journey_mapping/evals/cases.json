@@ -9,5 +9,7 @@
   {"id": "per-edge-percentiles", "expect": {"edge": "checkout.started→payment.initiated", "stats_keys": ["p50", "p60", "p90", "p95", "n"], "observed_matches_sample": true}},
   {"id": "curls-from-registry", "expect": {"verification_host": "api.motor.acko.tech", "recovery_host": "ops-console.internal.acko.tech", "recovery_topic": "policy.issue_requested", "fixture_tier": "candidate", "dangerous_gets_filtered": true}},
   {"id": "approval-order", "expect": {"node_save_before_node_approval": true, "every_node_before_journey": true, "journey_save_before_approval": true, "publish_is_separate": true}},
-  {"id": "unbound-casebook-handoff", "expect": {"candidate_nodes_preserved": true, "publish_blocked": true, "no_motor_fixture_claim": true}}
+  {"id": "unbound-casebook-handoff", "expect": {"candidate_nodes_preserved": true, "publish_blocked": true, "no_motor_fixture_claim": true}},
+  {"id": "node-validity-v1", "expect": {"rule_version": 1, "every_code_first_node_valid": true, "bound_proof_required": true, "verification_curl_required": true, "gap_nodes_refused_at_approval": true, "definition_composed": true}},
+  {"id": "case-journey-binding", "expect": {"case_service": "acko-rto-vahan", "all_nine_states_bound": true, "graph_from_code_not_the_tickets_guess": true, "verification_curl_tier": "candidate", "fixture_tables_labeled": true, "journey_stays_unpublishable": true}}
 ]

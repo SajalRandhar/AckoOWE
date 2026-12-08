@@ -1,6 +1,6 @@
 ---
 name: journey-mapping
-version: 2.2.0
+version: 2.3.0
 title: Journey Mapping Agent
 role: agent
 hld_box: Journey Mapping Agent
@@ -13,6 +13,7 @@ tools:
   - git.read
   - events.read
   - ops.read
+  - case.read
   - deployments.read
 outputs:
   - journey draft (states with per-node properties, edges with per-edge percentiles, findings, code and sample evidence)
@@ -26,6 +27,8 @@ guardrails:
   - Every node configuration needs approval before journey approval.
   - Journey approval is separate from publishing and never authorizes recovery.
   - Every state and edge cites the file, line and commit that produce it.
+  - Validity policy v1: a node is operational only with a bound proof signal and a composed verification curl; anything less is an explicit gap the approval gate refuses.
+  - A Casebook handoff binds its steps to pinned, code-scoped sources (case repositories, else the primary service); steps no code proves stay explicit gaps and carry the case's gap note.
   - Verification and recovery cURLs are documentation only: the platform never executes them, and a dangerous GET (a read that mutates or fires callbacks) never qualifies as a verification curl.
   - Hosts come only from the infrastructure registry scan; a missing host is a gap, never a guess.
 ---
