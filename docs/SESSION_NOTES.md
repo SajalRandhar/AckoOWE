@@ -114,3 +114,18 @@ Ask OWE → case created → Brief captured (rule-based) → Discovery → Journ
 **Next**
 - Restart with `./run-demo` (it now replaces the old server), then open http://127.0.0.1:8776.
 - Add the Bifrost key under Status → Connections and run one live discovery on the ACKO network.
+
+## 2026-12-08 evening (after 6 PM) — Vahan demo hardening
+
+Rule for future changes: the product does not change. Add only what the Vahan case needs; never alter screens, gates or flows.
+
+- **Rollback point:** the 6 PM zip = commit 36ced5d. Every later change is backed up in `.owe/rollback-174448/`.
+- **Restore the Vahan journey:** stop the server, run `./restore-vahan-journey` (approved 9-node "RTO: Vahan Upload" from Journeybook), then run `./run-demo-live`. The running server overwrites state.json, so always stop it first.
+- **BigQuery:** service account `wisdom-ai-poc@storm-wall-185017`, key `secrets/wisdom-ai-poc.json` (gitignored, 600). Sign-in confirmed on the Mac at 23:24.
+- **GitHub:** your own credentials only. Order: `OWE_DISCOVERY_GITHUB_TOKEN`, then the `gh` login (bundled `gh` 2.106.1 in `.owe/tools/gh`; sign in once with `./gh-login`), then the git Keychain credential. Org `ackotech` (set by `run-demo-live`).
+- **Bifrost:** generic gateway `https://lpu-hack.ackodev.com`; models from `/v1/models`.
+- **Vahan rules (owner):** one row per issued car or bike policy (MotorAll1); attempts deduplicated by policy + `id`; `NO_QUALIFYING_VAHAN_RECORD` when there is none; `SCHEDULED` does not prove an upload ran; `SUCCESS` is confirmation. Feature: `domains/auto/vahan_attempts.*`, tool `warehouse.vahan_attempts` (journey-mapping grant).
+- **Journey → Analyst:** on the Vahan journey, "Rebuild from BigQuery" calls the existing `rebuild_vahan` (36ced5d) to bind production evidence. "Continue to Analyst →" opens Upload recovery: Analyst (GBQ fresh FAILUREs ≤7 days) → Supervisor (cap 5) → approval + typed `RECOVER 5` → Doer → verify by later SUCCESS. No-repeat cache: `.owe/vahan_recovery/attempted.jsonl`.
+- **Publishing a warehouse-evidence map:** stays blocked by the publisher until production Analyst intake and status checks are configured. That is by design; do not bypass it.
+- **Open:** the `X-SOURCE-ID` value; confirm `id` is the attempt id with the table owner.
+- **23:55 Doer status fallback:** the internal status API (`auto-policy-prod.internal.live.acko.com`) is unreachable from the Mac. The Doer now reads the pre-check and verification status from BigQuery (`acko_autopolicy_uploadstatus`, latest row per policy) when that API fails. The recovery call is unchanged: the README POST to `maverick-prod.live.acko.com/api/v1/post-policy/upload/iib`. Nav label is "Doer Agent · Vahan".

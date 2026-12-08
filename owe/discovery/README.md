@@ -41,6 +41,9 @@ Ask OWE ──▶ Brief (skill brief) ──auto──▶ Source Discovery (skil
 
 BigQuery uses each person's own `gcloud auth login`; no key file. The Bifrost key pasted in the console is stored
 only on that computer in `.owe/discovery/bifrost.key` (mode 600, gitignored).
+The model selector also includes models explicitly configured in the local OpenCode Bifrost provider when its
+gateway and key match OWE's. These are labelled as OpenCode-configured, not gateway-listed; availability and
+tool use remain unverified until checked. Bifrost still enforces the key's permissions at request time.
 
 ## Cost and safety (measured on storm-wall-185017, 6 Dec 2026)
 

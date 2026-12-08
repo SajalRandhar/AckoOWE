@@ -266,6 +266,8 @@ class Engine:
                     doc='Service host registry mined from infrastructure manifests, all branches. Read-only.')
         T.register('warehouse.vahan_mapping', self._read_vahan_mapping,
                    doc='Read aggregate Vahan transitions from the registered production BigQuery source.')
+        T.register('warehouse.vahan_attempts', self._read_vahan_attempts,
+                   doc='GBQ: Vahan upload attempts per issued car/bike policy (aggregate, or masked rows). Read-only.')
         T.register('git.worktree', self._tool_worktree, True, 'Create an isolated branch worktree for a fix.')
         T.register('files.write', self._tool_write, True, 'Write a file inside an OWE worktree only.')
         T.register('tests.run', self._tool_tests, doc="Run the repository's unit tests in a worktree.")
@@ -385,6 +387,25 @@ class Engine:
         return draft_from_observations(data.rows, job_id=data.job_id, billing_project=settings.bq_billing_project,
                                        table=settings.vahan_upload_table, status_host=settings.vahan_status_host,
                                        intent=intent)
+
+    @staticmethod
+    def _read_vahan_attempts(mode='summary', issued_from=None, issued_to=None, limit=100):
+        from datetime import datetime, timezone
+
+        from domains.auto import vahan_attempts as attempts
+        from owe.discovery.config import settings
+        from owe.discovery.connectors.bigquery import Warehouse
+        from owe.discovery.guards import Denied
+
+        if settings.demo or settings.bq_location != attempts.LOCATION:
+            raise ValueError(f'Live BigQuery discovery in {attempts.LOCATION} is required for Vahan upload attempts.')
+        query = attempts.render_sql(mode, issued_from=issued_from, issued_to=issued_to)
+        try:
+            data = Warehouse()._run('vahan_attempts', query, scans_data=True)
+        except Denied as exc:
+            raise ValueError(f'Vahan attempts BigQuery evidence is unavailable: {exc}') from None
+        return attempts.result(mode, data.rows, query, job_id=data.job_id, limit=limit,
+                               observed_at=datetime.now(timezone.utc).isoformat())
 
     def rebuild_vahan(self, artifact_id):
         with self.lock:

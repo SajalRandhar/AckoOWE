@@ -2,7 +2,7 @@ import json
 import sqlite3
 from uuid import uuid4
 from contextlib import closing
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 
@@ -28,7 +28,7 @@ class PulseSnapshotStore:
             return json.loads(row[0]) if row else None
 
     def publish(self, scope: str, data: dict, *, replace: bool = False) -> dict:
-        snapshot = {**data, 'refreshed_at': datetime.now(UTC).isoformat()}
+        snapshot = {**data, 'refreshed_at': datetime.now(timezone.utc).isoformat()}
         with closing(sqlite3.connect(self.database)) as db, db:
             if replace:
                 query = 'INSERT INTO pulse_snapshots VALUES (?, ?) ON CONFLICT(scope) DO UPDATE SET payload = excluded.payload'
@@ -51,7 +51,7 @@ class PulseSnapshotStore:
             return bool(cursor.rowcount)
 
     def finish(self, job_id: str, data: dict):
-        payload = json.dumps({**data, 'refreshed_at': datetime.now(UTC).isoformat()})
+        payload = json.dumps({**data, 'refreshed_at': datetime.now(timezone.utc).isoformat()})
         with closing(sqlite3.connect(self.database)) as db, db:
             row = db.execute("UPDATE pulse_updates SET status='succeeded', result=? WHERE id=? AND status='running' RETURNING scope",
                              (payload, job_id)).fetchone()

@@ -53,3 +53,48 @@ Run `PYTHONPATH=tests python3 -m unittest -v tests.test_vahan_autonomous_recover
 The test drops one fixture submission message and runs the published fixture policy through the
 Analyst, Supervisor, and Doer. It checks the action receipt, the subsequent submission event, and
 the final customer-visible event. The playbook is scoped to the synthetic fixture and to one attempt.
+
+## GBQ Vahan upload attempts
+
+[`vahan_attempts.py`](vahan_attempts.py) with [`vahan_attempts.sql`](vahan_attempts.sql) is a read-only Google BigQuery
+(GBQ) feature. It answers: for each issued car or bike policy, which Vahan upload attempts happened on or after the
+issue date, and what is the policy's status? Every result carries its source attribution (`source_type: gbq`,
+project, tables, query hash and BigQuery job ID).
+
+1. Issuance: one row per trimmed `policy_number` in `Structured.MotorAll1` with `vehicle_type` car or bike and a populated `issue_date`.
+2. Attempts: `DataMigrator.acko_autopolicy_uploadstatus`, deduplicated by trimmed `policy_number` + `id` (the attempt id). The earliest `created_on` is the attempt time; the status comes from the most recently updated row.
+3. The attempts are left-joined to issuance, and `DATE(attempt_created_on, 'Asia/Kolkata') >= issue_date` is applied inside the join, so policies with no qualifying attempt stay in the output. Same-day attempts qualify.
+4. `attempts` mode returns every qualifying attempt with `days_since_issuance`. `policy` mode returns one status per policy (latest `last_updated_on`, falling back to `created_on`), or `NO_QUALIFYING_VAHAN_RECORD`. `summary` mode returns policies per status and the median days.
+
+`SCHEDULED` is a status with no evidence that an upload ran; every row carries `scheduled_without_upload_evidence`.
+All status values are kept.
+
+```sh
+ISSUED_FROM=2026-12-01 ISSUED_TO=2026-12-01 python3 -m domains.auto.vahan_attempts policy   # prints the SQL
+```
+
+At runtime the Journey Mapping skill calls the `warehouse.vahan_attempts` tool when its input has `vahan_attempts`,
+beside its Git and event scans. Results hold a masked `policy_ref`, never the policy number. Validated on 8 Dec 2026
+against production metadata: `MotorAll1` has no duplicate or conflicting policy numbers, and about 99.8% of
+upload-status policies match issuance. The table has no column named for a Vahan attempt; `id` maps to exactly one
+policy and repeats across status updates, so it is treated as the attempt id. Confirm that with the table owner.
+
+## Vahan IIB recovery demo (Analyst → Supervisor → Doer, 5 policies at most)
+
+[`vahan_recovery.py`](vahan_recovery.py) runs the recovery end to end with the controls in code: the Analyst takes only
+fresh `FAILURE` policies (last 7 days, no newer version, not `UPLOADED` elsewhere); the Supervisor assigns at most
+**5** (`MAX_POLICIES`) and digests the batch; a person approves that exact digest; the Doer reads the status (must be
+`FAILURE`), sends one recovery request, and re-reads. A request is a receipt; only a later `SUCCESS` or `UPLOADED` counts as
+verified. A policy is never sent twice (ledger written before the request). Outputs hold masked `policy_ref`s only; the
+real numbers stay in `.owe/vahan_recovery/<run>/tasks.private.json` (mode 600, gitignored).
+
+```sh
+python3 -m domains.auto.vahan_recovery simulate        # synthetic policies + local stand-in services; nothing production
+python3 -m domains.auto.vahan_recovery plan            # Analyst + Supervisor from BigQuery; sends nothing, prints the digest
+OWE_VAHAN_RECOVERY_LIVE=1 OWE_VAHAN_STATUS_HOST=<auto-policy host> \
+  python3 -m domains.auto.vahan_recovery execute --run <RUN_ID> --approve <DIGEST> --by "<your name>"
+```
+
+Live mode is off unless `OWE_VAHAN_RECOVERY_LIVE=1`, and only the Auto Policy host and `maverick-prod.live.acko.com` can be
+called. Request header `X-SOURCE-ID` defaults to the runbook value `agent-postman` (`OWE_VAHAN_SOURCE_ID` overrides). The live
+response schema is unverified; the status reader accepts the `iib_status` shape already used by the Analyst adapter.

@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "id": "code:auto-policy/src/main/java/com/acko/autopolicy/services/IibService.java",
+  "kind": "code",
+  "ref": "auto-policy/src/main/java/com/acko/autopolicy/services/IibService.java",
+  "title": "java",
+  "description": "IIB response handling, not final Vahan confirmation",
+  "lob": [
+    "auto"
+  ],
+  "tags": [],
+  "layer": null,
+  "status": "candidate",
+  "proves": [
+    {
+      "state": "vahan.upload_submitted",
+      "how": "uploadToIib sends HTTP POST of policy-built request to configured IIB URL; require a policy-correlated successful call record and its outbound timestamp",
+      "key": "policy_number",
+      "confidence": 0.78,
+      "case": "c261208-fc53ee",
+      "at": "2026-12-08T18:04:34Z"
+    },
+    {
+      "state": "vahan.upload_acknowledged",
+      "how": "IIB POST response switch: SUCCESS versus FAILURE or EXCEPTION; require response-correlated timestamped evidence per policy",
+      "key": "policy_number",
+      "confidence": 0.74,
+      "case": "c261208-fc53ee",
+      "at": "2026-12-08T18:04:34Z"
+    }
+  ],
+  "facts": {},
+  "usage": {},
+  "caveats": [
+    "A successful send is not external Vahan confirmation.",
+    "Code alone is not per-customer evidence; no durable timestamped request source verified.",
+    "No durable response event with timestamp verified.",
+    "SUCCESS is an IIB response, not proof of Vahan update."
+  ],
+  "owners": [],
+  "comments": [],
+  "provenance": {
+    "first_seen": "2026-12-08T18:04:34Z",
+    "last_verified": "2026-12-08T18:04:34Z",
+    "verified_by": "source-discovery agent",
+    "cases": [
+      "c261208-fc53ee"
+    ],
+    "evidence": [
+      {
+        "what": "proves vahan.upload_submitted",
+        "steps": [
+          134,
+          154
+        ],
+        "at": "2026-12-08T18:04:34Z",
+        "case": "c261208-fc53ee"
+      },
+      {
+        "what": "proves vahan.upload_acknowledged",
+        "steps": [
+          154
+        ],
+        "at": "2026-12-08T18:04:34Z",
+        "case": "c261208-fc53ee"
+      }
+    ]
+  },
+  "ttl_days": 30,
+  "history": [
+    {
+      "at": "2026-12-08T18:04:34Z",
+      "by": "source-discovery agent",
+      "change": "status\u2192candidate, description, lob, caveats, proves vahan.upload_submitted"
+    },
+    {
+      "at": "2026-12-08T18:04:34Z",
+      "by": "source-discovery agent",
+      "change": "description, caveats, proves vahan.upload_acknowledged"
+    }
+  ]
+}

@@ -13,6 +13,7 @@ allowed_tools:
   - case.read
   - deployments.read
   - warehouse.vahan_mapping
+  - warehouse.vahan_attempts
 timeout_seconds: 30
 abstention: return only operational states and evidenced edges, or no states with exact source gaps when the binding cannot be established
 approval_gate: node configuration approvals, then journey approval, then explicit publish; validity policy v1 — every node needs a bound proof signal and a state-specific verification curl

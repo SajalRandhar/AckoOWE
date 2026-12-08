@@ -1,7 +1,115 @@
 {
- "generated": "2026-12-08T10:15:31Z",
- "count": 32,
+ "generated": "2026-12-08T18:18:57Z",
+ "count": 52,
  "entries": [
+  {
+   "id": "code:auto-policy/src/main/java/com/acko/autopolicy/services/IibService.java",
+   "kind": "code",
+   "ref": "auto-policy/src/main/java/com/acko/autopolicy/services/IibService.java",
+   "title": "java",
+   "description": "IIB response handling, not final Vahan confirmation",
+   "status": "candidate",
+   "tags": [],
+   "lob": [
+    "auto"
+   ],
+   "layer": null,
+   "proves": [
+    {
+     "state": "vahan.upload_submitted",
+     "how": "uploadToIib sends HTTP POST of policy-built request to configured IIB URL; require a policy-correlated successful call record and its outbound timestamp",
+     "confidence": 0.78
+    },
+    {
+     "state": "vahan.upload_acknowledged",
+     "how": "IIB POST response switch: SUCCESS versus FAILURE or EXCEPTION; require response-correlated timestamped evidence per policy",
+     "confidence": 0.74
+    }
+   ],
+   "facts": {},
+   "caveats": [
+    "A successful send is not external Vahan confirmation.",
+    "Code alone is not per-customer evidence; no durable timestamped request source verified.",
+    "No durable response event with timestamp verified.",
+    "SUCCESS is an IIB response, not proof of Vahan update."
+   ],
+   "comments": 0,
+   "freshness": {
+    "age_days": 0.0,
+    "fresh": true,
+    "ttl_days": 30
+   },
+   "cases": 1
+  },
+  {
+   "id": "code:auto-policy-sdui-service/src/clients/maverick.ts",
+   "kind": "code",
+   "ref": "auto-policy-sdui-service/src/clients/maverick.ts",
+   "title": "ts",
+   "description": "Customer journey BFF fetches Maverick Vahan upload status and maps it to progress-bar copy.",
+   "status": "candidate",
+   "tags": [
+    "auto",
+    "customer_ui",
+    "status_display",
+    "vahan"
+   ],
+   "lob": [
+    "auto"
+   ],
+   "layer": null,
+   "proves": [
+    {
+     "state": "vahan_update.customer_informed",
+     "how": "getVahanStatus calls Maverick vahanStatusUrl for policyEkey, and computeVahanProgressBar maps response.data.policy_uploads[0].status into displayed steps (Upload initiated, Sending the policy, Policy uploaded); this proves API-derived UI status logic only, not actual impression, notification delivery, or customer awareness.",
+     "confidence": 0.73
+    }
+   ],
+   "facts": {},
+   "caveats": [
+    "External visibility check's result and the UI's upload label semantics should be verified separately; no customer delivery timestamp.",
+    "Not a Segment impression or delivery event; no evidence customer saw the progress bar."
+   ],
+   "comments": 0,
+   "freshness": {
+    "age_days": 0.0,
+    "fresh": true,
+    "ttl_days": 30
+   },
+   "cases": 1
+  },
+  {
+   "id": "code:auto-policy-sdui-service/src/service/omni.service.ts",
+   "kind": "code",
+   "ref": "auto-policy-sdui-service/src/service/omni.service.ts",
+   "title": "ts",
+   "description": "Policy timeline conditionally fetches Vahan status for display",
+   "status": "candidate",
+   "tags": [],
+   "lob": [
+    "auto"
+   ],
+   "layer": null,
+   "proves": [
+    {
+     "state": "customer.status_visible",
+     "how": "Conditional getP2iTimeline fetches Vahan status when shouldFetchVahanStatus; require a customer-correlated impression or delivered message including actual status and time",
+     "confidence": 0.45
+    }
+   ],
+   "facts": {},
+   "caveats": [
+    "A backend fetch is not proof that a customer saw or received the status.",
+    "Production event tables found have no daily volume; exact copy and rollout unverified."
+   ],
+   "comments": 0,
+   "freshness": {
+    "age_days": 0.0,
+    "fresh": true,
+    "ttl_days": 30
+   },
+   "cases": 1
+  },
   {
    "id": "code:kyc-service/src/kyc/service.py",
    "kind": "code",
@@ -46,11 +154,126 @@
    ],
    "comments": 0,
    "freshness": {
-    "age_days": 1.0,
+    "age_days": 1.3,
     "fresh": true,
     "ttl_days": 30
    },
    "cases": 3
+  },
+  {
+   "id": "code:maverick/src/main/java/com/acko/maverick/auto/service/impl/PolicyUploadServiceImpl.java",
+   "kind": "code",
+   "ref": "maverick/src/main/java/com/acko/maverick/auto/service/impl/PolicyUploadServiceImpl.java",
+   "title": "java",
+   "description": "Maverick publishes IIB upload requests to SQS keyed by policy ID; success is queue acceptance, not completion.",
+   "status": "candidate",
+   "tags": [
+    "auto",
+    "iib_upload",
+    "sqs"
+   ],
+   "lob": [
+    "auto"
+   ],
+   "layer": null,
+   "proves": [
+    {
+     "state": "vahan.policy_update_confirmed",
+     "how": "On refresh, isUploadedOnVahan matches external returned insurance policy number against current policy; if true persist POLICY_UPLOADED_ON_VAHAN; require a fresh policy-matched observed-at timestamp and validate freshness and lineage",
+     "confidence": 0.68
+    },
+    {
+     "state": "exception.detected_and_recovered",
+     "how": "On refresh SCHEDULED wakes queue; missing or FAILURE triggers IIB retry; verified recovery additionally requires later external policy match with fresh observed timestamp",
+     "confidence": 0.67
+    },
+    {
+     "state": "vahan_upload.queued",
+     "how": "triggerUpload(IIB_UPLOAD, policyId, ...) serializes policyId and sends it via sqsService.sendMessageOrThrow to iibQueueUrl; TRIGGER_SUCCESS means queue publish succeeded. Requires a per-policy invocation/result log to prove a particular customer reached queued.",
+     "confidence": 0.72
+    }
+   ],
+   "facts": {},
+   "caveats": [
+    "Existing IIB SUCCESS or generic status alone does not prove matching external response.",
+    "No BigQuery mirror or per-customer queue event table linked in code.",
+    "No policy-level durable action and post-retry confirmation source has been verified.",
+    "No trigger caller was located to establish issuance versus endorsement/change start.",
+    "Refresh is not evidence of proactive detection.",
+    "Retry publication is not proof of completion or recovery.",
+    "SQS publish response/log not shown as durable per-customer record in analytics.",
+    "Some code paths use a legacy fallback; availability of the authoritative GBQ source is unconfirmed.",
+    "Stage replica is not authoritative production proof and no observed-at history validated."
+   ],
+   "comments": 0,
+   "freshness": {
+    "age_days": 0.0,
+    "fresh": true,
+    "ttl_days": 30
+   },
+   "cases": 2
+  },
+  {
+   "id": "code:maverick/src/main/java/com/acko/maverick/auto/service/impl/PostPolicyServiceImpl.java",
+   "kind": "code",
+   "ref": "maverick/src/main/java/com/acko/maverick/auto/service/impl/PostPolicyServiceImpl.java",
+   "title": "java",
+   "description": "Maverick persists post-policy upload status in DynamoDB and exposes policy/event status; queue publish for IIB_UPLOAD is a separate earlier stage.",
+   "status": "candidate",
+   "tags": [
+    "auto",
+    "dynamodb",
+    "iib_upload",
+    "maverick",
+    "vahan"
+   ],
+   "lob": [
+    "auto"
+   ],
+   "layer": null,
+   "proves": [
+    {
+     "state": "vahan_upload.submitted",
+     "how": "PostPolicyServiceImpl.postPolicyEventStatus writes/updates PostPolicyEvent in DynamoDB for the request's policyId/eventType, storing status/errorData/metadata; PolicyUploadServiceImpl.triggerUpload publishes SQS {policyId,...} for IIB_UPLOAD. Treat API-returned IIB_UPLOAD status plus updatedOn as proof of persisted integration state; SQS publish proves queue acceptance only, not external submission.",
+     "confidence": 0.83
+    }
+   ],
+   "facts": {},
+   "caveats": [
+    "No BigQuery mirror/table mapping found in code; warehouse discovery intentionally not run on unlinked guesses.",
+    "No independent submittedAt timestamp was identified; updatedOn represents latest persistence/update.",
+    "Queue acceptance is not external IIB/Parivahan acknowledgment."
+   ],
+   "comments": 0,
+   "freshness": {
+    "age_days": 0.0,
+    "fresh": true,
+    "ttl_days": 30
+   },
+   "cases": 1
+  },
+  {
+   "id": "event:sg_acko_default_source_prod.iib_upload_status",
+   "kind": "event",
+   "ref": "sg_acko_default_source_prod.iib_upload_status",
+   "title": "iib upload status",
+   "description": "",
+   "status": "observed",
+   "tags": [],
+   "lob": [],
+   "layer": "frontend-events",
+   "proves": [],
+   "facts": {
+    "daily_volume_avg": 0
+   },
+   "caveats": [],
+   "comments": 0,
+   "freshness": {
+    "age_days": 0.0,
+    "fresh": true,
+    "ttl_days": 3
+   },
+   "cases": 1
   },
   {
    "id": "event:sg_auto_buy_prod.autobuy_kyc_status",
@@ -84,11 +307,34 @@
    ],
    "comments": 0,
    "freshness": {
-    "age_days": 0.7,
+    "age_days": 1.1,
     "fresh": true,
     "ttl_days": 3
    },
    "cases": 3
+  },
+  {
+   "id": "event:sg_auto_buy_prod.iib_vchvs_call_status",
+   "kind": "event",
+   "ref": "sg_auto_buy_prod.iib_vchvs_call_status",
+   "title": "iib vchvs call status",
+   "description": "",
+   "status": "observed",
+   "tags": [],
+   "lob": [],
+   "layer": "frontend-events",
+   "proves": [],
+   "facts": {
+    "daily_volume_avg": 0
+   },
+   "caveats": [],
+   "comments": 0,
+   "freshness": {
+    "age_days": 0.0,
+    "fresh": true,
+    "ttl_days": 3
+   },
+   "cases": 1
   },
   {
    "id": "event:sg_auto_buy_prod.tap_btn_checkout_cta",
@@ -122,7 +368,53 @@
    ],
    "comments": 0,
    "freshness": {
-    "age_days": 0.7,
+    "age_days": 1.1,
+    "fresh": true,
+    "ttl_days": 3
+   },
+   "cases": 1
+  },
+  {
+   "id": "event:sg_central_kang_prod.tracker_rto_failure_screen_loaded",
+   "kind": "event",
+   "ref": "sg_central_kang_prod.tracker_rto_failure_screen_loaded",
+   "title": "tracker rto failure screen loaded",
+   "description": "",
+   "status": "observed",
+   "tags": [],
+   "lob": [],
+   "layer": "frontend-events",
+   "proves": [],
+   "facts": {
+    "daily_volume_avg": 0
+   },
+   "caveats": [],
+   "comments": 0,
+   "freshness": {
+    "age_days": 0.1,
+    "fresh": true,
+    "ttl_days": 3
+   },
+   "cases": 1
+  },
+  {
+   "id": "event:sg_central_kang_prod.tracker_rto_success_screen_loaded",
+   "kind": "event",
+   "ref": "sg_central_kang_prod.tracker_rto_success_screen_loaded",
+   "title": "tracker rto success screen loaded",
+   "description": "",
+   "status": "observed",
+   "tags": [],
+   "lob": [],
+   "layer": "frontend-events",
+   "proves": [],
+   "facts": {
+    "daily_volume_avg": 0
+   },
+   "caveats": [],
+   "comments": 0,
+   "freshness": {
+    "age_days": 0.1,
     "fresh": true,
     "ttl_days": 3
    },
@@ -159,7 +451,7 @@
    ],
    "comments": 0,
    "freshness": {
-    "age_days": 0.7,
+    "age_days": 1.1,
     "fresh": true,
     "ttl_days": 3
    },
@@ -203,7 +495,7 @@
    ],
    "comments": 0,
    "freshness": {
-    "age_days": 1.0,
+    "age_days": 1.3,
     "fresh": true,
     "ttl_days": 3
    },
@@ -258,11 +550,224 @@
    ],
    "comments": 0,
    "freshness": {
-    "age_days": 0.9,
+    "age_days": 1.2,
     "fresh": true,
     "ttl_days": 3
    },
    "cases": 3
+  },
+  {
+   "id": "event:sg_policy_management_prod.auto_policy_endorsement_document_reupload_required",
+   "kind": "event",
+   "ref": "sg_policy_management_prod.auto_policy_endorsement_document_reupload_required",
+   "title": "auto policy endorsement document reupload required",
+   "description": "",
+   "status": "observed",
+   "tags": [],
+   "lob": [],
+   "layer": "frontend-events",
+   "proves": [],
+   "facts": {
+    "daily_volume_avg": 218
+   },
+   "caveats": [],
+   "comments": 0,
+   "freshness": {
+    "age_days": 0.0,
+    "fresh": true,
+    "ttl_days": 3
+   },
+   "cases": 1
+  },
+  {
+   "id": "event:sg_policy_management_prod.auto_policy_endorsement_request_submitted",
+   "kind": "event",
+   "ref": "sg_policy_management_prod.auto_policy_endorsement_request_submitted",
+   "title": "auto policy endorsement request submitted",
+   "description": "",
+   "status": "observed",
+   "tags": [],
+   "lob": [],
+   "layer": "frontend-events",
+   "proves": [],
+   "facts": {
+    "daily_volume_avg": 101
+   },
+   "caveats": [],
+   "comments": 0,
+   "freshness": {
+    "age_days": 0.1,
+    "fresh": true,
+    "ttl_days": 3
+   },
+   "cases": 1
+  },
+  {
+   "id": "event:sg_policy_management_prod.fresh_policy_issued",
+   "kind": "event",
+   "ref": "sg_policy_management_prod.fresh_policy_issued",
+   "title": "fresh policy issued",
+   "description": "",
+   "status": "observed",
+   "tags": [],
+   "lob": [],
+   "layer": "frontend-events",
+   "proves": [],
+   "facts": {
+    "daily_volume_avg": 11558
+   },
+   "caveats": [],
+   "comments": 0,
+   "freshness": {
+    "age_days": 0.1,
+    "fresh": true,
+    "ttl_days": 3
+   },
+   "cases": 1
+  },
+  {
+   "id": "event:sg_policy_management_prod.iib_upload_status",
+   "kind": "event",
+   "ref": "sg_policy_management_prod.iib_upload_status",
+   "title": "iib upload status",
+   "description": "",
+   "status": "observed",
+   "tags": [],
+   "lob": [],
+   "layer": "frontend-events",
+   "proves": [],
+   "facts": {
+    "daily_volume_avg": 0
+   },
+   "caveats": [],
+   "comments": 0,
+   "freshness": {
+    "age_days": 0.0,
+    "fresh": true,
+    "ttl_days": 3
+   },
+   "cases": 1
+  },
+  {
+   "id": "event:sg_policy_management_prod.policy_issued_whatsapp_sent",
+   "kind": "event",
+   "ref": "sg_policy_management_prod.policy_issued_whatsapp_sent",
+   "title": "policy issued whatsapp sent",
+   "description": "",
+   "status": "observed",
+   "tags": [],
+   "lob": [],
+   "layer": "frontend-events",
+   "proves": [],
+   "facts": {
+    "daily_volume_avg": 1483
+   },
+   "caveats": [],
+   "comments": 0,
+   "freshness": {
+    "age_days": 0.1,
+    "fresh": true,
+    "ttl_days": 3
+   },
+   "cases": 1
+  },
+  {
+   "id": "event:sg_policy_management_prod.tap_upload_previous_year_policy",
+   "kind": "event",
+   "ref": "sg_policy_management_prod.tap_upload_previous_year_policy",
+   "title": "tap upload previous year policy",
+   "description": "",
+   "status": "observed",
+   "tags": [],
+   "lob": [],
+   "layer": "frontend-events",
+   "proves": [],
+   "facts": {
+    "daily_volume_avg": 3
+   },
+   "caveats": [],
+   "comments": 0,
+   "freshness": {
+    "age_days": 0.0,
+    "fresh": true,
+    "ttl_days": 3
+   },
+   "cases": 1
+  },
+  {
+   "id": "event:sg_server_events.comprehensive_policy_issued",
+   "kind": "event",
+   "ref": "sg_server_events.comprehensive_policy_issued",
+   "title": "comprehensive policy issued",
+   "description": "",
+   "status": "observed",
+   "tags": [],
+   "lob": [],
+   "layer": "frontend-events",
+   "proves": [],
+   "facts": {
+    "daily_volume_avg": 0
+   },
+   "caveats": [],
+   "comments": 0,
+   "freshness": {
+    "age_days": 0.0,
+    "fresh": true,
+    "ttl_days": 3
+   },
+   "cases": 2
+  },
+  {
+   "id": "table:Stage.acko_policy_post_policy_events_prod",
+   "kind": "table",
+   "ref": "Stage.acko_policy_post_policy_events_prod",
+   "title": "acko policy post policy events prod",
+   "description": "",
+   "status": "observed",
+   "tags": [],
+   "lob": [],
+   "layer": "bronze",
+   "proves": [],
+   "facts": {
+    "row_count": 68236552,
+    "last_modified": "2026-12-08 17:21:12",
+    "status_values": {
+     "status": [
+      {
+       "value": "SUCCESS",
+       "n": 36596590
+      },
+      {
+       "value": "FAILURE",
+       "n": 31635478
+      },
+      {
+       "value": "acknowledged",
+       "n": 4484
+      }
+     ]
+    },
+    "time_columns": [
+     "created_on",
+     "updated_on",
+     "event_time"
+    ],
+    "key_columns": [
+     "id",
+     "policy_number",
+     "policy_id",
+     "event_id"
+    ],
+    "latest_event": "2026-12-08 17:12:53"
+   },
+   "caveats": [],
+   "comments": 0,
+   "freshness": {
+    "age_days": 0.0,
+    "fresh": true,
+    "ttl_days": 7
+   },
+   "cases": 1
   },
   {
    "id": "table:Stage.ackore_policy",
@@ -297,7 +802,7 @@
    "caveats": [],
    "comments": 0,
    "freshness": {
-    "age_days": 1.9,
+    "age_days": 2.2,
     "fresh": true,
     "ttl_days": 7
    },
@@ -321,7 +826,7 @@
    "caveats": [],
    "comments": 0,
    "freshness": {
-    "age_days": 1.9,
+    "age_days": 2.2,
     "fresh": true,
     "ttl_days": 7
    },
@@ -354,7 +859,7 @@
    "caveats": [],
    "comments": 0,
    "freshness": {
-    "age_days": 1.1,
+    "age_days": 1.5,
     "fresh": true,
     "ttl_days": 7
    },
@@ -378,7 +883,7 @@
    "caveats": [],
    "comments": 0,
    "freshness": {
-    "age_days": 1.9,
+    "age_days": 2.2,
     "fresh": true,
     "ttl_days": 7
    },
@@ -449,7 +954,7 @@
    ],
    "comments": 0,
    "freshness": {
-    "age_days": 0.9,
+    "age_days": 1.2,
     "fresh": true,
     "ttl_days": 7
    },
@@ -501,7 +1006,7 @@
    "caveats": [],
    "comments": 0,
    "freshness": {
-    "age_days": 1.0,
+    "age_days": 1.3,
     "fresh": true,
     "ttl_days": 7
    },
@@ -553,7 +1058,7 @@
    "caveats": [],
    "comments": 0,
    "freshness": {
-    "age_days": 1.0,
+    "age_days": 1.3,
     "fresh": true,
     "ttl_days": 7
    },
@@ -605,7 +1110,7 @@
    "caveats": [],
    "comments": 0,
    "freshness": {
-    "age_days": 1.0,
+    "age_days": 1.3,
     "fresh": true,
     "ttl_days": 7
    },
@@ -637,7 +1142,7 @@
    "caveats": [],
    "comments": 0,
    "freshness": {
-    "age_days": 1.9,
+    "age_days": 2.2,
     "fresh": true,
     "ttl_days": 7
    },
@@ -800,11 +1305,186 @@
    ],
    "comments": 0,
    "freshness": {
-    "age_days": 0.7,
+    "age_days": 1.1,
     "fresh": true,
     "ttl_days": 7
    },
    "cases": 4
+  },
+  {
+   "id": "table:embedded_gold.fact_ackore_policy_linked_asset",
+   "kind": "table",
+   "ref": "embedded_gold.fact_ackore_policy_linked_asset",
+   "title": "fact ackore policy linked asset",
+   "description": "",
+   "status": "observed",
+   "tags": [],
+   "lob": [],
+   "layer": "gold",
+   "proves": [],
+   "facts": {
+    "partition_column": "created_date",
+    "row_count": 1406778008,
+    "last_modified": "2026-06-04 06:48:18",
+    "status_values": {
+     "status": []
+    },
+    "time_columns": [
+     "start_date",
+     "end_date",
+     "created_on",
+     "updated_on",
+     "created_date",
+     "updated_date"
+    ],
+    "key_columns": [
+     "asset_id",
+     "policy_id"
+    ]
+   },
+   "caveats": [],
+   "comments": 0,
+   "freshness": {
+    "age_days": 0.0,
+    "fresh": true,
+    "ttl_days": 7
+   },
+   "cases": 1
+  },
+  {
+   "id": "table:embedded_gold.stg_postgres_policy",
+   "kind": "table",
+   "ref": "embedded_gold.stg_postgres_policy",
+   "title": "stg postgres policy",
+   "description": "",
+   "status": "observed",
+   "tags": [],
+   "lob": [],
+   "layer": "gold",
+   "proves": [],
+   "facts": {
+    "partition_column": "created_date",
+    "row_count": 399599102,
+    "last_modified": "2026-12-08 12:36:06",
+    "status_values": {
+     "trip_status": []
+    },
+    "time_columns": [
+     "created_on",
+     "updated_on",
+     "created_date",
+     "updated_date",
+     "policy_start_date",
+     "policy_end_date",
+     "cancellation_date",
+     "pre_closure_date",
+     "Linked_asset_session_start_date",
+     "Linked_asset_session_end_date",
+     "temporary_policy_start_date",
+     "temporary_policy_end_date",
+     "trip_booking_date",
+     "trip_start_date",
+     "trip_end_date",
+     "Master_policy_start_date",
+     "Master_policy_end_date"
+    ],
+    "key_columns": [
+     "policy_id",
+     "plan_id",
+     "user_id",
+     "policy_number",
+     "coverage_id",
+     "reference_id",
+     "ruso_transaction_id",
+     "loan_application_number",
+     "trip_booking_id",
+     "flight_number",
+     "Master_policy_number",
+     "customer_reference_id"
+    ]
+   },
+   "caveats": [],
+   "comments": 0,
+   "freshness": {
+    "age_days": 0.0,
+    "fresh": true,
+    "ttl_days": 7
+   },
+   "cases": 1
+  },
+  {
+   "id": "table:embedded_gold.stg_sureos_policy",
+   "kind": "table",
+   "ref": "embedded_gold.stg_sureos_policy",
+   "title": "stg sureos policy",
+   "description": "gold table for policy",
+   "status": "candidate",
+   "tags": [
+    "auto",
+    "policy"
+   ],
+   "lob": [
+    "auto"
+   ],
+   "layer": "gold",
+   "proves": [
+    {
+     "state": "policy.issued",
+     "how": "status column(s) plan_type, Policy_Type \u2014 exact value to confirm",
+     "confidence": 0.5
+    }
+   ],
+   "facts": {
+    "partition_column": "created_date",
+    "row_count": 1008038652,
+    "last_modified": "2026-12-08 12:39:51",
+    "status_values": {
+     "trip_status": []
+    },
+    "time_columns": [
+     "created_on",
+     "updated_on",
+     "created_date",
+     "updated_date",
+     "policy_start_date",
+     "policy_end_date",
+     "cancellation_date",
+     "pre_closure_date",
+     "Linked_asset_session_start_date",
+     "Linked_asset_session_end_date",
+     "temporary_policy_start_date",
+     "temporary_policy_end_date",
+     "trip_booking_date",
+     "trip_start_date",
+     "trip_end_date",
+     "Master_policy_start_date",
+     "Master_policy_end_date"
+    ],
+    "key_columns": [
+     "policy_id",
+     "plan_id",
+     "user_id",
+     "policy_number",
+     "coverage_id",
+     "reference_id",
+     "ruso_transaction_id",
+     "loan_application_number",
+     "trip_booking_id",
+     "flight_number",
+     "Master_policy_number",
+     "customer_reference_id"
+    ]
+   },
+   "caveats": [
+    "rule-based match; value mapping unconfirmed"
+   ],
+   "comments": 0,
+   "freshness": {
+    "age_days": 0.0,
+    "fresh": true,
+    "ttl_days": 7
+   },
+   "cases": 1
   },
   {
    "id": "table:firefly_payment_manager_silver.firefly_ps_payment_flat",
@@ -985,7 +1665,7 @@
    "caveats": [],
    "comments": 0,
    "freshness": {
-    "age_days": 1.9,
+    "age_days": 2.2,
     "fresh": true,
     "ttl_days": 7
    },
@@ -1012,7 +1692,7 @@
    "caveats": [],
    "comments": 0,
    "freshness": {
-    "age_days": 1.9,
+    "age_days": 2.2,
     "fresh": true,
     "ttl_days": 7
    },
@@ -1038,7 +1718,7 @@
    "caveats": [],
    "comments": 0,
    "freshness": {
-    "age_days": 1.9,
+    "age_days": 2.2,
     "fresh": true,
     "ttl_days": 7
    },
@@ -1072,7 +1752,7 @@
    "caveats": [],
    "comments": 0,
    "freshness": {
-    "age_days": 1.9,
+    "age_days": 2.2,
     "fresh": true,
     "ttl_days": 7
    },
@@ -1099,7 +1779,7 @@
    "caveats": [],
    "comments": 0,
    "freshness": {
-    "age_days": 1.9,
+    "age_days": 2.2,
     "fresh": true,
     "ttl_days": 7
    },
@@ -1126,7 +1806,7 @@
    "caveats": [],
    "comments": 0,
    "freshness": {
-    "age_days": 1.9,
+    "age_days": 2.2,
     "fresh": true,
     "ttl_days": 7
    },
@@ -1251,7 +1931,7 @@
    "caveats": [],
    "comments": 0,
    "freshness": {
-    "age_days": 1.1,
+    "age_days": 1.5,
     "fresh": true,
     "ttl_days": 7
    },
@@ -1312,7 +1992,7 @@
    "caveats": [],
    "comments": 0,
    "freshness": {
-    "age_days": 1.0,
+    "age_days": 1.3,
     "fresh": true,
     "ttl_days": 7
    },
@@ -1346,7 +2026,7 @@
    "caveats": [],
    "comments": 0,
    "freshness": {
-    "age_days": 1.9,
+    "age_days": 2.2,
     "fresh": true,
     "ttl_days": 7
    },
@@ -1483,7 +2163,7 @@
    ],
    "comments": 0,
    "freshness": {
-    "age_days": 0.9,
+    "age_days": 1.2,
     "fresh": true,
     "ttl_days": 7
    },
@@ -1527,7 +2207,7 @@
    "caveats": [],
    "comments": 0,
    "freshness": {
-    "age_days": 1.9,
+    "age_days": 2.2,
     "fresh": true,
     "ttl_days": 7
    },
@@ -1559,7 +2239,7 @@
    "caveats": [],
    "comments": 0,
    "freshness": {
-    "age_days": 1.1,
+    "age_days": 1.5,
     "fresh": true,
     "ttl_days": 7
    },
@@ -1591,7 +2271,7 @@
    "caveats": [],
    "comments": 0,
    "freshness": {
-    "age_days": 1.1,
+    "age_days": 1.5,
     "fresh": true,
     "ttl_days": 7
    },
@@ -1623,7 +2303,7 @@
    "caveats": [],
    "comments": 0,
    "freshness": {
-    "age_days": 1.9,
+    "age_days": 2.2,
     "fresh": true,
     "ttl_days": 7
    },
@@ -1655,7 +2335,7 @@
    "caveats": [],
    "comments": 0,
    "freshness": {
-    "age_days": 1.9,
+    "age_days": 2.2,
     "fresh": true,
     "ttl_days": 7
    },
@@ -1735,7 +2415,7 @@
    "caveats": [],
    "comments": 0,
    "freshness": {
-    "age_days": 1.1,
+    "age_days": 1.5,
     "fresh": true,
     "ttl_days": 7
    },

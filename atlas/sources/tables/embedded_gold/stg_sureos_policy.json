@@ -1,0 +1,1032 @@
+{
+  "schema_version": 1,
+  "id": "table:embedded_gold.stg_sureos_policy",
+  "kind": "table",
+  "ref": "embedded_gold.stg_sureos_policy",
+  "title": "stg sureos policy",
+  "description": "gold table for policy",
+  "lob": [
+    "auto"
+  ],
+  "tags": [
+    "auto",
+    "policy"
+  ],
+  "layer": "gold",
+  "status": "candidate",
+  "proves": [
+    {
+      "state": "policy.issued",
+      "how": "status column(s) plan_type, Policy_Type \u2014 exact value to confirm",
+      "key": "policy_id",
+      "confidence": 0.5,
+      "case": "c261208-d410d6",
+      "at": "2026-12-08T17:39:38Z"
+    }
+  ],
+  "facts": {
+    "columns": [
+      {
+        "column": "policy_id",
+        "type": "STRING",
+        "partition": false,
+        "cluster": 1,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "plan_id",
+        "type": "STRING",
+        "partition": false,
+        "cluster": 2,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "user_id",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "policy_number",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "sum_assured",
+        "type": "FLOAT64",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "created_on",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "updated_on",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "created_date",
+        "type": "DATE",
+        "partition": true,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "updated_date",
+        "type": "DATE",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "phone_hashed",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": true,
+        "description": null
+      },
+      {
+        "column": "email_hashed",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": true,
+        "description": null
+      },
+      {
+        "column": "policy_start_date",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "policy_end_date",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "policy_start_date_ist",
+        "type": "DATE",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "policy_end_date_ist",
+        "type": "DATE",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "category",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "plan_type",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "coi_pdf_url",
+        "type": "INT64",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "coverage_id",
+        "type": "INT64",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "reference_id",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "plan_agreement",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "cancellation_date",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "cancellation_date_ist",
+        "type": "DATETIME",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "pre_closed",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "pre_closure_date",
+        "type": "DATE",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "Policy_Type",
+        "type": "INT64",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "Linked_asset_session_start_date",
+        "type": "INT64",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "Linked_asset_session_end_date",
+        "type": "INT64",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "provider_name",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "ruso_approved_by_iib",
+        "type": "INT64",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "ruso_transaction_id",
+        "type": "INT64",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "ruso_DistrictName",
+        "type": "INT64",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "ruso_GramPanchayatName",
+        "type": "INT64",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "ruso_LGDCODE_Distrinct",
+        "type": "INT64",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "ruso_LGDCode_GramPanchayat",
+        "type": "INT64",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "ruso_LGDCode_State",
+        "type": "INT64",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "ruso_LGDCode_Village",
+        "type": "INT64",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "ruso_VillageName",
+        "type": "INT64",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "temporary_policy_start_date",
+        "type": "INT64",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "temporary_policy_end_date",
+        "type": "INT64",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "partner_name",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "premium_amount",
+        "type": "FLOAT64",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "premium_gst",
+        "type": "FLOAT64",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "premium_cgst",
+        "type": "FLOAT64",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "premium_igst",
+        "type": "FLOAT64",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "premium_sgst",
+        "type": "FLOAT64",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "total_premium_amount",
+        "type": "FLOAT64",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "total_premium_gst",
+        "type": "FLOAT64",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "original_premium",
+        "type": "FLOAT64",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "refund_premium_incl_gst",
+        "type": "FLOAT64",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "loan_type",
+        "type": "INT64",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "loan_amount",
+        "type": "INT64",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "loan_emi_amount",
+        "type": "INT64",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "loan_tenure_in_months",
+        "type": "INT64",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "loan_tenure_in_years",
+        "type": "INT64",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "loan_interest_rate",
+        "type": "INT64",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "loan_application_number",
+        "type": "INT64",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "loan_disbursal_amount",
+        "type": "INT64",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "loan_disbursement_date_ist",
+        "type": "INT64",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "loan_account_number",
+        "type": "INT64",
+        "partition": false,
+        "cluster": null,
+        "pii": true,
+        "description": null
+      },
+      {
+        "column": "loan_end_date_ist",
+        "type": "INT64",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "loan_moratorium_period_in_months",
+        "type": "INT64",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "trip_status",
+        "type": "INT64",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "trip_booking_id",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "trip_travel_type",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "trip_booking_date",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "trip_start_date",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "trip_end_date",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "origin_city",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "destination_city",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "hotel_name",
+        "type": "INT64",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "trip_type",
+        "type": "INT64",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "journey_pnr",
+        "type": "INT64",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "flight_number",
+        "type": "INT64",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "origin_airport_code",
+        "type": "INT64",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "destination_airport_code",
+        "type": "INT64",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "origin_iata",
+        "type": "INT64",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "destination_iata",
+        "type": "INT64",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "journey_mode",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "trip_address",
+        "type": "INT64",
+        "partition": false,
+        "cluster": null,
+        "pii": true,
+        "description": null
+      },
+      {
+        "column": "Master_policy_number",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "Master_policy_start_date",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "Master_policy_end_date",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "Master_policy_cin",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "Master_policy_hsn",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "Master_policy_uin",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "master_policy_url",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "customer_name",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": true,
+        "description": null
+      },
+      {
+        "column": "customer_email",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": true,
+        "description": null
+      },
+      {
+        "column": "customer_phone",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": true,
+        "description": null
+      },
+      {
+        "column": "customer_city",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "customer_state",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "customer_dob",
+        "type": "INT64",
+        "partition": false,
+        "cluster": null,
+        "pii": true,
+        "description": null
+      },
+      {
+        "column": "customer_pincode",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": true,
+        "description": null
+      },
+      {
+        "column": "customer_encrypted_phone",
+        "type": "INT64",
+        "partition": false,
+        "cluster": null,
+        "pii": true,
+        "description": null
+      },
+      {
+        "column": "customer_age",
+        "type": "INT64",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "customer_reference_id",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "customer_gender",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "customer_address",
+        "type": "INT64",
+        "partition": false,
+        "cluster": null,
+        "pii": true,
+        "description": null
+      },
+      {
+        "column": "customer_uhid",
+        "type": "INT64",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "customer_relationship",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "customer_account_ifsc",
+        "type": "INT64",
+        "partition": false,
+        "cluster": null,
+        "pii": true,
+        "description": null
+      },
+      {
+        "column": "customer_account_number",
+        "type": "INT64",
+        "partition": false,
+        "cluster": null,
+        "pii": true,
+        "description": null
+      },
+      {
+        "column": "nominee_name",
+        "type": "INT64",
+        "partition": false,
+        "cluster": null,
+        "pii": true,
+        "description": null
+      },
+      {
+        "column": "nominee_dob",
+        "type": "INT64",
+        "partition": false,
+        "cluster": null,
+        "pii": true,
+        "description": null
+      },
+      {
+        "column": "nominee_phone",
+        "type": "INT64",
+        "partition": false,
+        "cluster": null,
+        "pii": true,
+        "description": null
+      },
+      {
+        "column": "nominee_relationship",
+        "type": "INT64",
+        "partition": false,
+        "cluster": null,
+        "pii": true,
+        "description": null
+      },
+      {
+        "column": "nominee_age",
+        "type": "INT64",
+        "partition": false,
+        "cluster": null,
+        "pii": true,
+        "description": null
+      },
+      {
+        "column": "dependents_uhid",
+        "type": "INT64",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      }
+    ],
+    "partition_column": "created_date",
+    "clustering": [
+      "policy_id",
+      "plan_id"
+    ],
+    "time_columns": [
+      "created_on",
+      "updated_on",
+      "created_date",
+      "updated_date",
+      "policy_start_date",
+      "policy_end_date",
+      "cancellation_date",
+      "pre_closure_date",
+      "Linked_asset_session_start_date",
+      "Linked_asset_session_end_date",
+      "temporary_policy_start_date",
+      "temporary_policy_end_date",
+      "trip_booking_date",
+      "trip_start_date",
+      "trip_end_date",
+      "Master_policy_start_date",
+      "Master_policy_end_date"
+    ],
+    "status_columns": [
+      "plan_type",
+      "Policy_Type",
+      "ruso_LGDCode_State",
+      "loan_type",
+      "trip_status",
+      "trip_travel_type",
+      "trip_type",
+      "customer_state"
+    ],
+    "key_columns": [
+      "policy_id",
+      "plan_id",
+      "user_id",
+      "policy_number",
+      "coverage_id",
+      "reference_id",
+      "ruso_transaction_id",
+      "loan_application_number",
+      "trip_booking_id",
+      "flight_number",
+      "Master_policy_number",
+      "customer_reference_id"
+    ],
+    "pii_columns": [
+      "phone_hashed",
+      "email_hashed",
+      "loan_account_number",
+      "trip_address",
+      "customer_name",
+      "customer_email",
+      "customer_phone",
+      "customer_dob",
+      "customer_pincode",
+      "customer_encrypted_phone",
+      "customer_address",
+      "customer_account_ifsc",
+      "customer_account_number",
+      "nominee_name",
+      "nominee_dob",
+      "nominee_phone",
+      "nominee_relationship",
+      "nominee_age"
+    ],
+    "row_count": 1008038652,
+    "size_gb": 785.31,
+    "last_modified": "2026-12-08 12:39:51",
+    "status_values": {
+      "trip_status": []
+    },
+    "profile_bytes": {
+      "trip_status": 0
+    }
+  },
+  "usage": {},
+  "caveats": [
+    "rule-based match; value mapping unconfirmed"
+  ],
+  "owners": [],
+  "comments": [],
+  "provenance": {
+    "first_seen": "2026-12-08T17:39:28Z",
+    "last_verified": "2026-12-08T17:39:38Z",
+    "verified_by": "source-discovery agent",
+    "cases": [
+      "c261208-d410d6"
+    ],
+    "evidence": [
+      {
+        "what": "schema",
+        "sql": "SELECT c.column_name AS column, c.data_type, c.is_partitioning_column = 'YES' AS is_partition,\n       c.clustering_ordinal_position AS cluster_pos, d.description\nFROM `storm-wall-185017.embedded_gold.INFORMATION_SCHEMA.COLUMNS` c\nLEFT JOIN `storm-wall-185017.embedded_gold.INFORMATION_SCHEMA.COLUMN_FIELD_PATHS` d\n  ON d.table_name = c.table_name AND d.field_path = c.column_name\nWHERE c.table_name = 'stg_sureos_policy' ORDER BY c.ordinal_position",
+        "at": "2026-12-08T17:39:28Z",
+        "case": "c261208-d410d6"
+      },
+      {
+        "what": "profile trip_status",
+        "sql": "SELECT CAST(trip_status AS STRING) AS value, COUNT(*) AS n\nFROM `storm-wall-185017.embedded_gold.stg_sureos_policy` WHERE created_date >= DATE_SUB(CURRENT_DATE(), INTERVAL 7 DAY)\nGROUP BY value ORDER BY n DESC LIMIT 40",
+        "at": "2026-12-08T17:39:29Z",
+        "case": "c261208-d410d6"
+      },
+      {
+        "what": "proves policy.issued",
+        "steps": [],
+        "at": "2026-12-08T17:39:38Z",
+        "case": "c261208-d410d6"
+      }
+    ]
+  },
+  "ttl_days": 7,
+  "history": [
+    {
+      "at": "2026-12-08T17:39:28Z",
+      "by": "source-discovery agent",
+      "change": "facts.columns, facts.partition_column, facts.clustering, facts.time_columns, facts.status_columns, facts.key_columns, facts.pii_columns, facts.row_count, facts.size_gb, facts.last_modified, layer"
+    },
+    {
+      "at": "2026-12-08T17:39:29Z",
+      "by": "source-discovery agent",
+      "change": "facts.status_values, facts.profile_bytes"
+    },
+    {
+      "at": "2026-12-08T17:39:38Z",
+      "by": "source-discovery agent",
+      "change": "status\u2192candidate, description, tags, lob, caveats, proves policy.issued"
+    }
+  ]
+}

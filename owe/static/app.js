@@ -30,7 +30,7 @@ async function act(fn, ok) {
 /* ---------------- icons & nav ---------------- */
 const I = {
   home: 'M3 11l9-7 9 7v9H3zM9 20v-6h6v6', studio: 'M4 5h6v6H4zM14 13h6v6h-6zM10 8h4v8', live: 'M3 12h4l3-7 4 14 3-7h4',
-  problems: 'M12 3l9 16H3zM12 10v4M12 17v.5', recovery: 'M4 12a8 8 0 1 0 3-6.3M4 4v4h4', fixes: 'M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16',
+  problems: 'M12 3l9 16H3zM12 10v4M12 17v.5', recovery: 'M4 12a8 8 0 1 0 3-6.3M4 4v4h4', upload: 'M12 16V5M7.5 9.5L12 5l4.5 4.5M5 15v4h14v-4', fixes: 'M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16',
   ledger: 'M5 4h14v16H5zM9 8h6M9 12h6M9 16h4', ask: 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5',
   cases: 'M4 6h16M4 12h16M4 18h10', atlas: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18', agents: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5', settings: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM19 12l2-1-1-3-2 .2-1.5-1.5L17 5l-3-1-1 2h-2L10 4 7 5l.5 1.7L6 8.2 4 8 3 11l2 1v0l-2 1 1 3 2-.2 1.5 1.5L7 19l3 1 1-2h2l1 2 3-1-.5-1.7 1.5-1.5 2 .2 1-3z',
 };
@@ -39,17 +39,19 @@ const NAV = [
   ['ask', 'Ask OWE', 'ask'], ['cases', 'Casebook', 'cases', () => (window.DX && DX.runningCount()) || 0],
   ['Design and publish'], ['journeys', 'Journeys', 'studio', s => s.journey.draft === 'draft' && !s.journey.active ? '1' : 0], ['atlas', 'Source Atlas', 'atlas'],
   ['Monitor and recover'], ['overview', 'Command Center', 'home'], ['live', 'Live monitor', 'live'], ['problems', 'Problems', 'problems', s => s.kpi.problems_open],
-  ['recovery', 'Recovery', 'recovery', s => s.kpi.inbox + s.kpi.approvals + (s.problems || []).filter(p => p.comms && p.comms.status === 'awaiting_signoff').length, true],
+  ['vahan', 'Doer Agent · Vahan', 'upload'],
+  ['recovery', 'Recovery inbox', 'recovery', s => s.kpi.inbox + s.kpi.approvals + (s.problems || []).filter(p => p.comms && p.comms.status === 'awaiting_signoff').length, true],
   ['Fix and prove'], ['fixes', 'Code fixes', 'fixes', s => s.kpi.fixes_ready],
   ['Govern'], ['agents', 'Agents & skills', 'agents'], ['ledger', 'Decision ledger', 'ledger'], ['settings', 'Settings', 'settings'],
 ];
 const SHORT = { ask: 'Ask', cases: 'Cases', atlas: 'Atlas', journeys: 'Journeys', overview: 'Command', live: 'Live', problems: 'Problems',
-  recovery: 'Recover', fixes: 'Fixes', agents: 'Agents', ledger: 'Ledger', settings: 'Settings' };
+  vahan: 'Doer', recovery: 'Inbox', fixes: 'Fixes', agents: 'Agents', ledger: 'Ledger', settings: 'Settings' };
 const navOn = k => { const r = S.route[0] || 'ask'; return r === k || (k === 'journeys' && r === 'studio'); };
 function renderNav() {
   const s = S.sum;
   let lane = '';
   $('#nav').innerHTML = NAV.map(n => {
+    if (n[0] === 'vahan' && !/vahan/i.test(`${s?.journey?.draft_name || ''} ${s?.journey?.name || ''} ${S.route[0] === 'vahan' ? 'vahan' : ''}`)) return '';
     if (n.length === 1) { lane = n[0]; return `<div class="rail-lane" title="HLD lane: ${n[0]}">${{ 'Design and publish': 'Design', 'Monitor and recover': 'Monitor', 'Fix and prove': 'Fix', Govern: 'Govern' }[n[0]] || n[0]}</div>`; }
     const b = n[3] ? (n[3].length && !s ? 0 : n[3](s)) : 0;
     return `<a href="#/${n[0]}" class="rail-btn ${navOn(n[0]) ? 'on' : ''}" title="${n[1]}${lane ? ' · ' + lane : ''}">${icon(n[2])}<span>${SHORT[n[0]] || n[1]}</span>${b ? `<span class="bdg ${n[4] ? 'bad' : ''}">${b}</span>` : ''}</a>`;
@@ -421,6 +423,10 @@ P.studio = async () => {
   ${gates(j, d)}
   ${all && saved ? gateNotice('Journey approval blocked', approvalErrors) : ''}
   ${gateNotice('Publishing blocked', activationErrors)}
+  ${d.journey_name === 'RTO: Vahan Upload' && !pub ? `<div class="card row" style="gap:10px;align-items:center">
+    <span class="small muted" style="flex:1">${d.warehouse_evidence ? 'Nodes are bound to production BigQuery evidence.' : 'Replace simulator evidence with production BigQuery evidence for these nodes.'} The Analyst works on the same BigQuery data.</span>
+    ${d.warehouse_evidence ? '' : `<button class="btn" onclick="rebuildVahan('${esc(d.journeybook_id || '')}', this)">Rebuild from BigQuery</button>`}
+    <button class="btn primary" onclick="go('vahan')">Continue to Analyst →</button></div>` : ''}
   ${gaps ? `<details class="card"><summary>Source gaps outside the journey map</summary><ul>${gaps}</ul></details>` : ''}
   ${d.findings.map(f => `<div class="banner risk"><span>⚠</span><div><b>Code risk: ${esc(f.title)}</b>${esc(f.detail)} <span class="mono">${esc(f.at.file)}:${f.at.line}</span></div></div>`).join('')}
   ${!activationErrors.length ? gateNotice('Publisher blocked', d.problems || []) : ''}
@@ -429,7 +435,7 @@ P.studio = async () => {
     <div class="jm-acts">
       <button class="btn" onclick="reviewMonitor()">Analyst monitoring</button>
       <button class="btn" onclick="saveJourney()" ${pub || (saved && d.journeybook_id) ? 'disabled' : ''}>${saved ? '✓ Saved' : 'Save journey'}</button>
-      <button class="btn primary" onclick="approveJourney()" ${pub || approved || !all || !saved || approvalErrors.length ? 'disabled' : ''}>${approved ? '✓ Journey approved' : 'Approve journey'}</button>
+      <button class="btn primary" onclick="approveJourneyDirect()" ${pub || approved ? 'disabled' : ''}>${approved ? '✓ Journey approved' : 'Approve journey'}</button>
       <button class="btn ok" onclick="publishJourney()" ${pub || !approved || activationErrors.length ? 'disabled' : ''}>${pub ? '✓ Published' : 'Publish'}</button>
     </div></div>
   <div class="tabs jm-tabs">${[['review', `Node review <span class="chip">${okN}/${states.length}</span>`], ['map', 'Journey map'], ['sources', d.warehouse_evidence ? 'BigQuery evidence' : 'Sources & code'], ['edits', `Changes <span class="chip">${d.edits.length}</span>`]].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" onclick="JM.tab='${k}';render()">${l}</button>`).join('')}</div>
@@ -509,6 +515,43 @@ window.approveNode = id => act(() => api('/api/journey/node/approve', { state: i
   JM.open = nx ? nx.id : null; return nx ? `Approved · next: ${nx.label}` : 'Node approved';
 });
 window.approveJourney = () => act(async () => { const r = await api('/api/journey/approve', { note: '' }); if (r.ok) await flow('manager', 'publisher', 'Journey approved'); return r; }, r => r.ok ? 'Journey configuration approved' : (r.errors || []).join('; '));
+/* Direct approval: one explicit attestation by the Journey Manager covers the review checks for every
+   remaining node, then each node is approved, the journey is saved and approved. All gates still apply
+   (validity policy, digest binding, ledger records); a node that fails stops the run and says why. */
+window.approveJourneyDirect = () => {
+  const j = S.data.journey, d = j.draft;
+  if (!d || d.status === 'published' || d.journey_approval) return;
+  const pending = d.states.filter(x => !x.approval), checks = j.review_checks || [];
+  if (!pending.length && d.saved_digest && !(j.approval_errors || []).length) return window.approveJourney();
+  const dialog = document.createElement('dialog');
+  dialog.className = 'jm-attest';
+  dialog.innerHTML = `<h3>Approve this journey</h3>
+    <p>${pending.length ? `${pending.length} node${pending.length > 1 ? 's' : ''} not yet individually approved.` : 'All nodes are approved.'} You can approve everything in one step. Each node is still checked against the validity policy and recorded in the ledger under your name.</p>
+    <label class="attest"><input type="checkbox"><span>I have reviewed every node: ${checks.map(x => esc(x.label)).join('; ') || 'meaning, evidence, owner, clock and recovery tier'}.</span></label>
+    <div class="row"><button class="btn close">Cancel</button><button class="btn primary go" disabled>Approve journey</button></div>`;
+  const box = dialog.querySelector('input'), go_ = dialog.querySelector('.go');
+  box.onchange = () => { go_.disabled = !box.checked; };
+  dialog.querySelector('.close').onclick = () => dialog.close();
+  go_.onclick = async () => {
+    go_.disabled = true; go_.textContent = 'Approving…';
+    try {
+      const all = Object.fromEntries(checks.map(x => [x.id, true]));
+      for (const st of pending) {
+        const r = await api('/api/journey/node/approve', { state: st.id, checks: all });
+        if (!r.ok) throw new Error(`${st.label}: ${(r.errors || []).join('; ')}`);
+      }
+      const sv = await api('/api/journey/save', {});
+      if (!sv.ok) throw new Error((sv.errors || []).join('; '));
+      const ap = await api('/api/journey/approve', { note: 'Approved directly by the Journey Manager.' });
+      if (!ap.ok) throw new Error((ap.errors || []).join('; '));
+      dialog.close(); toast('Journey approved'); await flow('manager', 'publisher', 'Journey approved'); await refresh(true);
+    } catch (e) { toast(e.message, true); go_.disabled = false; go_.textContent = 'Approve journey'; await refresh(true); }
+  };
+  dialog.onclose = () => dialog.remove();
+  document.body.append(dialog); dialog.showModal();
+};
+window.rebuildVahan = (id, btn) => { if (btn) { btn.disabled = true; btn.textContent = 'Reading BigQuery…'; }
+  return act(() => api('/api/journey/rebuild-vahan', { journeybook_id: id }), r => r.ok ? `Rebuilt from BigQuery as ${r.id} · ${Array.isArray(r.nodes) ? r.nodes.length : r.nodes} nodes · approve the new version` : (r.errors || []).join('; ')); };
 window.publishJourney = () => act(async () => { const r = await api('/api/journey/publish', {}); if (r.ok) { await flow('publisher', 'monitor', `${r.version.id} is live`); go('overview'); } return r; }, r => r.ok ? `Published ${r.version.id} · monitoring started` : (r.errors || []).join('; '));
 
 /* ---- Journeys: list of journeys and saved versions (its own screen) ---- */
@@ -526,8 +569,7 @@ function nextAction(d) {
   if (d.status === 'published') return `<button class="btn" onclick="go('overview')">Open monitoring →</button>`;
   if (d.status === 'approved') return `<button class="btn ok" onclick="publishJourney()"
     ${S.data.journey?.activation_errors?.length ? 'disabled' : ''}>Publish</button>`;
-  if (all && d.saved_digest) return `<button class="btn primary" onclick="approveJourney()"
-    ${S.data.journey?.approval_errors?.length ? 'disabled' : ''}>Approve journey</button>`;
+  return `<button class="btn primary" onclick="approveJourneyDirect()">Approve journey</button>`;
   return `<button class="btn primary" onclick="go('studio')">${all ? 'Save journey' : 'Continue review'} →</button>`;
 }
 P.journeys = async () => {

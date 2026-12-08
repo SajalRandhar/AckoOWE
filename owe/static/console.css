@@ -267,3 +267,7 @@
 .vh-a { display: flex; flex-direction: column; gap: 6px; position: relative; z-index: 1; }
 .vh-go { background: #ffb020; border-color: #ffb020; color: #1b1540; font-weight: 700; padding: 10px 18px; font-size: 14px; box-shadow: 0 6px 20px rgba(255,176,32,.35); }
 .vh-go:hover { background: #ffc24d; } .vh-edit { color: #ddd4ff; justify-content: center; }
+
+.vc-p { margin: 8px 0 12px; font-size: 12.5px; line-height: 1.55; color: var(--ink-2); display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.vc-p b { color: var(--ink); font-weight: 600; }
+.voc-card.open .vc-p { -webkit-line-clamp: unset; }

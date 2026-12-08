@@ -1,0 +1,16 @@
+#!/bin/sh
+# OWE live: BigQuery service account, your gh login for Git, live Vahan recovery (still needs in-app approval + typed confirmation).
+cd "$(dirname "$0")"
+export OWE_DISCOVERY_GITHUB_ORG="${OWE_DISCOVERY_GITHUB_ORG:-ackotech}"
+export PATH="$PATH:$(pwd)/.owe/tools/gh/bin:/opt/homebrew/bin:/usr/local/bin"
+python3 -c "
+from owe.discovery.connectors.code import github_token
+print('GitHub: signed in with your credentials for org $OWE_DISCOVERY_GITHUB_ORG' if github_token() else 'GitHub: no login found. Run: gh auth login   (local clones still work)')"
+python3 - <<'PY'
+from owe.discovery.connectors import bigquery as b
+try:
+    b._service_account_token(); print("BigQuery: service-account sign-in OK")
+except Exception as e:
+    print("BigQuery: service-account sign-in failed (%s); falling back to gcloud login." % type(e).__name__)
+PY
+OWE_VAHAN_RECOVERY_LIVE=1 exec ./run-demo "$@"

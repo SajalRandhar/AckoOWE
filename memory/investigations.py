@@ -2,7 +2,7 @@ import json
 import sqlite3
 from contextlib import closing
 from dataclasses import asdict
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 
@@ -35,7 +35,7 @@ class InvestigationStore:
         return sqlite3.connect(self.path)
 
     def queue(self, scope: IssueScope, owner_id: str, parent_id: str | None = None) -> dict | None:
-        run = {'id': uuid4().hex[:24], 'created_at': datetime.now(UTC).isoformat(),
+        run = {'id': uuid4().hex[:24], 'created_at': datetime.now(timezone.utc).isoformat(),
                'owner_id': owner_id, 'scope': asdict(scope), 'status': 'queued'}
         with closing(self.connect()) as db, db:
             cursor = db.execute("""

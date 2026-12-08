@@ -1,0 +1,216 @@
+{
+  "schema_version": 1,
+  "id": "table:Stage.acko_policy_post_policy_events_prod",
+  "kind": "table",
+  "ref": "Stage.acko_policy_post_policy_events_prod",
+  "title": "acko policy post policy events prod",
+  "description": "",
+  "lob": [],
+  "tags": [],
+  "layer": "bronze",
+  "status": "observed",
+  "proves": [],
+  "facts": {
+    "columns": [
+      {
+        "column": "id",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "policy_ekey",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "created_on",
+        "type": "TIMESTAMP",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "updated_on",
+        "type": "TIMESTAMP",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "policy_number",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "policy_id",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "event_type",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "status",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "metadata",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": true,
+        "description": null
+      },
+      {
+        "column": "error_data",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "event_id",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "event_name",
+        "type": "STRING",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      },
+      {
+        "column": "event_time",
+        "type": "BIGNUMERIC",
+        "partition": false,
+        "cluster": null,
+        "pii": false,
+        "description": null
+      }
+    ],
+    "clustering": [],
+    "time_columns": [
+      "created_on",
+      "updated_on",
+      "event_time"
+    ],
+    "status_columns": [
+      "event_type",
+      "status",
+      "event_name"
+    ],
+    "key_columns": [
+      "id",
+      "policy_number",
+      "policy_id",
+      "event_id"
+    ],
+    "pii_columns": [
+      "metadata"
+    ],
+    "row_count": 68236552,
+    "size_gb": 146.87,
+    "last_modified": "2026-12-08 17:21:12",
+    "latest_event": "2026-12-08 17:12:53",
+    "rows_7d": 68236552,
+    "freshness_column": "updated_on",
+    "status_values": {
+      "status": [
+        {
+          "value": "SUCCESS",
+          "n": 36596590
+        },
+        {
+          "value": "FAILURE",
+          "n": 31635478
+        },
+        {
+          "value": "acknowledged",
+          "n": 4484
+        }
+      ]
+    },
+    "profile_bytes": {
+      "status": 614465536
+    }
+  },
+  "usage": {},
+  "caveats": [],
+  "owners": [],
+  "comments": [],
+  "provenance": {
+    "first_seen": "2026-12-08T18:02:04Z",
+    "last_verified": "2026-12-08T18:03:56Z",
+    "verified_by": "source-discovery agent",
+    "cases": [
+      "c261208-fc53ee"
+    ],
+    "evidence": [
+      {
+        "what": "schema",
+        "sql": "SELECT c.column_name AS column, c.data_type, c.is_partitioning_column = 'YES' AS is_partition,\n       c.clustering_ordinal_position AS cluster_pos, d.description\nFROM `storm-wall-185017.Stage.INFORMATION_SCHEMA.COLUMNS` c\nLEFT JOIN `storm-wall-185017.Stage.INFORMATION_SCHEMA.COLUMN_FIELD_PATHS` d\n  ON d.table_name = c.table_name AND d.field_path = c.column_name\nWHERE c.table_name = 'acko_policy_post_policy_events_prod' ORDER BY c.ordinal_position",
+        "at": "2026-12-08T18:02:04Z",
+        "case": "c261208-fc53ee"
+      },
+      {
+        "what": "freshness",
+        "sql": "SELECT MAX(updated_on) AS latest, COUNT(*) AS rows_7d\nFROM `storm-wall-185017.Stage.acko_policy_post_policy_events_prod` ",
+        "at": "2026-12-08T18:02:51Z",
+        "case": "c261208-fc53ee"
+      },
+      {
+        "what": "profile status",
+        "sql": "SELECT CAST(status AS STRING) AS value, COUNT(*) AS n\nFROM `storm-wall-185017.Stage.acko_policy_post_policy_events_prod` \nGROUP BY value ORDER BY n DESC LIMIT 40",
+        "at": "2026-12-08T18:03:56Z",
+        "case": "c261208-fc53ee"
+      }
+    ]
+  },
+  "ttl_days": 7,
+  "history": [
+    {
+      "at": "2026-12-08T18:02:04Z",
+      "by": "source-discovery agent",
+      "change": "facts.columns, facts.clustering, facts.time_columns, facts.status_columns, facts.key_columns, facts.pii_columns, facts.row_count, facts.size_gb, facts.last_modified, layer"
+    },
+    {
+      "at": "2026-12-08T18:02:51Z",
+      "by": "source-discovery agent",
+      "change": "facts.latest_event, facts.rows_7d, facts.freshness_column"
+    },
+    {
+      "at": "2026-12-08T18:03:56Z",
+      "by": "source-discovery agent",
+      "change": "facts.status_values, facts.profile_bytes"
+    }
+  ]
+}

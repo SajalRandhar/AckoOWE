@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "id": "code:auto-policy-sdui-service/src/clients/maverick.ts",
+  "kind": "code",
+  "ref": "auto-policy-sdui-service/src/clients/maverick.ts",
+  "title": "ts",
+  "description": "Customer journey BFF fetches Maverick Vahan upload status and maps it to progress-bar copy.",
+  "lob": [
+    "auto"
+  ],
+  "tags": [
+    "auto",
+    "customer_ui",
+    "status_display",
+    "vahan"
+  ],
+  "layer": null,
+  "status": "candidate",
+  "proves": [
+    {
+      "state": "vahan_update.customer_informed",
+      "how": "getVahanStatus calls Maverick vahanStatusUrl for policyEkey, and computeVahanProgressBar maps response.data.policy_uploads[0].status into displayed steps (Upload initiated, Sending the policy, Policy uploaded); this proves API-derived UI status logic only, not actual impression, notification delivery, or customer awareness.",
+      "key": "policyEkey / policy ID",
+      "confidence": 0.73,
+      "case": "c261208-40b0e7",
+      "at": "2026-12-08T18:18:51Z"
+    }
+  ],
+  "facts": {},
+  "usage": {},
+  "caveats": [
+    "External visibility check's result and the UI's upload label semantics should be verified separately; no customer delivery timestamp.",
+    "Not a Segment impression or delivery event; no evidence customer saw the progress bar."
+  ],
+  "owners": [],
+  "comments": [],
+  "provenance": {
+    "first_seen": "2026-12-08T18:18:51Z",
+    "last_verified": "2026-12-08T18:18:51Z",
+    "verified_by": "source-discovery agent",
+    "cases": [
+      "c261208-40b0e7"
+    ],
+    "evidence": [
+      {
+        "what": "proves vahan_update.customer_informed",
+        "steps": [
+          68,
+          88,
+          103
+        ],
+        "at": "2026-12-08T18:18:51Z",
+        "case": "c261208-40b0e7"
+      }
+    ]
+  },
+  "ttl_days": 30,
+  "history": [
+    {
+      "at": "2026-12-08T18:18:51Z",
+      "by": "source-discovery agent",
+      "change": "status\u2192candidate, description, tags, lob, caveats, proves vahan_update.customer_informed"
+    }
+  ]
+}

@@ -5,7 +5,7 @@ customer problems (LoB · journey · ticket type · reason) and returns the top 
 each with a ready-to-use problem statement for a new case.
 
 Source: ``cs_gold.datamart_tickets_summary_wisdom_poc_v2`` (masked ticket summary; ~200 MB per refresh,
-dry-run first and capped). Without a working gcloud login the module serves a labelled snapshot captured
+dry-run first and capped). Without working BigQuery access (service account or gcloud login) the module serves a labelled snapshot captured
 on 7 Dec 2026 from the same query (``owe/context/voc_snapshot.json``).
 """
 from __future__ import annotations
@@ -110,8 +110,32 @@ def _statement(p: dict, days: int) -> str:
     return "\n".join(lines)
 
 
+def _merge_unique(rows: list[dict]) -> list[dict]:
+    """One cluster per customer problem: rows that differ only by source LoB spelling are one problem."""
+    merged: dict[tuple, dict] = {}
+    for r in sorted(rows, key=lambda r: -int(r["tickets"])):
+        key = tuple(" ".join(str(r[k]).lower().split()) for k in ("journey", "fd_type", "fd_sub_type1")) + (lob_group(r["lob"]),)
+        m = merged.get(key)
+        if m is None:
+            merged[key] = {**r, "outcomes": list(r.get("outcomes") or [])}
+            continue
+        for k in ("tickets", "prev_tickets", "escalated", "reopened"):
+            m[k] = int(m.get(k) or 0) + int(r.get(k) or 0)
+        seen = {(o[0] if isinstance(o, list) else o.get("value")): o for o in m["outcomes"]}
+        for o in r.get("outcomes") or []:
+            label, n = (o[0], o[1]) if isinstance(o, list) else (o.get("value"), o.get("count") or 0)
+            if label in seen:
+                cur = seen[label]
+                if isinstance(cur, list): cur[1] = int(cur[1]) + int(n)
+                else: cur["count"] = int(cur.get("count") or 0) + int(n)
+            else:
+                m["outcomes"].append(o); seen[label] = o
+        m["last_seen"] = max(str(m.get("last_seen") or ""), str(r.get("last_seen") or "")) or None
+    return list(merged.values())
+
+
 def build(rows: list[dict], meta: dict, days: int = DEFAULT_DAYS, daily: list | None = None) -> dict:
-    clean = [r for r in rows if not _noise(r) and int(r.get("tickets") or 0) > 0]
+    clean = _merge_unique([r for r in rows if not _noise(r) and int(r.get("tickets") or 0) > 0])
     clean.sort(key=lambda r: -int(r["tickets"]))
     total = sum(int(r["tickets"]) for r in clean) or 1
     k = max(1, math.ceil(len(clean) * 0.10))

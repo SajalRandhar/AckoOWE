@@ -1,0 +1,113 @@
+{
+  "schema_version": 1,
+  "id": "code:maverick/src/main/java/com/acko/maverick/auto/service/impl/PolicyUploadServiceImpl.java",
+  "kind": "code",
+  "ref": "maverick/src/main/java/com/acko/maverick/auto/service/impl/PolicyUploadServiceImpl.java",
+  "title": "java",
+  "description": "Maverick publishes IIB upload requests to SQS keyed by policy ID; success is queue acceptance, not completion.",
+  "lob": [
+    "auto"
+  ],
+  "tags": [
+    "auto",
+    "iib_upload",
+    "sqs"
+  ],
+  "layer": null,
+  "status": "candidate",
+  "proves": [
+    {
+      "state": "vahan.policy_update_confirmed",
+      "how": "On refresh, isUploadedOnVahan matches external returned insurance policy number against current policy; if true persist POLICY_UPLOADED_ON_VAHAN; require a fresh policy-matched observed-at timestamp and validate freshness and lineage",
+      "key": "policy_id",
+      "confidence": 0.68,
+      "case": "c261208-fc53ee",
+      "at": "2026-12-08T18:04:34Z"
+    },
+    {
+      "state": "exception.detected_and_recovered",
+      "how": "On refresh SCHEDULED wakes queue; missing or FAILURE triggers IIB retry; verified recovery additionally requires later external policy match with fresh observed timestamp",
+      "key": "policy_id",
+      "confidence": 0.67,
+      "case": "c261208-fc53ee",
+      "at": "2026-12-08T18:04:34Z"
+    },
+    {
+      "state": "vahan_upload.queued",
+      "how": "triggerUpload(IIB_UPLOAD, policyId, ...) serializes policyId and sends it via sqsService.sendMessageOrThrow to iibQueueUrl; TRIGGER_SUCCESS means queue publish succeeded. Requires a per-policy invocation/result log to prove a particular customer reached queued.",
+      "key": "policyId",
+      "confidence": 0.72,
+      "case": "c261208-40b0e7",
+      "at": "2026-12-08T18:18:57Z"
+    }
+  ],
+  "facts": {},
+  "usage": {},
+  "caveats": [
+    "Existing IIB SUCCESS or generic status alone does not prove matching external response.",
+    "No BigQuery mirror or per-customer queue event table linked in code.",
+    "No policy-level durable action and post-retry confirmation source has been verified.",
+    "No trigger caller was located to establish issuance versus endorsement/change start.",
+    "Refresh is not evidence of proactive detection.",
+    "Retry publication is not proof of completion or recovery.",
+    "SQS publish response/log not shown as durable per-customer record in analytics.",
+    "Some code paths use a legacy fallback; availability of the authoritative GBQ source is unconfirmed.",
+    "Stage replica is not authoritative production proof and no observed-at history validated."
+  ],
+  "owners": [],
+  "comments": [],
+  "provenance": {
+    "first_seen": "2026-12-08T18:04:34Z",
+    "last_verified": "2026-12-08T18:18:57Z",
+    "verified_by": "source-discovery agent",
+    "cases": [
+      "c261208-fc53ee",
+      "c261208-40b0e7"
+    ],
+    "evidence": [
+      {
+        "what": "proves vahan.policy_update_confirmed",
+        "steps": [
+          123,
+          171
+        ],
+        "at": "2026-12-08T18:04:34Z",
+        "case": "c261208-fc53ee"
+      },
+      {
+        "what": "proves exception.detected_and_recovered",
+        "steps": [
+          171
+        ],
+        "at": "2026-12-08T18:04:34Z",
+        "case": "c261208-fc53ee"
+      },
+      {
+        "what": "proves vahan_upload.queued",
+        "steps": [
+          134
+        ],
+        "at": "2026-12-08T18:18:57Z",
+        "case": "c261208-40b0e7"
+      }
+    ]
+  },
+  "ttl_days": 30,
+  "history": [
+    {
+      "at": "2026-12-08T18:04:34Z",
+      "by": "source-discovery agent",
+      "change": "status\u2192candidate, description, lob, caveats, proves vahan.policy_update_confirmed"
+    },
+    {
+      "at": "2026-12-08T18:04:34Z",
+      "by": "source-discovery agent",
+      "change": "description, caveats, proves exception.detected_and_recovered"
+    },
+    {
+      "at": "2026-12-08T18:18:57Z",
+      "by": "source-discovery agent",
+      "change": "description, tags, caveats, proves vahan_upload.queued"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "lob": "auto",
+  "journey": "RTO: Vahan Upload (auto): policy.issued",
+  "states": {
+    "policy.issued": {
+      "status": "partial",
+      "sources": [
+        {
+          "kind": "table",
+          "ref": "embedded_gold.stg_sureos_policy",
+          "how": "status column(s) plan_type, Policy_Type \u2014 exact value to confirm",
+          "key": "policy_id",
+          "confidence": 0.5
+        }
+      ]
+    }
+  },
+  "cases": [
+    "c261208-d410d6"
+  ],
+  "updated": "2026-12-08T17:39:39Z"
+}

@@ -1,0 +1,14 @@
+#!/bin/sh
+# Put the approved 9-node "RTO: Vahan Upload" journey from Journeybook back as the working journey.
+# Stop the OWE server first, then run this, then start ./run-demo-live again.
+cd "$(dirname "$0")"
+python3 - <<'PY'
+import json, sqlite3
+db = sqlite3.connect('.owe/studio/agent_artifacts.sqlite3')
+row = db.execute("select payload_json from artifact_versions where kind='journey' and identity='rto-vahan-upload-d592bb31' order by version desc limit 1").fetchone()
+draft = json.loads(row[0])
+s = json.load(open('.owe/studio/state.json'))
+s['journey']['draft'] = draft
+json.dump(s, open('.owe/studio/state.json', 'w'))
+print('Restored', draft['journey_name'], 'with', len(draft['states']), 'nodes, status', draft['status'])
+PY

@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "id": "code:auto-policy-sdui-service/src/service/omni.service.ts",
+  "kind": "code",
+  "ref": "auto-policy-sdui-service/src/service/omni.service.ts",
+  "title": "ts",
+  "description": "Policy timeline conditionally fetches Vahan status for display",
+  "lob": [
+    "auto"
+  ],
+  "tags": [],
+  "layer": null,
+  "status": "candidate",
+  "proves": [
+    {
+      "state": "customer.status_visible",
+      "how": "Conditional getP2iTimeline fetches Vahan status when shouldFetchVahanStatus; require a customer-correlated impression or delivered message including actual status and time",
+      "key": "proposal_id",
+      "confidence": 0.45,
+      "case": "c261208-fc53ee",
+      "at": "2026-12-08T18:04:34Z"
+    }
+  ],
+  "facts": {},
+  "usage": {},
+  "caveats": [
+    "A backend fetch is not proof that a customer saw or received the status.",
+    "Production event tables found have no daily volume; exact copy and rollout unverified."
+  ],
+  "owners": [],
+  "comments": [],
+  "provenance": {
+    "first_seen": "2026-12-08T18:04:34Z",
+    "last_verified": "2026-12-08T18:04:34Z",
+    "verified_by": "source-discovery agent",
+    "cases": [
+      "c261208-fc53ee"
+    ],
+    "evidence": [
+      {
+        "what": "proves customer.status_visible",
+        "steps": [
+          78,
+          114,
+          169
+        ],
+        "at": "2026-12-08T18:04:34Z",
+        "case": "c261208-fc53ee"
+      }
+    ]
+  },
+  "ttl_days": 30,
+  "history": [
+    {
+      "at": "2026-12-08T18:04:34Z",
+      "by": "source-discovery agent",
+      "change": "status\u2192candidate, description, lob, caveats, proves customer.status_visible"
+    }
+  ]
+}

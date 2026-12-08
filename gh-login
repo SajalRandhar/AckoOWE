@@ -1,0 +1,5 @@
+#!/bin/sh
+# One-time: sign the bundled GitHub CLI in with your own GitHub account (opens the browser).
+cd "$(dirname "$0")"
+GH=$(command -v gh || echo "$(pwd)/.owe/tools/gh/bin/gh")
+"$GH" auth login --hostname github.com --git-protocol https --web && "$GH" auth status

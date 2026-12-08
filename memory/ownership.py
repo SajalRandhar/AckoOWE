@@ -1,7 +1,7 @@
 import json
 import sqlite3
 from contextlib import closing
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 
@@ -27,7 +27,7 @@ class OwnershipDraftStore:
         return json.loads(row[0]) if row else None
 
     def save(self, employee_id: str, draft: dict) -> dict:
-        payload = {**draft, 'status': 'draft', 'updated_at': datetime.now(UTC).isoformat()}
+        payload = {**draft, 'status': 'draft', 'updated_at': datetime.now(timezone.utc).isoformat()}
         with closing(sqlite3.connect(self.database)) as db, db:
             db.execute('''INSERT INTO ownership_drafts VALUES (?, ?, ?, ?)
                 ON CONFLICT(employee_id, issue_id, cluster_path) DO UPDATE SET payload = excluded.payload''',

@@ -79,11 +79,11 @@ function selector() {
   if (!M.key_set || M.error && !M.models.length) return `<button class="btn sm" onclick="DX.connections()"><span class="dot bad"></span> Connect Bifrost</button>`;
   const cur = (S.route[0] === 'cases' && D.case?.model) || D.model || M.default;
   const q = M.models.filter(m => m.qualified), nq = M.models.filter(m => !m.qualified);
-  const opt = m => `<option value="${esc(m.id)}" ${m.id === cur ? 'selected' : ''}>${m.qualified ? '✓ ' : ''}${esc(m.id)}</option>`;
+  const opt = m => `<option value="${esc(m.id)}" ${m.id === cur ? 'selected' : ''}>${m.qualified ? '✓ ' : ''}${esc(m.id)}${m.configured_only ? ' (OpenCode config)' : ''}</option>`;
   const curM = M.models.find(m => m.id === cur);
   return `<span class="dx-sel" title="Shared Provider + Model selector; validated server-side and pinned on the case">
       <select id="dx-prov">${M.providers.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select>
-      <select id="dx-model">${q.length ? `<optgroup label="Qualified for OWE agents">${q.map(opt).join('')}</optgroup>` : ''}${nq.length ? `<optgroup label="Other models on Bifrost">${nq.map(opt).join('')}</optgroup>` : ''}</select>
+      <select id="dx-model">${q.length ? `<optgroup label="Qualified for OWE agents">${q.map(opt).join('')}</optgroup>` : ''}${nq.length ? `<optgroup label="Other models">${nq.map(opt).join('')}</optgroup>` : ''}</select>
       ${curM ? `<span class="dx-q ${curM.qualified ? 'ok' : 'no'}" title="${esc(curM.why)}">${curM.qualified ? 'qualified' : 'unverified'}</span>` : ''}
       <button class="btn sm ghost" onclick="DX.checkModel()" title="Run a live tool-call test through Bifrost">Check</button>
       ${cur !== M.default ? `<button class="btn sm ghost" onclick="DX.setDefault()">Make default</button>` : ''}</span>`;
@@ -194,12 +194,21 @@ function calendar(T, hist) {
     <div class="cal-f"><span><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i> tickets/day</span><span><i class="dot"></i> saved board</span></div></div>`;
 }
 
+function vocStory(p) {
+  const o = p.outcomes || [], top = o[0], n = fmtN(p.tickets);
+  const trend = p.change_pct == null ? '' : p.change_pct === 0 ? ' Volume is flat.' : ` Volume is ${p.change_pct > 0 ? 'up' : 'down'} ${Math.abs(p.change_pct)}% on the previous period.`;
+  const closed = top ? ` Support mostly closed these as <b>${esc(top.label)}</b>${o[1] ? ` or <b>${esc(o[1].label)}</b>` : ''}.` : '';
+  const back = p.reopen_pct >= 5 ? ` ${p.reopen_pct}% came back after being closed.` : '';
+  return `<b>${n}</b> ${esc(p.lob_group)} customers reached out during <b>${esc(p.journey)}</b> about <b>${esc(p.type.toLowerCase())}</b> — “${esc(p.reason)}”.${closed}${back}${trend}`;
+}
+
 function vocCard(p) {
   const up = p.change_pct > 0, mv = p.movement;
   return `<div class="voc-card ${V.open === p.id ? 'open' : ''}" style="--c:${LOBC[p.lob_group] || '#888'}" onclick="DX.vocOpen('${p.id}')">
     <div class="vc-top"><span class="vc-rank">#${p.rank}</span><span class="vc-lob">${esc(p.lob_group)}</span><span class="vc-j">${esc(p.journey)}</span><span class="grow"></span>
       ${mv === 'new' ? '<span class="chip brand">new</span>' : mv ? `<span class="chip ${mv > 0 ? 'bad' : 'ok'}">${mv > 0 ? '▲' : '▼'} ${Math.abs(mv)}</span>` : ''}</div>
     <div class="vc-t">${esc(p.reason)}</div><div class="vc-s">${esc(p.type)}</div>
+    <p class="vc-p">${vocStory(p)}</p>
     <div class="vc-m"><div><b>${fmtN(p.tickets)}</b><span>tickets</span></div>
       <div class="${p.change_pct == null ? '' : up ? 'bad' : 'ok'}"><b>${p.change_pct == null ? '—' : (up ? '↑' : '↓') + Math.abs(p.change_pct) + '%'}</b><span>vs prev</span></div>
       <div><b>${p.reopen_pct}%</b><span>reopened</span></div><div><b>${esc(p.resolve_p50 || '—')}</b><span>to resolve</span></div></div>

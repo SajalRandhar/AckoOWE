@@ -1,0 +1,86 @@
+{
+  "lob": "auto",
+  "journey": "RTO: Vahan Upload (auto): journey.initiated \u2192 policy.eligible_for_vahan_upload \u2192 vahan.upload_prepared \u2192 vahan.upload_submitted \u2192 vahan.upload_acknowledged \u2192 vahan.policy_update_confirmed \u2192 customer.status_visible \u2192 exception.detected_and_recovered",
+  "states": {
+    "journey.initiated": {
+      "status": "gap",
+      "sources": []
+    },
+    "policy.eligible_for_vahan_upload": {
+      "status": "gap",
+      "sources": []
+    },
+    "vahan.upload_prepared": {
+      "status": "gap",
+      "sources": []
+    },
+    "vahan.upload_submitted": {
+      "status": "proven",
+      "sources": [
+        {
+          "kind": "code",
+          "ref": "auto-policy/src/main/java/com/acko/autopolicy/services/IibService.java",
+          "how": "uploadToIib sends HTTP POST of policy-built request to configured IIB URL; require a policy-correlated successful call record and its outbound timestamp",
+          "key": "policy_number",
+          "confidence": 0.78
+        }
+      ]
+    },
+    "vahan.upload_acknowledged": {
+      "status": "proven",
+      "sources": [
+        {
+          "kind": "code",
+          "ref": "auto-policy/src/main/java/com/acko/autopolicy/services/IibService.java",
+          "how": "IIB POST response switch: SUCCESS versus FAILURE or EXCEPTION; require response-correlated timestamped evidence per policy",
+          "key": "policy_number",
+          "confidence": 0.74
+        }
+      ]
+    },
+    "vahan.policy_update_confirmed": {
+      "status": "partial",
+      "sources": [
+        {
+          "kind": "code",
+          "ref": "maverick/src/main/java/com/acko/maverick/auto/service/impl/PolicyUploadServiceImpl.java",
+          "how": "On refresh, isUploadedOnVahan matches external returned insurance policy number against current policy; if true persist POLICY_UPLOADED_ON_VAHAN; require a fresh policy-matched observed-at timestamp and validate freshness and lineage",
+          "key": "policy_id",
+          "confidence": 0.68
+        }
+      ]
+    },
+    "customer.status_visible": {
+      "status": "partial",
+      "sources": [
+        {
+          "kind": "code",
+          "ref": "auto-policy-sdui-service/src/service/omni.service.ts",
+          "how": "Conditional getP2iTimeline fetches Vahan status when shouldFetchVahanStatus; require a customer-correlated impression or delivered message including actual status and time",
+          "key": "proposal_id",
+          "confidence": 0.45
+        }
+      ]
+    },
+    "exception.detected_and_recovered": {
+      "status": "partial",
+      "sources": [
+        {
+          "kind": "code",
+          "ref": "maverick/src/main/java/com/acko/maverick/auto/service/impl/PolicyUploadServiceImpl.java",
+          "how": "On refresh SCHEDULED wakes queue; missing or FAILURE triggers IIB retry; verified recovery additionally requires later external policy match with fresh observed timestamp",
+          "key": "policy_id",
+          "confidence": 0.67
+        }
+      ]
+    },
+    "analysis.stalls_and_timing": {
+      "status": "gap",
+      "sources": []
+    }
+  },
+  "cases": [
+    "c261208-fc53ee"
+  ],
+  "updated": "2026-12-08T18:05:08Z"
+}

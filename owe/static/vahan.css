@@ -1,0 +1,46 @@
+.vh { max-width: 1040px; margin: 0 auto; display: grid; gap: 16px; }
+.vh h2 { margin: 0 0 4px; } .vh .sub { color: var(--ink-3); margin: 0 0 8px; }
+.vh .steps { display: grid; gap: 14px; }
+.vh .step { padding: 16px 18px; } .vh .step.off { opacity: .55; }
+.vh .step h3 { margin: 0 0 8px; display: flex; gap: 10px; align-items: center; }
+.vh .num { width: 24px; height: 24px; border-radius: 50%; background: var(--brand); color: #fff; display: inline-grid; place-items: center; font-size: 13px; }
+.vh .num.done { background: var(--ok); }
+.vh .mode { padding: 8px 12px; border-radius: 8px; font-size: 13px; }
+.vh .mode.sim { background: #fff4d6; border: 1px solid #e7c765; } .vh .mode.live { background: #fdecec; border: 1px solid #e6a3a3; }
+.vh .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 10px 0; }
+.vh .stat { border: 1px solid var(--line-2); border-radius: 10px; padding: 10px 12px; } .vh .stat b { display: block; font-size: 22px; }
+.vh table { width: 100%; border-collapse: collapse; } .vh th, .vh td { padding: 7px 9px; border-bottom: 1px solid var(--line-2); text-align: center; }
+.vh th:first-child, .vh td:first-child { text-align: left; } .vh .mono { font-family: ui-monospace, monospace; }
+.vh .ok { color: var(--ok); font-weight: 700; } .vh .no { color: #bbb; }
+.vh .banner { font-size: 20px; font-weight: 600; padding: 16px 18px; border-radius: 12px; }
+.vh .banner.good { background: #e6f6ea; } .vh .banner.warn { background: #fdecec; } .vh .banner.run { background: #eef0ff; }
+.vh .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+.vh input[type=text] { padding: 6px 10px; border: 1px solid var(--line-2); border-radius: 8px; min-width: 200px; }
+.vh .steps-log { font-size: 12px; color: var(--ink-3); text-align: left; }
+
+/* pipeline stepper */
+.vh .pipe { display: flex; align-items: stretch; gap: 0; padding: 14px 16px; overflow-x: auto; }
+.vh .pst { flex: 1; min-width: 130px; display: flex; gap: 10px; align-items: center; position: relative; padding-right: 10px; }
+.vh .pst:not(:last-child)::after { content: ''; position: absolute; right: 2px; top: 50%; width: 22px; height: 2px; background: var(--line-2); }
+.vh .pst.done:not(:last-child)::after { background: var(--ok); }
+.vh .dot2 { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--line-2); display: grid; place-items: center; font-size: 14px; color: #aaa; flex: none; background: #fff; }
+.vh .pst.done .dot2 { background: var(--ok); border-color: var(--ok); color: #fff; }
+.vh .pst.active .dot2 { border-color: var(--brand); color: var(--brand); animation: vhpulse 1.3s infinite; }
+.vh .pst b { display: block; font-size: 13px; } .vh .pst small { color: var(--ink-3); font-size: 11.5px; line-height: 1.25; display: block; }
+@keyframes vhpulse { 0% { box-shadow: 0 0 0 0 rgba(88, 52, 200, .45); } 70% { box-shadow: 0 0 0 10px rgba(88, 52, 200, 0); } 100% { box-shadow: 0 0 0 0 rgba(88, 52, 200, 0); } }
+/* live rows */
+.vh .spin { display: inline-block; width: 12px; height: 12px; border: 2px solid var(--line-2); border-top-color: var(--brand); border-radius: 50%; animation: vhspin .8s linear infinite; vertical-align: -1px; margin-right: 6px; }
+@keyframes vhspin { to { transform: rotate(360deg); } }
+.vh tr.vrow-done td { background: #f4fbf6; }
+/* success */
+.vh .win { position: relative; overflow: hidden; text-align: center; padding: 34px 20px 26px; border-radius: 16px; background: linear-gradient(135deg, #e9f8ee, #eef0ff); border: 1px solid #bfe3c9; }
+.vh .win .tick { width: 76px; height: 76px; border-radius: 50%; background: var(--ok); color: #fff; font-size: 44px; line-height: 76px; margin: 0 auto 12px; animation: vhpop .6s cubic-bezier(.2, 1.6, .4, 1); }
+.vh .win h2 { font-size: 30px; margin: 0; } .vh .win p { margin: 6px 0 0; color: var(--ink-3); }
+@keyframes vhpop { from { transform: scale(0); } to { transform: scale(1); } }
+.vh .funnel { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; margin-top: 20px; }
+.vh .fstep { background: #fff; border: 1px solid var(--line-2); border-radius: 12px; padding: 10px 16px; min-width: 116px; }
+.vh .fstep b { display: block; font-size: 24px; } .vh .fstep.last { background: var(--ok); color: #fff; border-color: var(--ok); } .vh .farrow { align-self: center; color: #999; }
+.vh .conf { position: absolute; top: -12px; width: 8px; height: 14px; opacity: 0; animation: vhfall 2.6s ease-in forwards; }
+@keyframes vhfall { 0% { opacity: 1; transform: translateY(0) rotate(0); } 100% { opacity: 0; transform: translateY(320px) rotate(540deg); } }
+
+.vh .btn.ok { color: #fff; }

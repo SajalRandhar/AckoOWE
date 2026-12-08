@@ -16,6 +16,7 @@ tools:
   - case.read
   - deployments.read
   - warehouse.vahan_mapping
+  - warehouse.vahan_attempts
 outputs:
   - journey draft (states with per-node properties, edges with per-edge percentiles, findings, code and sample evidence)
   - decision record
@@ -31,10 +32,19 @@ guardrails:
   - Validity policy v1: add a node to the draft only when it has a bound proof signal and a passive verification curl that covers the state.
   - Use a Casebook handoff to identify a uniquely matching entry path in authorized, pinned code. Draft the operational states on that path and retain unsupported steps in source gaps.
   - Verification and recovery cURLs are documentation only: the platform never executes them, and a dangerous GET (a read that mutates or fires callbacks) never qualifies as a verification curl.
+  - On request (`vahan_attempts` input), attach GBQ upload-attempt evidence beside the Git and event scans. Cite the table, query hash and BigQuery job; a `SCHEDULED` status is never evidence that an upload ran, and `SUCCESS` is confirmation (project owner, 8 Dec 2026).
   - Hosts come only from the infrastructure registry scan; a missing host is a gap, never a guess.
 ---
 
 # Journey Mapping Agent
+
+**Vahan upload attempts (GBQ, on demand).** Pass `vahan_attempts` (`mode` summary | attempts | policy, optional
+`issued_from` / `issued_to`) to any run to add `attempt_evidence` to the draft: per issued car or bike policy, the
+attempts in `DataMigrator.acko_autopolicy_uploadstatus` (deduplicated by policy number + attempt `id`; earliest
+`created_on` is the attempt time, status from the latest update) joined to `Structured.MotorAll1` issuance, with
+`NO_QUALIFYING_VAHAN_RECORD` for policies without one. Rows carry a masked `policy_ref`, never the policy number.
+See [`domains/auto/README.md`](../../../domains/auto/README.md#gbq-vahan-upload-attempts). Live BigQuery is required;
+otherwise the draft records a source gap and invents nothing.
 
 For an explicit production Vahan rebuild, use `warehouse.vahan_mapping` only. Keep its table, query
 hash, job ID, observation window and verification query with the draft. Abstain when live evidence

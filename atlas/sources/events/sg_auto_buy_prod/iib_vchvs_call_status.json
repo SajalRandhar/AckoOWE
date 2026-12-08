@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "id": "event:sg_auto_buy_prod.iib_vchvs_call_status",
+  "kind": "event",
+  "ref": "sg_auto_buy_prod.iib_vchvs_call_status",
+  "title": "iib vchvs call status",
+  "description": "",
+  "lob": [],
+  "tags": [],
+  "layer": "frontend-events",
+  "status": "observed",
+  "proves": [],
+  "facts": {
+    "daily_volume_avg": 0
+  },
+  "usage": {},
+  "caveats": [],
+  "owners": [],
+  "comments": [],
+  "provenance": {
+    "first_seen": "2026-12-08T18:02:20Z",
+    "last_verified": "2026-12-08T18:02:20Z",
+    "verified_by": "source-discovery agent",
+    "cases": [
+      "c261208-fc53ee"
+    ],
+    "evidence": [
+      {
+        "what": "daily volume",
+        "sql": "SELECT DATE(_PARTITIONTIME) AS day, COUNT(*) AS events\nFROM `storm-wall-185017.sg_auto_buy_prod.iib_vchvs_call_status`\nWHERE _PARTITIONTIME >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 14 DAY)\nGROUP BY day ORDER BY day",
+        "at": "2026-12-08T18:02:20Z",
+        "case": "c261208-fc53ee"
+      }
+    ]
+  },
+  "ttl_days": 3,
+  "history": [
+    {
+      "at": "2026-12-08T18:02:20Z",
+      "by": "source-discovery agent",
+      "change": "facts.daily_volume_avg, layer"
+    }
+  ]
+}

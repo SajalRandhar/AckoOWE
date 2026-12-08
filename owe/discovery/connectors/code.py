@@ -29,13 +29,31 @@ def _redact(line: str) -> str:
 
 
 def github_token() -> str:
+    """Your own GitHub credentials: env token, else the GitHub CLI login, else the github.com login git keeps
+    (macOS Keychain / credential helper). Read-only use; never stored by OWE."""
     if settings.github_token:
         return settings.github_token
+    import os
+    import shutil
+    gh = shutil.which("gh") or next((p for p in (str(Path(__file__).resolve().parents[3] / ".owe" / "tools" / "gh" / "bin" / "gh"), "/opt/homebrew/bin/gh", "/usr/local/bin/gh") if os.path.exists(p)), None)
+    if gh:
+        try:
+            out = subprocess.run([gh, "auth", "token"], capture_output=True, text=True, timeout=10)
+            if out.returncode == 0 and out.stdout.strip():
+                return out.stdout.strip()
+        except (OSError, subprocess.TimeoutExpired):
+            pass
     try:
-        out = subprocess.run(["gh", "auth", "token"], capture_output=True, text=True, timeout=10)
-        return out.stdout.strip() if out.returncode == 0 else ""
-    except (FileNotFoundError, subprocess.TimeoutExpired):
-        return ""
+        out = subprocess.run(["git", "credential", "fill"], input="protocol=https\nhost=github.com\n\n",
+                             capture_output=True, text=True, timeout=10,
+                             env={**os.environ, "GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"})
+        if out.returncode == 0:
+            for line in out.stdout.splitlines():
+                if line.startswith("password="):
+                    return line.split("=", 1)[1].strip()
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    return ""
 
 
 class Code:

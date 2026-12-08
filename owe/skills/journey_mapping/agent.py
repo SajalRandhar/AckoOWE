@@ -541,7 +541,32 @@ def _case_source_candidates(ctx):
 
 
 def run(ctx):
-    """Skill entrypoint. Input: intent, sha. Output: draft journey graph with evidence."""
+    """Skill entrypoint. Input: intent, sha. Output: draft journey graph with evidence.
+
+    Optional input `vahan_attempts` ({mode, issued_from, issued_to, limit}) adds GBQ upload-attempt evidence.
+    """
+    draft = _run(ctx)
+    request = ctx.input.get('vahan_attempts')
+    if request and 'warehouse.vahan_attempts' in ctx.skill.tools:
+        try:
+            evidence = ctx.tool('warehouse.vahan_attempts', **({'mode': 'summary'} | dict(request)))
+        except ValueError as exc:
+            draft.setdefault('source_gaps', []).append(str(exc))
+            ctx.decide(kind='evidence', title='Vahan upload attempts unavailable', summary=str(exc),
+                       reasoning=[str(exc)], outcome='needs_sources')
+        else:
+            draft['attempt_evidence'] = evidence
+            src = evidence['source']
+            ctx.decide(kind='evidence', title='Attached GBQ Vahan upload attempts',
+                       summary=f"{evidence['row_count']} {evidence['mode']} rows from BigQuery job {src['job_id']}.",
+                       reasoning=evidence['caveats'],
+                       evidence=[dict(type='table', label=t['ref'], ref=src['job_id']) for t in src['tables']],
+                       policy=['Read-only. Rows carry a masked policy_ref; SCHEDULED is not evidence of an upload.'],
+                       outcome='evidence')
+    return draft
+
+
+def _run(ctx):
     if ctx.input.get('warehouse_journey') == 'vahan':
         try:
             draft = ctx.tool('warehouse.vahan_mapping', ctx.input['intent'])

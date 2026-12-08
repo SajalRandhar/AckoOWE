@@ -1,0 +1,66 @@
+{
+  "lob": "auto",
+  "journey": "RTO: Vahan Upload (auto): vahan_update.triggered \u2192 policy_update.ready \u2192 vahan_upload.queued \u2192 vahan_upload.submitted \u2192 vahan_update.external_result \u2192 vahan_update.reconciled \u2192 vahan_update.customer_informed \u2192 vahan_update.recovered_or_escalated",
+  "states": {
+    "vahan_update.triggered": {
+      "status": "gap",
+      "sources": []
+    },
+    "policy_update.ready": {
+      "status": "gap",
+      "sources": []
+    },
+    "vahan_upload.queued": {
+      "status": "proven",
+      "sources": [
+        {
+          "kind": "code",
+          "ref": "maverick/src/main/java/com/acko/maverick/auto/service/impl/PolicyUploadServiceImpl.java",
+          "how": "triggerUpload(IIB_UPLOAD, policyId, ...) serializes policyId and sends it via sqsService.sendMessageOrThrow to iibQueueUrl; TRIGGER_SUCCESS means queue publish succeeded. Requires a per-policy invocation/result log to prove a particular customer reached queued.",
+          "key": "policyId",
+          "confidence": 0.72
+        }
+      ]
+    },
+    "vahan_upload.submitted": {
+      "status": "proven",
+      "sources": [
+        {
+          "kind": "code",
+          "ref": "maverick/src/main/java/com/acko/maverick/auto/service/impl/PostPolicyServiceImpl.java",
+          "how": "PostPolicyServiceImpl.postPolicyEventStatus writes/updates PostPolicyEvent in DynamoDB for the request's policyId/eventType, storing status/errorData/metadata; PolicyUploadServiceImpl.triggerUpload publishes SQS {policyId,...} for IIB_UPLOAD. Treat API-returned IIB_UPLOAD status plus updatedOn as proof of persisted integration state; SQS publish proves queue acceptance only, not external submission.",
+          "key": "policyId (maps to policyNumber for the upload response)",
+          "confidence": 0.83
+        }
+      ]
+    },
+    "vahan_update.external_result": {
+      "status": "gap",
+      "sources": []
+    },
+    "vahan_update.reconciled": {
+      "status": "gap",
+      "sources": []
+    },
+    "vahan_update.customer_informed": {
+      "status": "proven",
+      "sources": [
+        {
+          "kind": "code",
+          "ref": "auto-policy-sdui-service/src/clients/maverick.ts",
+          "how": "getVahanStatus calls Maverick vahanStatusUrl for policyEkey, and computeVahanProgressBar maps response.data.policy_uploads[0].status into displayed steps (Upload initiated, Sending the policy, Policy uploaded); this proves API-derived UI status logic only, not actual impression, notification delivery, or customer awareness.",
+          "key": "policyEkey / policy ID",
+          "confidence": 0.73
+        }
+      ]
+    },
+    "vahan_update.recovered_or_escalated": {
+      "status": "gap",
+      "sources": []
+    }
+  },
+  "cases": [
+    "c261208-40b0e7"
+  ],
+  "updated": "2026-12-08T18:19:57Z"
+}

@@ -27,7 +27,7 @@ class VahanNodeEvidenceTest(unittest.TestCase):
     def test_uploaded_confirmation_follows_analyst_contract(self):
         result = self.assess(CONFIRMED_NODE, 'UPLOADED', confirmed_at='2026-12-08T11:59:00Z')
         normalized = observation(result['observation'], CONFIRMED_NODE,
-                                 self.case['case_ref'], datetime.fromisoformat(self.case['started_at']),
+                                 self.case['case_ref'], datetime.fromisoformat(self.case['started_at'].replace('Z', '+00:00')),
                                  self.now, 30)
         self.assertEqual(normalized['state'], 'reached')
         self.assertNotIn(self.case['policy_number'], json.dumps(result))

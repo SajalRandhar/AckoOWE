@@ -17,6 +17,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from analyst_agent.monitor import store as analyst_store
+from owe import vahan_api
 from owe.discovery import api as dx
 from owe.journey_approval import journey_digest
 from owe.engine import EPOCH_LABEL, Engine
@@ -69,7 +70,7 @@ class Views:
         return dict(
             t=e.now, epoch=EPOCH_LABEL, paused=e.paused, speed=e.settings['speed'],
             journey=dict(name=e.journey['name'], intent=e.journey['intent'], active=v['id'] if v else None,
-                         draft=(e.journey['draft'] or {}).get('status'), hash=v['hash'] if v else None),
+                         draft=(e.journey['draft'] or {}).get('status'), draft_name=(e.journey['draft'] or {}).get('journey_name'), hash=v['hash'] if v else None),
             deploy=e.deploys[-1], repo=str(e.repo),
             kpi=dict(in_flight=sum(1 for r in runs if r['status'] in ('active', 'exception')),
                      attention=len(att), overdue=sum(1 for r in att if r['overdue']),
@@ -275,7 +276,7 @@ class Handler(BaseHTTPRequestHandler):
         return json.loads(self.rfile.read(n) or b'{}') if n else {}
 
     def do_GET(self):
-        if dx.handle(self, 'GET'):
+        if vahan_api.handle(self, 'GET') or dx.handle(self, 'GET'):
             return
         u = urlparse(self.path)
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
@@ -353,7 +354,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_POST(self):
-        if dx.handle(self, 'POST'):
+        if vahan_api.handle(self, 'POST') or dx.handle(self, 'POST'):
             return
         p = urlparse(self.path).path.rstrip('/')
         e = self.engine

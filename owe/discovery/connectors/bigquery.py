@@ -19,6 +19,7 @@ import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from ..config import settings
 from ..guards import Denied, human_bytes, is_noise_dataset, is_pii, safe_regex, table_ref
@@ -39,6 +40,62 @@ class QueryResult:
     job_id: str | None = None
 
 
+SERVICE_ACCOUNT_FILE = Path(__file__).resolve().parents[3] / "secrets" / "wisdom-ai-poc.json"
+
+
+def _service_account_token(post=None) -> str:
+    """Token from a service-account key (OWE_BQ_SERVICE_ACCOUNT_FILE, else secrets/wisdom-ai-poc.json), signed with the
+    system openssl: no extra package and no gcloud. The key is read only here and never logged. Returns '' if absent."""
+    import base64
+    import json
+    import os
+    import subprocess
+    import tempfile
+    import urllib.parse
+
+    from ..llm import _tls
+
+    path = Path(os.environ.get("OWE_BQ_SERVICE_ACCOUNT_FILE") or SERVICE_ACCOUNT_FILE)
+    if not path.is_file():
+        return ""
+    try:
+        key = json.loads(path.read_text())
+        if key.get("type") != "service_account":
+            raise ValueError("not a service_account key")
+        email, pem, uri = key["client_email"], key["private_key"], key.get("token_uri") or "https://oauth2.googleapis.com/token"
+    except (ValueError, KeyError, OSError) as exc:
+        raise Denied(f"BigQuery service-account key {path.name} is unreadable ({exc.__class__.__name__}).") from None
+    b64 = lambda raw: base64.urlsafe_b64encode(raw).rstrip(b"=")
+    now = int(time.time())
+    msg = b64(json.dumps({"alg": "RS256", "typ": "JWT"}).encode()) + b"." + b64(json.dumps(
+        {"iss": email, "scope": "https://www.googleapis.com/auth/bigquery", "aud": uri, "iat": now,
+         "exp": now + 3000}).encode())
+    fd, tmp = tempfile.mkstemp()
+    try:
+        os.write(fd, pem.encode())
+        os.close(fd)
+        sig = subprocess.run(["openssl", "dgst", "-sha256", "-sign", tmp], input=msg, capture_output=True, timeout=20)
+    except (FileNotFoundError, subprocess.TimeoutExpired):
+        raise Denied("openssl is needed to sign in with the BigQuery service-account key.") from None
+    finally:
+        os.unlink(tmp)
+    if sig.returncode:
+        raise Denied("The BigQuery service-account key could not sign a token request.")
+    body = urllib.parse.urlencode({"grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer",
+                                   "assertion": (msg + b"." + b64(sig.stdout)).decode()}).encode()
+    try:
+        if post:
+            res = post(uri, body)
+        else:
+            req = urllib.request.Request(uri, data=body, headers={"Content-Type": "application/x-www-form-urlencoded"})
+            res = json.load(urllib.request.build_opener(urllib.request.HTTPSHandler(context=_tls())).open(req, timeout=20))
+    except Exception as exc:  # network, TLS or HTTP error: report the class only, never the request
+        raise Denied(f"BigQuery service-account sign-in failed ({exc.__class__.__name__}).") from None
+    if not res.get("access_token"):
+        raise Denied("BigQuery service-account sign-in returned no token.")
+    return res["access_token"]
+
+
 class _Token:
     value = ""
     expires = 0.0
@@ -52,6 +109,13 @@ class _Token:
         if cls.value and time.time() < cls.expires:
             return cls.value
         errors = []
+        try:
+            token = _service_account_token()
+            if token:
+                cls.value, cls.expires = token, time.time() + 40 * 60
+                return token
+        except Denied as exc:
+            errors.append(str(exc))
         for cmd in (["gcloud", "auth", "print-access-token"],
                     ["gcloud", "auth", "application-default", "print-access-token"]):
             try:

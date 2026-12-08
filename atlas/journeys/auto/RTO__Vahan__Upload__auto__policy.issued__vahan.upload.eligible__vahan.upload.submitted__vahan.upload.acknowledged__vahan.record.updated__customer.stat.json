@@ -1,0 +1,38 @@
+{
+  "lob": "auto",
+  "journey": "RTO: Vahan Upload (auto): policy.issued \u2192 vahan.upload.eligible \u2192 vahan.upload.submitted \u2192 vahan.upload.acknowledged \u2192 vahan.record.updated \u2192 customer.status.communicated \u2192 vahan.exception.resolved",
+  "states": {
+    "policy.issued": {
+      "status": "gap",
+      "sources": []
+    },
+    "vahan.upload.eligible": {
+      "status": "gap",
+      "sources": []
+    },
+    "vahan.upload.submitted": {
+      "status": "gap",
+      "sources": []
+    },
+    "vahan.upload.acknowledged": {
+      "status": "gap",
+      "sources": []
+    },
+    "vahan.record.updated": {
+      "status": "gap",
+      "sources": []
+    },
+    "customer.status.communicated": {
+      "status": "gap",
+      "sources": []
+    },
+    "vahan.exception.resolved": {
+      "status": "gap",
+      "sources": []
+    }
+  },
+  "cases": [
+    "c261208-22f304"
+  ],
+  "updated": "2026-12-08T17:59:15Z"
+}

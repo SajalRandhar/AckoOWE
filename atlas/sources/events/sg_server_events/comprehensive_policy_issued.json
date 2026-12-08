@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "id": "event:sg_server_events.comprehensive_policy_issued",
+  "kind": "event",
+  "ref": "sg_server_events.comprehensive_policy_issued",
+  "title": "comprehensive policy issued",
+  "description": "",
+  "lob": [],
+  "tags": [],
+  "layer": "frontend-events",
+  "status": "observed",
+  "proves": [],
+  "facts": {
+    "daily_volume_avg": 0
+  },
+  "usage": {},
+  "caveats": [],
+  "owners": [],
+  "comments": [],
+  "provenance": {
+    "first_seen": "2026-12-08T16:31:10Z",
+    "last_verified": "2026-12-08T17:39:38Z",
+    "verified_by": "source-discovery agent",
+    "cases": [
+      "c261208-1eff34",
+      "c261208-d410d6"
+    ],
+    "evidence": [
+      {
+        "what": "daily volume",
+        "sql": "SELECT DATE(_PARTITIONTIME) AS day, COUNT(*) AS events\nFROM `storm-wall-185017.sg_server_events.comprehensive_policy_issued`\nWHERE _PARTITIONTIME >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 14 DAY)\nGROUP BY day ORDER BY day",
+        "at": "2026-12-08T16:31:10Z",
+        "case": "c261208-1eff34"
+      },
+      {
+        "what": "daily volume",
+        "sql": "SELECT DATE(_PARTITIONTIME) AS day, COUNT(*) AS events\nFROM `storm-wall-185017.sg_server_events.comprehensive_policy_issued`\nWHERE _PARTITIONTIME >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 14 DAY)\nGROUP BY day ORDER BY day",
+        "at": "2026-12-08T17:39:38Z",
+        "case": "c261208-d410d6"
+      }
+    ]
+  },
+  "ttl_days": 3,
+  "history": [
+    {
+      "at": "2026-12-08T16:31:10Z",
+      "by": "source-discovery agent",
+      "change": "facts.daily_volume_avg, layer"
+    }
+  ]
+}

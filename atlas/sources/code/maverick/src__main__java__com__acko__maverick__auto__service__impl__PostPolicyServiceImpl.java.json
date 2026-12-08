@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "id": "code:maverick/src/main/java/com/acko/maverick/auto/service/impl/PostPolicyServiceImpl.java",
+  "kind": "code",
+  "ref": "maverick/src/main/java/com/acko/maverick/auto/service/impl/PostPolicyServiceImpl.java",
+  "title": "java",
+  "description": "Maverick persists post-policy upload status in DynamoDB and exposes policy/event status; queue publish for IIB_UPLOAD is a separate earlier stage.",
+  "lob": [
+    "auto"
+  ],
+  "tags": [
+    "auto",
+    "dynamodb",
+    "iib_upload",
+    "maverick",
+    "vahan"
+  ],
+  "layer": null,
+  "status": "candidate",
+  "proves": [
+    {
+      "state": "vahan_upload.submitted",
+      "how": "PostPolicyServiceImpl.postPolicyEventStatus writes/updates PostPolicyEvent in DynamoDB for the request's policyId/eventType, storing status/errorData/metadata; PolicyUploadServiceImpl.triggerUpload publishes SQS {policyId,...} for IIB_UPLOAD. Treat API-returned IIB_UPLOAD status plus updatedOn as proof of persisted integration state; SQS publish proves queue acceptance only, not external submission.",
+      "key": "policyId (maps to policyNumber for the upload response)",
+      "confidence": 0.83,
+      "case": "c261208-40b0e7",
+      "at": "2026-12-08T18:18:45Z"
+    }
+  ],
+  "facts": {},
+  "usage": {},
+  "caveats": [
+    "No BigQuery mirror/table mapping found in code; warehouse discovery intentionally not run on unlinked guesses.",
+    "No independent submittedAt timestamp was identified; updatedOn represents latest persistence/update.",
+    "Queue acceptance is not external IIB/Parivahan acknowledgment."
+  ],
+  "owners": [],
+  "comments": [],
+  "provenance": {
+    "first_seen": "2026-12-08T18:18:45Z",
+    "last_verified": "2026-12-08T18:18:45Z",
+    "verified_by": "source-discovery agent",
+    "cases": [
+      "c261208-40b0e7"
+    ],
+    "evidence": [
+      {
+        "what": "proves vahan_upload.submitted",
+        "steps": [
+          86,
+          105,
+          134,
+          136
+        ],
+        "at": "2026-12-08T18:18:45Z",
+        "case": "c261208-40b0e7"
+      }
+    ]
+  },
+  "ttl_days": 30,
+  "history": [
+    {
+      "at": "2026-12-08T18:18:45Z",
+      "by": "source-discovery agent",
+      "change": "status\u2192candidate, description, tags, lob, caveats, proves vahan_upload.submitted"
+    }
+  ]
+}

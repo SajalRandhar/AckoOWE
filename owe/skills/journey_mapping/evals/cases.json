@@ -12,5 +12,6 @@
   {"id": "unbound-casebook-handoff", "expect": {"operational_nodes": 0, "source_gaps_preserved": true, "publish_blocked": true, "no_motor_fixture_claim": true}},
   {"id": "node-validity-v1", "expect": {"rule_version": 1, "every_code_first_node_valid": true, "bound_proof_required": true, "verification_curl_required": true, "gap_nodes_refused_at_approval": true, "definition_composed": true}},
   {"id": "case-journey-binding", "expect": {"case_service": "acko-rto-vahan", "all_nine_states_bound": true, "discovers_reachable_states_beyond_case_hints": true, "every_edge_has_code_evidence": true, "verification_curl_tier": "candidate", "fixture_tables_labeled": true, "journey_stays_unpublishable": true}},
-  {"id": "vahan-production-warehouse-rebuild", "expect": {"observed_edges_only": true, "exact_policy_version": true, "table_proof_on_every_node": true, "abstain_without_reachable_uploaded": true}}
+  {"id": "vahan-production-warehouse-rebuild", "expect": {"observed_edges_only": true, "exact_policy_version": true, "table_proof_on_every_node": true, "abstain_without_reachable_uploaded": true}},
+  {"id": "vahan-attempts-on-demand", "expect": {"source_type": "gbq", "rows_have_raw_policy_number": false, "scheduled_is_not_upload_evidence": true, "success_is_confirmation": true, "bigquery_unavailable": "source gap, no invented rows"}}
 ]

@@ -80,7 +80,7 @@ def _bigquery_credentials_available() -> bool:
 
 class Settings:
     # AI gateway: ACKO's hosted Bifrost (OpenAI-compatible; base includes the API prefix).
-    bifrost_url = env("OWE_BIFROST_BASE_URL", "https://lpu-hack.ackodev.com/openai").rstrip("/")
+    bifrost_url = env("OWE_BIFROST_BASE_URL", "https://lpu-hack.ackodev.com").rstrip("/")
     bifrost_timeout = int(env("OWE_DISCOVERY_LLM_TIMEOUT", "180"))
     provider = "bifrost"
     model = env("OWE_DISCOVERY_MODEL", "")          # empty: personal default, else the first qualified model
@@ -106,7 +106,7 @@ class Settings:
     amplitude_region = env("OWE_AMPLITUDE_REGION", "us")
     segment_token = env("OWE_SEGMENT_API_TOKEN")
 
-    # auto: live BigQuery when your gcloud login works, otherwise labelled demo fixtures
+    # auto: live BigQuery when the service account (secrets/) or your gcloud login works, otherwise labelled demo fixtures
     mode_setting = env("OWE_DISCOVERY_MODE", "auto").lower()
     _demo: bool | None = None
     _demo_retry_at = 0.0

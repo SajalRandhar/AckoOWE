@@ -7,6 +7,8 @@ selection that is validated server-side and pinned on each case, and live model 
 from __future__ import annotations
 
 import json
+import hashlib
+import hmac
 import os
 import re
 import ssl
@@ -14,6 +16,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from pathlib import Path
 
 from .config import DATA_DIR, PREFS_FILE, bifrost_email, bifrost_key, settings
 
@@ -54,7 +57,9 @@ def _request(path: str, body: dict | None = None, timeout: int | None = None, ke
     key = key or bifrost_key()
     if not key:
         raise LLMError("No Bifrost key yet. Add it under Status → Connections, or set OWE_BIFROST_API_KEY in .env.")
-    url = f"{settings.bifrost_url}/{path}"
+    # One generic gateway link, as in the Ackathon setup file: models at {root}/v1/models, chat at {root}/openai/...
+    root = settings.bifrost_url.removesuffix("/openai")
+    url = f"{root}/v1/models" if path == "models" else f"{root}/openai/{path}"
     headers = {"Authorization": f"Bearer {key}", "Accept": "application/json", "Content-Type": "application/json"}
     req = urllib.request.Request(url, data=json.dumps(body).encode() if body is not None else None, headers=headers)
     local = any(h in url for h in ("://127.0.0.1", "://localhost"))
@@ -128,7 +133,7 @@ QUALIFIED_FAMILIES = [
     (r"gemini-(2\.5|[3-9])-(pro|flash)", "Google: tool calling"),
 ]
 _CHECKS = DATA_DIR / "model_checks.json"
-_cache: dict = {"at": 0, "ids": [], "error": None}
+_cache: dict = {"at": 0, "ids": [], "error": None, "identity": None}
 
 
 def _json(path, default):
@@ -138,16 +143,60 @@ def _json(path, default):
         return default
 
 
+def _opencode_models(key: str) -> set[str]:
+    """Use the local OpenCode catalog only for the same gateway and virtual key.
+
+    These entries are configured by the user, not confirmed by the gateway.
+    Never import OpenCode's credentials into OWE or send them to another URL.
+    """
+    if not key:
+        return set()
+    config_dir = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "opencode"
+    models = set()
+    for name in ("opencode.json", "opencode.jsonc"):
+        try:
+            text = (config_dir / name).read_text()
+            # JSONC comments and trailing commas, without modifying quoted strings.
+            text = re.sub(r'"(?:\\.|[^"\\])*"|//[^\r\n]*|/\*[\s\S]*?\*/',
+                          lambda m: m.group() if m.group().startswith('"') else '', text)
+            text = re.sub(r'"(?:\\.|[^"\\])*"|,\s*(?=[}\]])',
+                          lambda m: m.group() if m.group().startswith('"') else '', text)
+            config = json.loads(text)
+            provider = (config.get("providers") or config.get("provider") or {}).get("bifrost", {})
+            options = provider.get("settings") or provider.get("options") or {}
+            configured_key = options.get("apiKey", "")
+            if isinstance(configured_key, str) and re.fullmatch(r"\{env:[A-Za-z_][A-Za-z0-9_]*\}", configured_key):
+                configured_key = os.environ.get(configured_key[5:-1], "")
+            base = options.get("baseURL", "")
+            if (not isinstance(configured_key, str) or not hmac.compare_digest(configured_key, key)
+                    or not isinstance(base, str)
+                    or base.rstrip("/").removesuffix("/openai") != settings.bifrost_url.rstrip("/").removesuffix("/openai")):
+                continue
+            for mid, spec in (provider.get("models") or {}).items():
+                if not isinstance(mid, str) or not isinstance(spec, dict) or spec.get("disabled"):
+                    continue
+                actual = spec.get("modelID", mid)
+                if isinstance(actual, str) and actual.strip():
+                    models.add(actual)
+        except (OSError, ValueError, TypeError, AttributeError):
+            continue
+    return models
+
+
 def available_models(force: bool = False) -> tuple[list[str], str | None]:
-    if not force and time.time() - _cache["at"] < 300 and (_cache["ids"] or _cache["error"]):
-        return _cache["ids"], _cache["error"]
-    try:
-        res = _request("models", timeout=10)
-        ids = sorted({m.get("id") for m in res.get("data", []) if isinstance(m.get("id"), str)})
-        _cache.update(at=time.time(), ids=ids, error=None if ids else "Bifrost returned no models for this key.")
-    except LLMError as exc:
-        _cache.update(at=time.time(), ids=[], error=str(exc))
-    return _cache["ids"], _cache["error"]
+    key = bifrost_key()
+    identity = (hashlib.sha256(key.encode()).digest(), settings.bifrost_url)
+    if force or identity != _cache.get("identity") or time.time() - _cache["at"] >= 300:
+        try:
+            res = _request("models", timeout=10, key=key)
+            ids = sorted({m.get("id") for m in res.get("data", []) if isinstance(m.get("id"), str)})
+            _cache.update(at=time.time(), ids=ids, error=None, identity=identity)
+        except LLMError as exc:
+            _cache.update(at=time.time(), ids=[], error=str(exc), identity=identity)
+    if _cache["error"]:
+        return [], _cache["error"]
+    ids = sorted(set(_cache["ids"]) | _opencode_models(key))
+    return ids, None if ids else "Bifrost returned no models for this key."
 
 
 def qualification(mid: str) -> tuple[bool, str, str | None]:
@@ -196,7 +245,11 @@ def catalog() -> dict:
     models = []
     for mid in (ids or ([d] if d else [])):
         ok, why, checked = qualification(mid)
-        models.append({"id": mid, "qualified": ok, "why": why, "checked": checked, "default": mid == d})
+        configured_only = mid not in _cache["ids"] and mid in ids
+        if configured_only and not checked:
+            ok, why = False, "Configured in OpenCode; not listed by Bifrost or verified for tool use"
+        models.append({"id": mid, "qualified": ok, "why": why, "checked": checked, "default": mid == d,
+                       "configured_only": configured_only})
     models.sort(key=lambda m: (not m["default"], not m["qualified"], m["id"]))
     return {"providers": [{"id": "bifrost", "name": "Bifrost (ACKO gateway)", "connected": bool(ids),
                            "url": settings.bifrost_url}],
@@ -216,7 +269,7 @@ def connect(key: str, email: str) -> dict:
     if not EMAIL_PATTERN.fullmatch(email):
         raise ValueError("Enter the email that goes with your Bifrost key.")
     res = _request("models", timeout=15, key=key)
-    if not res.get("data"):
+    if not res.get("data") and not _opencode_models(key):
         raise ValueError("Bifrost returned no models for this key.")
     save_bifrost(key, email)
     _cache.update(at=0)

@@ -1,0 +1,44 @@
+{
+  "lob": "auto",
+  "journey": "RTO: Vahan Upload (auto): journey.triggered \u2192 vahan_upload.ready \u2192 vahan_upload.submitted \u2192 vahan_upload.acknowledged \u2192 vahan_policy.updated \u2192 customer.informed \u2192 case.recovered",
+  "states": {
+    "journey.triggered": {
+      "status": "gap",
+      "sources": []
+    },
+    "vahan_upload.ready": {
+      "status": "gap",
+      "sources": []
+    },
+    "vahan_upload.submitted": {
+      "status": "gap",
+      "sources": []
+    },
+    "vahan_upload.acknowledged": {
+      "status": "gap",
+      "sources": []
+    },
+    "vahan_policy.updated": {
+      "status": "gap",
+      "sources": []
+    },
+    "customer.informed": {
+      "status": "gap",
+      "sources": []
+    },
+    "case.recovered": {
+      "status": "gap",
+      "sources": []
+    },
+    "support.contact_cohort": {
+      "status": "gap",
+      "sources": []
+    }
+  },
+  "cases": [
+    "c261208-82728d",
+    "c261208-82728d",
+    "c261208-82728d"
+  ],
+  "updated": "2026-12-08T16:11:05Z"
+}

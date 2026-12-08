@@ -13,3 +13,6 @@ __pycache__/
 # MCP server local runtime (venvs and secrets stay local)
 .venv/
 .env
+
+# Local-only credentials (service-account keys etc.) — never commit
+secrets/
