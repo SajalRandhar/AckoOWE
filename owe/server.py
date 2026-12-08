@@ -20,6 +20,7 @@ from analyst_agent.monitor import store as analyst_store
 from owe.discovery import api as dx
 from owe.journey_approval import journey_digest
 from owe.engine import EPOCH_LABEL, Engine
+from owe.skills.publisher.agent import activation_errors
 
 STATIC = Path(__file__).parent / 'static'
 HLD = [
@@ -101,6 +102,31 @@ class Views:
         d.pop('open_runs')
         return d
 
+    def curl_previews(self, draft):
+        """Read the operator's local commands for display in the current journey."""
+        if not draft or draft.get('warehouse_evidence'):
+            return {}
+        try:
+            path = self.e.dir.parent / 'verification-previews.json'
+            entries = json.loads(path.read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            return {}
+        entry = entries.get(draft.get('journey_id')) if isinstance(entries, dict) else None
+        if not isinstance(entry, dict):
+            return {}
+        previews = {}
+        for kind, command in (('verification', entry), ('recovery', entry.get('recovery'))):
+            fields = ('curl', 'scope')
+            if not isinstance(command, dict) or not all(isinstance(command.get(field), str) for field in fields):
+                continue
+            if kind == 'recovery':
+                states = command.get('states')
+                if not isinstance(states, list) or not all(isinstance(state, str) for state in states):
+                    continue
+                fields += ('states',)
+            previews[kind] = {field: command[field] for field in fields}
+        return previews
+
     def journey(self):
         e = self.e
         v = e.active_version()
@@ -116,8 +142,14 @@ class Views:
             for a, b in zip(hs, hs[1:]):
                 flow[f'{a}→{b}'] += 1
         terminal = Counter(r['state'] for r in e.runs.values() if r['status'] in ('completed', 'closed'))
-        return dict(journey={k: e.journey[k] for k in ('id', 'name', 'intent', 'active')}, draft=e.journey['draft'],
-                    review_digest=journey_digest(e.journey['draft']) if e.journey['draft'] else None,
+        draft = e.journey['draft']
+        previews = self.curl_previews(draft)
+        approval_failure = e.approval_failure(draft) if draft and draft['status'] == 'saved_draft' else None
+        return dict(journey={k: e.journey[k] for k in ('id', 'name', 'intent', 'active')}, draft=draft,
+                    verification_preview=previews.get('verification'), recovery_preview=previews.get('recovery'),
+                    review_digest=journey_digest(draft) if draft else None,
+                    approval_errors=approval_failure['errors'] if approval_failure else [],
+                    activation_errors=activation_errors(draft) if draft and draft['status'] == 'approved' else [],
                     versions=[{k: x[k] for k in x if k != 'index'} for x in e.journey['versions']], active=v and {k: v[k] for k in v if k != 'index'},
                     live=dict(live), overdue=dict(overdue), flow=dict(flow), terminal=dict(terminal),
                     sources=self.sources(), repo=self.repo(), rubric=_rubric(),
@@ -329,6 +361,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if p == '/api/journey/discover':
                 return self._json(e.discover(b.get('intent')))
+            if p == '/api/journey/rebuild-vahan':
+                return self._json(e.rebuild_vahan(b['journeybook_id']))
             if p == '/api/journey/edit':
                 return self._json(e.edit_draft(b['state'], b['changes'], b.get('who')))
             if p == '/api/journey/node/save':

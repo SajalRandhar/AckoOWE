@@ -470,7 +470,7 @@ function traceView(items, c) {
     else if (e.type === 'error') h += `<div class="dx-err">${esc(e.text)}</div>`;
     else if (e.type === 'message' && e.role === 'user') h += `<div class="dx-msg-user" style="margin:10px 0"><div>${esc(e.text)}<small>steering · ${ago(e.t)}</small></div></div>`;
     else if (e.type === 'handoff') h += `<div class="dx-notice ok">Hand-off ready · ${e.proven} of ${e.total} states proven · decision ${e.handoff?.decision ? `<button class="why" onclick="openDecision('${e.handoff.decision}')">${e.handoff.decision}</button>` : 'recorded'}</div>`;
-    else if (e.type === 'module' && e.name === 'journey_mapping') h += `<div class="dx-notice ok">Sent to the Journey Mapping Agent · ${e.matched} states use these sources</div>`;
+    else if (e.type === 'module' && e.name === 'journey_mapping') h += `<div class="dx-notice">${e.mapped === 0 ? 'Mapping needs source evidence' : `${e.mapped ?? e.matched} states mapped`}</div>`;
   }
   const last = [...items].reverse().find(e => e.type === 'tool');
   if (c.modules?.discovery?.status === 'running' && (!last || last.status !== 'running')) h += `<div class="dx-thinking"><span class="dx-dots"><i></i><i></i><i></i></span>Thinking…</div>`;
@@ -639,7 +639,7 @@ const baseStudio = P.studio;
 P.studio = async () => {
   const html = await baseStudio();
   const d = S.data.journey?.draft?.discovery;
-  return d ? `<a class="origin" href="#/cases/${esc(d.case)}"><span>◎</span>From case <b>${esc(d.title || d.case)}</b><em>${d.matched}/${d.states} states matched · ${d.proven} proven in production</em></a>` + html : html;
+  return d ? `<a class="origin" href="#/cases/${esc(d.case)}"><span>◎</span>From case <b>${esc(d.title || d.case)}</b><em>${d.mapped ?? d.matched} states mapped · ${d.matched} linked to case sources</em></a>` + html : html;
 };
 
 /* ------------------------------------------------------------------ actions */
@@ -653,7 +653,7 @@ Object.assign(window.DX, {
   stop: async () => { await dxApi(`cases/${D.caseId}/stop`, {}); toast('Stopping after the current step'); },
   pin: async () => { await dxApi(`cases/${D.caseId}/pin`, {}); await refreshCase(); await loadCases(); renderBook(); },
   archive: async () => { if (!confirm('Archive this case? It moves to .owe/discovery/casebook/_archived.')) return; await dxApi(`cases/${D.caseId}/archive`, {}); await loadCases(); go('cases'); },
-  toMapping: async btn => { btn.disabled = true; btn.textContent = 'Drafting…'; const fx = flow('discovery', 'mapping', D.case?.problem?.title); try { const r = await dxApi(`cases/${D.caseId}/journey`, {}); await fx; toast(`${r.states} nodes drafted · ${r.matched} backed by this case's sources`); go('studio'); } catch { flow.close(); btn.disabled = false; btn.textContent = 'Send to Journey Mapping →'; } },
+  toMapping: async btn => { btn.disabled = true; btn.textContent = 'Drafting…'; const fx = flow('discovery', 'mapping', D.case?.problem?.title); try { const r = await dxApi(`cases/${D.caseId}/journey`, {}); await fx; toast(r.states ? `${r.states} operational nodes mapped` : 'No operational states found'); go('studio'); } catch { flow.close(); btn.disabled = false; btn.textContent = 'Send to Journey Mapping →'; } },
   vocDays: d => { V.days = d; V.day = null; V.data = null; loadVoc(true); },
   vocRefresh: () => loadVoc(false, true),
   vocDay: d => { V.day = d; loadVoc(false); },

@@ -4,10 +4,11 @@ from contextlib import closing
 from datetime import timedelta
 from hashlib import sha256
 import json
+import sqlite3
 
 from analyst_agent.monitor import store
 from analyst_agent.monitor.__main__ import assess
-from analyst_agent.monitor.policy import Policy, instant, stamp
+from analyst_agent.monitor.policy import BREACH, Policy, instant, stamp
 
 
 class FixtureSource:
@@ -79,3 +80,33 @@ def sweep(engine):
             if after != cursor:
                 with db:
                     db.execute('INSERT OR REPLACE INTO intake_cursor VALUES(?,?,?)', (*key, str(after)))
+
+def breached_transitions(engine, version):
+    """Return current per-case node breaches for fixture actions the manager enabled."""
+    policy = version.get('analyst_policy') or {}
+    path = engine.dir / 'analyst_cases.sqlite3'
+    if not policy.get('fixture_only') or not path.exists():
+        return set()
+    eligible = [run for run in engine.attention_runs()
+                if version['index'][run['state']].get('recovery_automation') == 'ai_agent']
+    if not eligible:
+        return set()
+
+    now = engine.monitor_source.epoch + timedelta(minutes=engine.now)
+    breached = set()
+    with closing(sqlite3.connect(path.resolve().as_uri() + '?mode=ro', uri=True)) as db:
+        db.row_factory = sqlite3.Row
+        for run in eligible:
+            ref = sha256(run['id'].encode()).hexdigest()
+            record = store.read_run(db, policy['journey_name'], ref)
+            if not record or record['version'] != version['id']:
+                continue
+            assessment = json.loads(record['latest'])
+            age = (now - instant(assessment['checked_at'])).total_seconds()
+            if assessment['classification'] != BREACH or not 0 <= age <= policy['max_evidence_age_s']:
+                continue
+            breached.update((run['id'], edge['from_node'], edge['to_node'])
+                            for edge in assessment['deadlines']
+                            if edge['kind'] == 'node' and edge['label'] == BREACH
+                            and edge['from_node'] == run['state'])
+    return breached

@@ -64,7 +64,7 @@ class ArtifactStore:
                     nodes=len(nodes), saved_nodes=sum(n.get('draft_status') == 'saved' for n in nodes),
                     snapshot=payload)
 
-    def create_version(self, *, kind, identity, name, status, digest, payload, at):
+    def create_version(self, *, kind, identity, name, status, digest, payload, at, replace=None):
         if not kind or not identity or not digest:
             raise ValueError('Artifact kind, identity and digest are required')
         encoded = json.dumps(payload, sort_keys=True)
@@ -76,10 +76,20 @@ class ArtifactStore:
                                (kind, identity)).fetchone()
             if owner is None or owner['name_key'] != self._key(name):
                 raise ValueError('Journey name must be unique and stable for its identity')
+            if replace is not None:
+                updated = db.execute('''UPDATE artifact_versions SET status='archived',updated_at=?
+                    WHERE row_id=? AND kind=? AND identity=? AND status IN ('saved_draft','approved')''',
+                    (at, self._row_id(replace), kind, identity))
+                if updated.rowcount != 1:
+                    raise ValueError('Only a saved, unpublished version of the same journey can be replaced.')
             next_version = db.execute('SELECT COALESCE(MAX(version),0)+1 FROM artifact_versions WHERE kind=? AND identity=?',
                                       (kind, identity)).fetchone()[0]
             cursor = db.execute('INSERT INTO artifact_versions(kind,identity,version,status,digest,payload_json,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)',
                                 (kind, identity, next_version, status, digest, encoded, at, at))
+            if replace is not None:
+                snapshot = {**payload, 'journeybook_id': f'A-{cursor.lastrowid:06d}'}
+                db.execute('UPDATE artifact_versions SET payload_json=? WHERE row_id=?',
+                           (json.dumps(snapshot, sort_keys=True), cursor.lastrowid))
             row = db.execute('SELECT v.*, n.name FROM artifact_versions v JOIN artifact_names n USING(kind,identity) WHERE row_id=?',
                              (cursor.lastrowid,)).fetchone()
             return self._record(row)
@@ -106,7 +116,7 @@ class ArtifactStore:
 
     def list(self, kind):
         with self.connect() as db:
-            rows = db.execute('SELECT v.*, n.name FROM artifact_versions v JOIN artifact_names n USING(kind,identity) WHERE v.kind=? ORDER BY row_id',
+            rows = db.execute("SELECT v.*, n.name FROM artifact_versions v JOIN artifact_names n USING(kind,identity) WHERE v.kind=? AND v.status <> 'archived' ORDER BY row_id",
                               (kind,)).fetchall()
             return [self._record(row) for row in rows]
 

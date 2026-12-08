@@ -62,9 +62,23 @@ The platform enforces this in engine code, not prompts:
 - **`owe/skills/journey_mapping/validity.py`** — versioned `NODE_VALIDITY_POLICY` (v1). Every node carries a `validity` block: verdict, an operational definition ("proven by X; verify via Y", or the explicit gap text drawn from the case investigation), bound proof list, verification curl, and what is missing.
 - **Node approval gate** — `Engine.approve_node` refuses a node whose validity verdict is false, with the node's own gap definition as the error. Saving the configuration stays allowed; approval is the gate.
 - **Journey validation** — the Publisher's `validate` lists every non-operational state as a blocking error, so a journey containing a gap node cannot be approved or published even if every other gate passes.
-- **Case-journey binding** — a Casebook handoff binds each enumerated step to pinned, code-scoped source code (the case repository, else the primary service). Bound steps carry the full per-node property set (emitters, system of record, observed SLA sample, guardrail, verification and recovery cURLs); the graph comes from the code, not the ticket's linear guess. Steps no reachable code proves stay explicit gaps carrying the case's gap note.
+- **Case-journey binding** — the mapper uses Casebook state IDs to identify a unique entry path in pinned, authorized code. It follows that path and includes only reachable emitted states with a bound proof signal and a passive status route that covers the state. Edges require source evidence. Unsupported case steps and missing verification remain visible as source gaps outside the graph. This supersedes the earlier practice of drawing gap nodes.
 
-Bound case journeys remain `publishable: false` until the deployed Git and runtime binding is verified: nodes may be individually approvable (bound proof at a pinned commit), but activation still requires the real repository. Verification and recovery cURLs are documentation only — the platform never executes them, and a dangerous GET (a read that mutates or fires callbacks) never qualifies as a verification probe.
+The Vahan journey is a versioned OWE configuration. The Journey Manager can approve it once the saved graph and every node pass review. Git provides source provenance. Publishing starts monitoring and the Casebook draft remains `publishable: false` until its runtime sources are verified for the target environment. Verification and recovery cURLs document the available operations. A GET that mutates state or fires callbacks cannot serve as a verification probe.
+
+BigQuery can supply production evidence when a table provides fresh, policy-correlated observations for the mapped states. Earlier Segment and post-policy event candidates did not establish current Vahan upload confirmation or provide intake for the nine-node fixture graph.
+
+The project owner identified the Auto Policy upload status table as the warehouse source for the Vahan upload replay. Configure its fully qualified name through `OWE_VAHAN_UPLOAD_TABLE`. The [read-only replay](../domains/auto/vahan_upload_failure_replay.sql) follows the recorded statuses for each policy number and upload endpoint. It uses the suffix in the policy number for policy-version evidence and flags an upload on another endpoint or a newer observed version. The replay covers upload status through `UPLOADED`. Customer visibility and any recovery action require their own evidence.
+
+The production [Journey Mapper query](../domains/auto/vahan_mapping.sql) derives nodes and transitions from a seven-day observation window. Every mapped node shows its BigQuery table and status predicate as proof. Its verification cURL calls Auto Policy for the policy's current upload status. Replacing an unpublished version archives it from Journeybook while retaining its audit record. The replacement is a fresh draft for review. Live monitoring requires its runtime intake and node status adapters.
+
+### Auto Policy status and IIB rectification
+
+The operator confirmed Auto Policy's policy-event status read and Maverick's IIB upload as the
+verification and rectification routes for this case. In the [Auto evidence adapter](../domains/auto/README.md),
+a matching `UPLOADED` event with its authoritative occurrence time verifies
+`vahan.policy_update_confirmed`. A fresh, matching `FAILURE` at an upload node goes to the Supervisor
+for rectification review. The recheck uses the verification route after an approved recovery attempt.
 
 ### Confirmed decision — guardrail rubric policy v2 (8 December 2026)
 

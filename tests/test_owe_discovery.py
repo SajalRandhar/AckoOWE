@@ -10,6 +10,7 @@ import sys
 import time
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -24,6 +25,7 @@ from tests.demo_env import PORT, TMP  # noqa: E402
 from owe.discovery import atlas, guards, llm  # noqa: E402
 from owe.discovery.api import send_to_mapping  # noqa: E402
 from owe.discovery.casebook import Casebook  # noqa: E402
+from owe.discovery.config import Settings  # noqa: E402
 from owe.discovery.connectors.bigquery import _decode_row  # noqa: E402
 from owe.discovery.discovery import Runner  # noqa: E402
 from owe.engine import Engine  # noqa: E402
@@ -55,6 +57,21 @@ class Guards(unittest.TestCase):
             guards.table_ref('ds.t`; DROP TABLE x', 'p')
         fields = [{'name': 'latest', 'type': 'TIMESTAMP'}, {'name': 'n', 'type': 'INTEGER'}]
         self.assertEqual(_decode_row(fields, {'f': [{'v': '1796508298.378617'}, {'v': '7'}]}), {'latest': '2026-12-05 22:04:58', 'n': 7})
+
+
+class BigQueryConnection(unittest.TestCase):
+    def test_auto_mode_recovers_when_bigquery_credentials_become_available(self):
+        settings = Settings()
+        settings.mode_setting = 'auto'
+        with patch('owe.discovery.config.time.monotonic', return_value=100) as clock, \
+             patch('owe.discovery.config._bigquery_credentials_available', side_effect=[False, True]) as check:
+            self.assertTrue(settings.demo)
+            clock.return_value = 120
+            self.assertTrue(settings.demo)
+            self.assertEqual(check.call_count, 1)
+            clock.return_value = 130
+            self.assertFalse(settings.demo)
+            self.assertEqual(check.call_count, 2)
 
 
 class BriefSkill(unittest.TestCase):

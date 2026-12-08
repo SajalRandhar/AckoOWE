@@ -7,7 +7,7 @@ OWE_BIFROST_API_KEY, or paste it once in the console (Status → Connections), w
 from __future__ import annotations
 
 import os
-import subprocess
+import time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -68,11 +68,13 @@ def save_bifrost(key: str, email: str) -> None:
     os.chmod(EMAIL_FILE, 0o600)
 
 
-def _gcloud_ok() -> bool:
+def _bigquery_credentials_available() -> bool:
+    from .connectors.bigquery import _Token
+    from .guards import Denied
+
     try:
-        out = subprocess.run(["gcloud", "auth", "print-access-token"], capture_output=True, text=True, timeout=20)
-        return out.returncode == 0 and bool(out.stdout.strip())
-    except (FileNotFoundError, subprocess.TimeoutExpired):
+        return bool(_Token.get())
+    except Denied:
         return False
 
 
@@ -88,6 +90,8 @@ class Settings:
     bq_project = env("OWE_DISCOVERY_BQ_PROJECT", "storm-wall-185017")
     bq_billing_project = env("OWE_DISCOVERY_BQ_BILLING_PROJECT") or env("OWE_DISCOVERY_BQ_PROJECT", "storm-wall-185017")
     bq_location = env("OWE_DISCOVERY_BQ_LOCATION", "asia-south1")
+    vahan_upload_table = env("OWE_VAHAN_UPLOAD_TABLE")
+    vahan_status_host = env("OWE_VAHAN_STATUS_HOST")
     bq_max_bytes_per_query = int(env("OWE_DISCOVERY_MAX_BYTES", str(5 * 1024**3)))
     bq_max_bytes_per_case = int(env("OWE_DISCOVERY_MAX_BYTES_PER_CASE", str(40 * 1024**3)))
 
@@ -105,6 +109,7 @@ class Settings:
     # auto: live BigQuery when your gcloud login works, otherwise labelled demo fixtures
     mode_setting = env("OWE_DISCOVERY_MODE", "auto").lower()
     _demo: bool | None = None
+    _demo_retry_at = 0.0
 
     @property
     def demo(self) -> bool:
@@ -112,9 +117,10 @@ class Settings:
             return True
         if self.mode_setting == "live":
             return False
-        if Settings._demo is None:
-            Settings._demo = not _gcloud_ok()
-        return Settings._demo
+        if self._demo is None or (self._demo and time.monotonic() >= self._demo_retry_at):
+            self._demo = not _bigquery_credentials_available()
+            self._demo_retry_at = time.monotonic() + 30
+        return self._demo
 
 
 settings = Settings()

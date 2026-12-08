@@ -1,7 +1,7 @@
 # ACKO OWE Product Scope
 
 **Status:** Living planning document  
-**Updated:** 4 December 2026 (Asia/Kolkata)  
+**Updated:** 8 December 2026 (Asia/Kolkata)
 **Project stage:** Selected Ackathon 2026 proposal; implementation and production integrations have not been verified.  
 **Decision authority:** The project owner decides product scope. Assistant proposals are planning inputs until accepted.
 
@@ -53,6 +53,7 @@ Newer explicit project-owner decisions supersede older decisions. A scope choice
 | D23 | Require a separate approval for each node configuration and the whole journey; the journey cannot be approved until every required node is approved. | [USER DECISION, 7 Dec 2026] | Bind approvals to content versions and recheck them before publication. |
 | D24 | Auto-recommend Autonomous, Assisted or Restricted per node. Show a proposed p50-based time with units and a footnote, using a bounded two-day warehouse fallback when a longer query is too costly. | [USER DECISION, 7 Dec 2026] | Keep estimates labeled and separate alert thresholds from expected time; no documented customer SLA has been established. |
 | D25 | Give journeys unique names, durable versions and a shared database usable by agents for structured and unstructured artifacts. | [USER DECISION, 7 Dec 2026] | Use a common artifact store; local demo uses SQLite and production design targets PostgreSQL with JSONB and text search. |
+| D26 | Journey Mapper researches and drafts operational nodes only. | [USER DECISION, 8 Dec 2026] | Admit a state to the graph after binding proof and a passive status check. Keep unresolved steps visible as source gaps. |
 
 ## Product and architecture invariants
 
@@ -142,6 +143,7 @@ Work can begin with clearly labeled synthetic fixtures while these inputs are be
 
 | Date | Decision or change | Status | Basis |
 | --- | --- | --- | --- |
+| 8 Dec 2026 | Build journey graphs from operational states. Record unverified steps as source gaps. | [USER DECISION] | Current conversation. |
 | 7 Dec 2026 | Node save and approval, journey save and approval, and publication are distinct states; saved journeys appear in Journeybook. | [USER DECISION] | Current conversation. |
 | 7 Dec 2026 | Use one common versioned artifact store for agent outputs, including prose and JSON, with unique journey names. | [USER DECISION] | Current conversation. |
 | 4 Dec 2026 | Establish this repository as the project root and maintain a living scope document. | [USER DECISION] | Current conversation. |

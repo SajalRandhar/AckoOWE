@@ -3,6 +3,7 @@ import http.client
 import json
 import os
 import re
+import shlex
 from urllib.parse import urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from urllib.error import URLError
@@ -26,12 +27,16 @@ def case_ref(value):
 
 
 class NodeAPIs:
-    def __init__(self, policy, bindings):
+    def __init__(self, policy, bindings, *, only=None):
         self.bindings = {}
         self.http = build_opener(NoRedirect())
         keys = set(policy.probes.values()) | set(policy.closed_probes.values())
         if policy.start_node_api:
             keys.add(policy.start_node_api)
+        if only is not None:
+            if only not in keys:
+                raise ValueError(f"status binding is outside the approved policy: {only}")
+            keys = {only}
         for key in keys:
             binding = bindings.get(key)
             if not isinstance(binding, dict):
@@ -85,3 +90,27 @@ def observation(raw, node, ref, started, now, freshness):
     elif state not in {"pending", "not_applicable"} or raw.get("reached_at") is not None:
         raise ProbeError("ambiguous evidence")
     return {"state": state, "observed_at": stamp(checked), "reached_at": stamp(at) if at else None}
+
+
+def check_probe(policy, bindings, node, instance, clock):
+    """Check one approved Analyst status binding and return a reusable curl on success."""
+    key = {**policy.closed_probes, **policy.probes}.get(node)
+    if key is None:
+        raise ProbeError("choose a milestone with an approved case-status binding")
+    ref = case_ref(instance["case_ref"])
+    start = instant(instance["started_at"])
+    if start > clock():
+        raise ProbeError("case starts in the future")
+    probe = NodeAPIs(policy, bindings, only=key)
+    token_env = bindings[key].get("token_env")
+    if token_env and not re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*", token_env):
+        raise ProbeError("invalid credential environment variable name")
+    item = observation(probe(key, ref), node, ref, start, clock(), policy.freshness)
+    url, _ = probe.bindings[key]
+    parts = ['curl --fail --silent --show-error --retry 0 --max-time 5 --get',
+             "-H 'Accept: application/json'"]
+    if token_env:
+        parts.append('-H "Authorization: Bearer ${' + token_env + ':?Set approved token}"')
+    parts.extend(['--data-urlencode "case_ref=${OWE_CASE_REF:?Set approved case reference}"',
+                  shlex.quote(url)])
+    return {"node_id": node, "node_api": key, **item, "curl": " ".join(parts)}

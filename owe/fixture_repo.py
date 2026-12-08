@@ -617,7 +617,11 @@ def queue_upload(order):
 @subscribe('vahan.submit_requested')
 def submit_to_vahan(order):
     """Submit the policy record to the Vahan (Parivahan) endpoint."""
+    already_submitted = order.vahan_submitted
+    if already_submitted:
+        return
     emit('vahan.upload_submitted', order, attempt=1)
+    order.vahan_submitted = True
     publish('vahan.response_check', order)
 
 

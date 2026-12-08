@@ -12,7 +12,6 @@ from . import atlas, llm
 from .casebook import Casebook
 from .config import settings
 from .discovery import Runner
-from ..skills.journey_mapping import validity
 
 PACK = Path(__file__).resolve().parents[1] / "context" / "sources.json"
 BOOK: Casebook | None = None
@@ -73,18 +72,20 @@ def health() -> dict:
     from .connectors.bigquery import _Token
     from .connectors.code import Code
     from .connectors.events import Events
-    out = {"user": whoami(), "atlas": atlas.stats(), "llm": llm.health(), "demo": settings.demo,
-           "mode": "demo fixtures" if settings.demo else "live"}
-    if settings.demo:
+    demo = settings.demo
+    out = {"user": whoami(), "atlas": atlas.stats(), "llm": llm.health(), "demo": demo,
+           "mode": "demo fixtures" if demo else "live"}
+    if demo:
         out["bigquery"] = {"ok": True, "mode": "demo fixtures", "project": settings.bq_project,
-                           "note": "Run `gcloud auth login` and restart for live BigQuery (or set OWE_DISCOVERY_MODE=live)."}
+                           "note": ("BigQuery discovery is set to demo mode." if settings.mode_setting == "demo" else
+                                    "Sign in with `gcloud auth login`. Auto mode checks again on the next request after 30 seconds.")}
     else:
         try:
             _Token.get()
             out["bigquery"] = {"ok": True, "mode": "live", "project": settings.bq_project, "location": settings.bq_location}
         except Exception as exc:
             out["bigquery"] = {"ok": False, "error": str(exc)[:300]}
-    if settings.demo:
+    if demo:
         from .demo import DemoCode
         code = DemoCode().configured()
     else:
@@ -130,25 +131,21 @@ def send_to_mapping(case, engine) -> dict:
     """Hand the case to the Journey Mapping Agent through the unchanged HLD path (engine.discover)."""
     p = case.data.get("problem") or {}
     h = case.data.get("handoff") or {}
-    draft = engine.discover(p.get("statement") or p.get("title"), handoff=h)
-    bindings = h.get("states", {})
+    bindings = h.get("states") or {}
     with engine.lock:
-        matched = 0
-        for st in draft["states"]:
-            b = bindings.get(st["id"])
-            if b and b.get("sources"):
-                st["live_sources"] = b["sources"]
-                st["validity"] = validity.assess(st)  # case sources bound after the draft: recompute the verdict
-                matched += 1
+        draft = engine.discover(p.get("statement") or p.get("title"), handoff=h)
+        states = len(draft["states"])
+        matched = sum(bool(st.get("live_sources")) for st in draft["states"])
         draft["discovery"] = {"case": case.id, "title": p.get("title"), "decision": h.get("decision"),
-                              "states": len(bindings), "matched": matched,
+                              "states": len(bindings), "matched": matched, "mapped": states,
                               "proven": sum(1 for b in bindings.values() if b.get("status") == "proven")}
         engine.save()
-    case.data["modules"]["journey_mapping"] = {"status": "done", "decision": draft.get("decision"),
-                                               "note": f"draft with {len(draft['states'])} states; {matched} use this case's sources"}
-    case.emit("module", name="journey_mapping", status="done", decision=draft.get("decision"), matched=matched)
+    status = "done" if states else "needs_sources"
+    note = f"{states} operational states mapped." if states else "No operational states found in the available sources."
+    case.data["modules"]["journey_mapping"] = {"status": status, "decision": draft.get("decision"), "note": note}
+    case.emit("module", name="journey_mapping", status=status, matched=matched, mapped=states)
     case.save()
-    return {"ok": True, "decision": draft.get("decision"), "states": len(draft["states"]), "matched": matched}
+    return {"ok": True, "decision": draft.get("decision"), "states": states, "matched": matched}
 
 
 # ---------------------------------------------------------------------------------------------

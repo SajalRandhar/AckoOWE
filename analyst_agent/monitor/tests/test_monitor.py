@@ -1,7 +1,7 @@
 import copy
 from contextlib import redirect_stdout
 from io import StringIO
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import json
 from datetime import timedelta
 from pathlib import Path
@@ -11,7 +11,7 @@ import unittest
 from analyst_agent.monitor import store
 from analyst_agent.monitor.__main__ import assess, watch
 from analyst_agent.monitor.policy import BREACH, RISK, TRACK, Policy, instant, stamp
-from analyst_agent.monitor.probes import NodeAPIs
+from analyst_agent.monitor.probes import NodeAPIs, ProbeError, check_probe
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 
@@ -96,6 +96,29 @@ class MonitorTest(unittest.TestCase):
         self.stale = False
         resumed = self.assess_at(157)
         self.assertEqual(resumed["case_id"], first["case_id"])
+
+    def test_check_probe_makes_one_read_and_only_reports_correlated_evidence(self):
+        instance = dict(case_ref=self.ref, started_at=stamp(self.start))
+        binding = {"issue_status": {"url": "https://adapter.example.invalid/status",
+                                    "method": "GET", "side_effect_free_verified": True}}
+        now = self.start + timedelta(seconds=20)
+        response = dict(case_ref=self.ref, node_id="issued", observed_at=stamp(now),
+                        state="pending", reached_at=None)
+        opener = Mock()
+        opener.open.return_value.__enter__ = Mock(return_value=opener.open.return_value)
+        opener.open.return_value.__exit__ = Mock(return_value=False)
+        opener.open.return_value.read.return_value = json.dumps(response).encode()
+        with patch("analyst_agent.monitor.probes.build_opener", return_value=opener):
+            result = check_probe(self.policy, binding, "issued", instance, lambda: now)
+            opener.open.assert_called_once()
+            self.assertEqual(opener.open.call_args.args[0].get_method(), "GET")
+            self.assertIn("--retry 0", result["curl"])
+            self.assertNotIn(self.ref, result["curl"])
+            opener.reset_mock()
+            opener.open.return_value.read.return_value = json.dumps({**response, "node_id": "other"}).encode()
+            with self.assertRaises(ProbeError):
+                check_probe(self.policy, binding, "issued", instance, lambda: now)
+            opener.open.assert_called_once()
 
     def test_approval_pin_and_probe_boundary(self):
         other = copy.deepcopy(self.config)

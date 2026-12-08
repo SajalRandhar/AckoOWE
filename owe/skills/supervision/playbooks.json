@@ -1,5 +1,21 @@
 [
  {
+  "id": "retry_fixture_vahan_upload",
+  "state": "vahan.upload_prepared",
+  "expected_next": "vahan.upload_submitted",
+  "executor": "doer",
+  "title": "Re-drive fixture Vahan submission",
+  "topic": "vahan.submit_requested",
+  "fixture_only": true,
+  "max_attempts": 1,
+  "guards": [
+   "Analyst breached the mapped Vahan submission transition",
+   "The approved fixture permits the Doer to submit",
+   "The fixture checks for an existing submission before replay"
+  ],
+  "default_tier": "autonomous"
+ },
+ {
   "id": "republish_issuance_request",
   "state": "payment.captured",
   "executor": "doer",

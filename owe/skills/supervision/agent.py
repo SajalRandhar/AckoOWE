@@ -79,6 +79,16 @@ def run(ctx):
             continue
         st = states[r['state']]
         play = playbook_for(r['state'])
+        if play and play.get('fixture_only'):
+            policy = version.get('analyst_policy') or {}
+            guardrail = st.get('guardrail') or {}
+            approved = (policy.get('fixture_only') and st.get('recovery_automation') == 'ai_agent'
+                        and (st.get('recovery_curl') or {}).get('host_tier') == 'fixture'
+                        and guardrail.get('floor') == 'autonomous' and guardrail.get('topic') == play['topic'])
+            if not approved:
+                play = None
+            elif (r['id'], r['state'], play['expected_next']) not in ctx.input.get('analyst_breaches', ()):
+                continue
         prior = history[(r['id'], r['state'])]
         since = (problems.get(r.get('problem')) or {}).get('fix_deployed_t', -1)  # a released fix resets the budget
         doer_tries = sum(1 for a in prior if a['executor'] == 'doer' and a['status'] in ('failed', 'awaiting_proof')
@@ -93,7 +103,8 @@ def run(ctx):
             reason = 'Restricted tier: human only'
             play = {**next(p for p in PLAYBOOKS if p['id'] == 'escalated_recovery'), 'topic': play.get('topic'),
                     'title': play['title'] + ' (manual)', 'from': play['id']}
-        if play['executor'] == 'doer' and doer_tries >= settings['doer_max_attempts']:
+        attempt_limit = min(settings['doer_max_attempts'], play.get('max_attempts', settings['doer_max_attempts']))
+        if play['executor'] == 'doer' and doer_tries >= attempt_limit:
             reason = f'Doer failed {doer_tries}× — handing to a person'
             play = {**next(p for p in PLAYBOOKS if p['id'] == 'escalated_recovery'), 'topic': play.get('topic'),
                     'doer_retry_after_fix': play.get('doer_retry_after_fix', False), 'from': play['id']}

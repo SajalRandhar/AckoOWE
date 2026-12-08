@@ -1,13 +1,14 @@
 # Journey Mapping Agent
 
-Version 2.4.0 is the built-in, read-only agent for the active `owe/` demo. `SKILL.md` defines its reasoning
+Version 2.5.1 is the built-in, read-only agent for the active `owe/` demo. `SKILL.md` defines its reasoning
 rules, `manifest.yaml` its allowed tools and typed contracts, and `agent.py` its deterministic Git/event steps.
 The current source is a synthetic fixture repository and six-hour synthetic event sample; production BigQuery
 timings, deployed ACKO paths and customer SLAs are not claimed. The output is a draft with code, timing,
 ownership and lineage evidence. The engine owns node approvals and journey approval; the Publisher owns activation.
-Casebook handoffs bind their enumerated steps to pinned, code-scoped sources (`case.read` on case repositories,
-else `git.read` on the primary service); steps no reachable code proves stay explicit gaps and saving them creates
-distinct versioned Journeybook records in the shared SQLite artifact store.
+Casebook state IDs help identify a unique entry path in pinned sources (`case.read` on case repositories,
+or `git.read` on the primary service). The mapper traces the reachable code and drafts states with proof
+and state-specific passive status probes. It records unsupported steps and missing probe coverage in
+`source_gaps`. An unmatched or ambiguous path returns a source-gap result with zero nodes.
 
 ## Node validity policy v1
 
@@ -28,7 +29,15 @@ while any state is not operational. The rule is versioned (`NODE_VALIDITY_POLICY
   event tables (`fixture.acko_rto_vahan.*`). It stands in for the real RTO integration and never claims live
   ACKO or Parivahan access.
 
-Run `python3 -m unittest tests.test_owe_platform tests.test_journey_approval tests.test_node_validity -v`
+Run `PYTHONPATH=tests python3 -m unittest tests.test_owe_platform tests.test_journey_approval tests.test_node_validity -v`
 from the repository root (the full suite is `python3 -m unittest discover -s tests -t tests`).
 Missing code or unsafe identity/source evidence must produce a gap rather than a confident customer outcome.
 The skill runtime enforces registered tool grants; instructions alone never grant an operation.
+
+
+Studio shows parameter sources for candidate bindings and withholds runnable commands until runtime
+verification. The mapper records required path and body fields from the pinned handler. Case fields
+come from the authorized case record, fixed recovery inputs come from the mapped action, and credentials
+come from the operator's environment. Use the [Analyst status check](../../../analyst_agent/monitor/README.md#qualify-one-status-binding)
+to validate an approved passive adapter with one request. Recovery qualification requires an approved
+dry-run route or an authorized test case through the Supervisor.

@@ -21,6 +21,7 @@ from datetime import datetime, timezone
 import threading
 import time
 from collections import Counter, defaultdict
+from copy import deepcopy
 from dataclasses import asdict
 from pathlib import Path
 
@@ -122,6 +123,12 @@ class Engine:
         self.settings = {**json.loads(json.dumps(DEFAULT_SETTINGS)), **d['settings']}
         self.ledger = Ledger(d['ledger'])
         self.journey, self.runs, self.problems = d['journey'], d['runs'], d['problems']
+        draft_id = (self.journey.get('draft') or {}).get('journeybook_id')
+        saved = self.artifacts.get(draft_id) if re.fullmatch(r'A-\d+', draft_id or '') else None
+        if saved and saved['status'] == 'archived':
+            replacement = next((item for item in reversed(self.journeybook)
+                                if item['identity'] == saved['identity']), None)
+            self.journey['draft'] = replacement['snapshot'] if replacement else None
         if not self.artifacts.list('journey'):
             old_ids = {}
             for old in d.get('journeybook', []):
@@ -141,6 +148,40 @@ class Engine:
         self.world.load(d['world'])
         byid = {ev.id: ev for ev in self.world.events}
         self.pending = [(t, byid[i]) for t, i in self._pending_ids if i in byid]
+        self._migrate_vahan_verification()
+
+    def _migrate_vahan_verification(self):
+        """Replace legacy warehouse cURLs while keeping the observed draft evidence."""
+        from domains.auto.vahan import verification_curl
+        from domains.auto.vahan_mapping import STATES
+        from owe.discovery.config import settings
+
+        current = self.journey.get('draft') or {}
+        if (current.get('status') == 'published' or not settings.vahan_upload_table or not settings.vahan_status_host
+                or (current.get('warehouse_evidence') or {}).get('table') != settings.vahan_upload_table):
+            return
+        statuses = {node_id: status for status, (node_id, _, _) in STATES.items()}
+        draft = deepcopy(current)
+        changed = False
+        for node in draft['states']:
+            status = statuses.get(node['id'])
+            if not status or (node.get('verification_curl') or {}).get('host') != 'bigquery.googleapis.com':
+                continue
+            node.update(verification_curl=verification_curl(status, settings.vahan_status_host),
+                        approval=None, review_checks={})
+            node['validity'] = validity.assess(node)
+            node['saved_digest'] = None
+            node['draft_status'] = 'unsaved'
+            changed = True
+        if not changed:
+            return
+        draft['journey_approval'] = None
+        previous_id = current.get('journeybook_id')
+        if previous_id:
+            self._save_journey_replacement(draft, previous_id, 'using the Auto Policy status cURL')
+        else:
+            self.journey['draft'] = draft
+            self.save()
 
     def _migrate_guardrails(self):
         """Drafts saved before the guardrail rubric existed get a floor; a looser tier is raised to it."""
@@ -223,6 +264,8 @@ class Engine:
                         '(e.g. acko-rto-vahan, the synthetic RTO Vahan fixture).')
         T.register('deployments.read', lambda: self.hosts.view(),
                     doc='Service host registry mined from infrastructure manifests, all branches. Read-only.')
+        T.register('warehouse.vahan_mapping', self._read_vahan_mapping,
+                   doc='Read aggregate Vahan transitions from the registered production BigQuery source.')
         T.register('git.worktree', self._tool_worktree, True, 'Create an isolated branch worktree for a fix.')
         T.register('files.write', self._tool_write, True, 'Write a file inside an OWE worktree only.')
         T.register('tests.run', self._tool_tests, doc="Run the repository's unit tests in a worktree.")
@@ -323,13 +366,68 @@ class Engine:
         aid = self.journey.get('active')
         return next((v for v in self.journey['versions'] if v['id'] == aid), None)
 
+    @staticmethod
+    def _read_vahan_mapping(intent):
+        from domains.auto.vahan import verification_curl
+        from domains.auto.vahan_mapping import LOCATION, MAPPING_SQL, draft_from_observations, render_warehouse_sql
+        from owe.discovery.config import settings
+        from owe.discovery.connectors.bigquery import Warehouse
+        from owe.discovery.guards import Denied
+
+        if settings.demo or settings.bq_location != LOCATION:
+            raise ValueError(f'Live BigQuery discovery in {LOCATION} is required for the Vahan map.')
+        query = render_warehouse_sql(MAPPING_SQL, settings.vahan_upload_table)
+        verification_curl('UPLOADED', settings.vahan_status_host)
+        try:
+            data = Warehouse()._run('vahan_mapping', query, scans_data=True)
+        except Denied as exc:
+            raise ValueError(f'Vahan BigQuery evidence is unavailable: {exc}') from None
+        return draft_from_observations(data.rows, job_id=data.job_id, billing_project=settings.bq_billing_project,
+                                       table=settings.vahan_upload_table, status_host=settings.vahan_status_host,
+                                       intent=intent)
+
+    def rebuild_vahan(self, artifact_id):
+        with self.lock:
+            current = self.journey['draft']
+            saved = self.artifacts.get(artifact_id)
+            if (not saved or saved['kind'] != 'journey' or saved['name'] != 'RTO: Vahan Upload'
+                    or saved['status'] not in ('saved_draft', 'approved') or not current
+                    or current.get('journeybook_id') != artifact_id
+                    or current.get('saved_digest') != journey_digest(current)):
+                return dict(ok=False, errors=['Open the current saved, unpublished RTO: Vahan Upload version before replacing it.'])
+            intent = 'Track recorded Vahan upload outcomes for an exact policy version and upload endpoint.'
+            draft, ctx = self.run_skill('journey-mapping', intent=intent, warehouse_journey='vahan')
+            if not draft['states']:
+                return dict(ok=False, errors=draft['source_gaps'])
+            draft.update(journey_id=saved['identity'], journey_name=saved['name'], status='saved_draft',
+                         journey_approval=None, edits=[], decision=ctx.decisions[-1]['id'],
+                         mapping_skill_version=ctx.skill.version)
+            record = self._save_journey_replacement(draft, artifact_id, 'using production BigQuery')
+            return dict(ok=True, id=record['id'], version=record['version'], nodes=record['nodes'],
+                        evidence=draft['warehouse_evidence'])
+
+    def _save_journey_replacement(self, draft, previous_id, reason):
+        draft['status'] = 'saved_draft'
+        for node in draft['states']:
+            node.update(journey_id=draft['journey_id'], draft_status='saved')
+            node['saved_digest'] = node_digest(node, draft['sha'])
+        draft['saved_digest'] = journey_digest(draft)
+        record = self.artifacts.create_version(kind='journey', identity=draft['journey_id'], name=draft['journey_name'],
+            status=draft['status'], digest=draft['saved_digest'], payload=draft, at=self.now, replace=previous_id)
+        self.journey['draft'] = record['snapshot']
+        self.log('mapping', f'Replaced {previous_id} with {record["id"]} {reason}.', draft['decision'])
+        self.save()
+        return record
+
     def discover(self, intent=None, handoff=None):
         with self.lock:
+            lob = (((handoff or {}).get('problem') or {}).get('lob') or '').strip().lower()
+            # The local source repositories model auto journeys only.
+            case_in_scope = lob in {'', 'unknown', 'auto'}
             out, ctx = self.run_skill('journey-mapping', intent=intent or self.journey['intent'],
                                       sha=self.runtime.sha, handoff=handoff,
-                                      service=Path(self.repo).name,
-                                      case_services=sorted(getattr(self, 'case_repos', {}) or {})
-                                      if handoff else None)
+                                      service=Path(self.repo).name, case_primary=case_in_scope,
+                                      case_services=sorted(self.case_repos) if handoff and case_in_scope else [])
             if handoff:
                 prob = handoff.get('problem') or {}
                 raw = str(prob.get('journey') or '')
@@ -349,10 +447,11 @@ class Engine:
                 node['journey_id'] = out['journey_id']
             src, sctx = self.run_skill('source-discovery', states=[s['id'] for s in out['states']],
                                        sha=out['sha'])
-            out['bindings'], out['source_gaps'] = src['bindings'], src['gaps']
+            out['bindings'], out['warehouse_source_gaps'] = src['bindings'], src['gaps']
             for st in out['states']:
                 st['production_sources'] = src['bindings'].get(st['id'], [])
             out['decision'] = ctx.decisions[-1]['id']
+            out['mapping_skill_version'] = ctx.skill.version
             out['status'] = 'draft'
             out['edits'] = []
             out['journey_approval'] = None
@@ -411,7 +510,8 @@ class Engine:
                             st['breach_threshold_min'] = measured
                             from owe.skills.journey_mapping.agent import display_duration
                             st['sla_value'], st['sla_unit'] = display_duration(measured)
-                            st['sla_basis'] = f'observed {v} in the synthetic sample'
+                            st['sla_basis'] = (f'Observed {v} between BigQuery status records' if draft.get('warehouse_evidence')
+                                               else f'observed {v} in the synthetic sample')
                     continue
                 if k == 'escalation_node':
                     v = bool(v)
@@ -553,7 +653,7 @@ class Engine:
             self.save()
             return dict(ok=True, id=record['id'], status=record['status'])
 
-    REVIEW_CHECKS = (('evidence', 'Code path and production proof checked'),
+    REVIEW_CHECKS = (('evidence', 'Source and status proof checked'),
                      ('timing', 'Clock start, stop condition and target are right'),
                      ('recovery', 'Owner and recovery tier confirmed'))
 
@@ -582,8 +682,7 @@ class Engine:
                 st['saved_digest'] = node_digest(st, draft['sha'])   # approving saves the reviewed configuration
                 st['draft_status'] = 'saved'
             errors = [e for e in validate_journey({**draft, 'states': [st], 'edges': []})
-                      if 'start state' not in e and 'success state' not in e and
-                      'verified deployed Git and runtime binding' not in e]
+                      if 'start state' not in e and 'success state' not in e]
             if errors:
                 return dict(ok=False, errors=errors)
             who = who or self.settings['journey_manager']
@@ -605,22 +704,26 @@ class Engine:
             self.save()
             return dict(ok=True, approval=st['approval'])
 
+    def approval_failure(self, draft):
+        if not draft or draft['status'] == 'published':
+            return dict(ok=False, errors=['An editable journey draft is required.'])
+        if draft.get('monitor_needs_review'):
+            return dict(ok=False, errors=['Review and save the customized Analyst settings after editing the mapped nodes.'])
+        pending = unapproved_nodes(draft)
+        if pending:
+            return dict(ok=False, errors=[f'Approve every node configuration first: {", ".join(pending)}'], pending_nodes=pending)
+        if draft.get('saved_digest') != journey_digest(draft) or not draft.get('journeybook_id'):
+            return dict(ok=False, errors=['Save the current journey draft to Journeybook before approving it.'])
+        errors = validate_journey(draft)
+        return dict(ok=False, errors=errors) if errors else None
+
     def approve(self, who=None, note=''):
         with self.lock:
             who = who or self.settings['journey_manager']
             draft = self.journey['draft']
-            if not draft or draft['status'] == 'published':
-                return dict(ok=False, errors=['An editable journey draft is required.'])
-            if draft.get('monitor_needs_review'):
-                return dict(ok=False, errors=['Review and save the customized Analyst settings after editing the mapped nodes.'])
-            pending = unapproved_nodes(draft)
-            if pending:
-                return dict(ok=False, errors=[f'Approve every node configuration first: {", ".join(pending)}'], pending_nodes=pending)
-            if draft.get('saved_digest') != journey_digest(draft) or not draft.get('journeybook_id'):
-                return dict(ok=False, errors=['Save the current journey draft to Journeybook before approving it.'])
-            errors = validate_journey(draft)
-            if errors:
-                return dict(ok=False, errors=errors)
+            failure = self.approval_failure(draft)
+            if failure:
+                return failure
             hash_ = journey_digest(draft)
             if (draft.get('journey_approval') or {}).get('digest') == hash_:
                 return dict(ok=True, approval=draft['journey_approval'], already_approved=True)
@@ -829,9 +932,11 @@ class Engine:
         return out
 
     def supervise(self):
-        if not self.active_version():
+        version = self.active_version()
+        if not version:
             return
-        out, ctx = self.run_skill('supervision')
+        analyst_breaches = fixture_monitor.breached_transitions(self, version)
+        out, ctx = self.run_skill('supervision', analyst_breaches=analyst_breaches)
         for a in out['create']:
             self.assignments[a['id']] = a
             self.runs[a['run']]['assignment'] = a['id']
@@ -869,6 +974,9 @@ class Engine:
     def _verify_assignment(self, run, ev):
         a = self.assignments.get(run['assignment'])
         if not a or a['status'] in ('verified', 'cancelled'):
+            return
+        expected = a['playbook'].get('expected_next')
+        if expected and (ev.name != expected or a['status'] != 'awaiting_proof' or ev.t < a['acted_t']):
             return
         a.update(status='verified', verified_t=ev.t, proof=dict(event=ev.id, state=ev.name, source=ev.source,
                                                               table=ev.table, t=ev.t))

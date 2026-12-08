@@ -2,8 +2,9 @@
 
 The owner-confirmed rule: a journey node is operational only with a bound proof
 signal and a composed verification curl — "practical, not just human-sensible".
-Unbound steps stay visible as explicit gaps, but the approval gate refuses them.
+The mapper records unverified steps as source gaps outside the graph.
 """
+import shlex
 import shutil
 import tempfile
 import unittest
@@ -13,6 +14,7 @@ import demo_env  # hermetic env; must precede any owe import
 
 from owe.engine import Engine
 from owe.skills.journey_mapping import curls, validity
+from owe.skills.journey_mapping.agent import draft_journey
 from owe.skills.journey_mapping.properties import backfill_node
 from owe.skills.publisher.agent import validate as validate_journey
 
@@ -103,8 +105,12 @@ class NodeValidity(unittest.TestCase):
         mid = self.ids['vahan.upload_submitted']
         rc = mid['recovery_curl']
         self.assertEqual(rc['method'], 'POST')
-        self.assertTrue(rc['value'].endswith('/redrive'))
-        self.assertIn('topic', rc['value'], 'the re-drive names the internal command it re-sends')
+        self.assertTrue(shlex.split(rc['value'])[-1].endswith('/redrive'))
+        self.assertIn('"step":', rc['value'], 'the fixture expects step in the request body')
+        fields = {p['name']: p for p in rc['parameters']}
+        self.assertEqual(fields['step']['value'], rc['topic'])
+        self.assertEqual(fields['order_id']['location'], 'path')
+        self.assertFalse(rc['runtime_verified'])
         self.assertEqual(rc['tier'], 'candidate')
         self.assertIn('/vahan/auth/token', rc['note'],
                       'the recovery curl names the API that issues its bearer token')
@@ -113,35 +119,68 @@ class NodeValidity(unittest.TestCase):
                          'a terminal has no recovery action: documented, never guessed')
         self.assertTrue(term['validity']['valid'], 'validity needs the verification curl, not a recovery action')
 
-    def test_5_the_gate_refuses_gap_nodes_and_keeps_bound_nodes_approvable(self):
-        mixed = {'case': 'c-mixed', 'problem': {'journey': 'Made up journey (auto): a → b', 'title': 'Made up'},
-                 'states': {'madeup.step': {'status': 'gap', 'sources': [],
-                                            'gap': {'missing': 'No such step exists in any source.'}},
-                            'vahan.upload_submitted': {'status': 'gap', 'sources': []}}}
-        draft = self.e.discover('A made-up journey', handoff=mixed)
-        states = {s['id']: s for s in draft['states']}
-        self.assertFalse(states['madeup.step']['validity']['valid'])
-        self.assertIn('No such step exists in any source.',
-                      states['madeup.step']['validity']['definition'], 'the case gap note survives verbatim')
-        # saving a gap node stays allowed: the configuration is staged, approval is the gate
-        self.assertTrue(self.e.save_node('madeup.step')['ok'])
-        out = self.e.approve_node('madeup.step', checks=dict(evidence=1, timing=1, recovery=1))
-        self.assertFalse(out['ok'])
-        self.assertTrue(out['errors'][0].startswith('Gap —'), out['errors'][0])
-        # the bound node in the same draft is operational and approves
-        self.assertTrue(self.e.approve_node('vahan.upload_submitted', checks=dict(evidence=1, timing=1, recovery=1))['ok'])
-        # the publisher refuses the journey while a non-operational node exists
-        errors = validate_journey(draft)
-        self.assertTrue(any('not an operational node' in x for x in errors), errors)
+    def test_5_case_hints_anchor_research_but_only_operational_states_enter_the_graph(self):
+        hints = ['customer.action_started', 'policy.change_effective', 'vahan.upload_eligible',
+                 'vahan.upload_submitted', 'vahan.upload_acknowledged', 'vahan.policy_update_confirmed',
+                 'customer.status_informed', 'support.contact_created', 'recovery.confirmed']
+        handoff = {**VAHAN_HANDOFF, 'states': {
+            sid: {'status': 'gap', 'sources': [], 'gap': {'missing': 'Source evidence pending.'}}
+            for sid in hints}}
+        draft = self.e.discover('Vahan case with process labels', handoff=handoff)
+        self.assertEqual({s['id'] for s in draft['states']}, set(VAHAN_STATES))
+        self.assertTrue(all(s['validity']['valid'] for s in draft['states']))
+        self.assertEqual(len(draft['source_gaps']), 5)
+        self.assertTrue(all(e['evidence'] for e in draft['edges']))
+        self.assertFalse(draft['publishable'])
 
-    def test_6_unbound_case_drafts_stay_explicit_gaps(self):
+    def test_6_unbound_cases_need_sources(self):
         lost = {'case': 'c-lost', 'problem': {'journey': 'Unknown journey (auto): a → b'},
                 'states': {'nothing.known': {'status': 'gap', 'sources': []},
                            'also.unknown': {'status': 'gap', 'sources': []}}}
         draft = self.e.discover('Unknown journey', handoff=lost)
-        self.assertTrue(all(not s['validity']['valid'] for s in draft['states']))
+        self.assertEqual(draft['states'], [])
+        self.assertEqual(draft['edges'], [])
+        self.assertTrue(any('nothing.known' in gap for gap in draft['source_gaps']))
+        self.assertTrue(self.e.save_journey()['ok'])
+        self.assertFalse(self.e.approve()['ok'])
         self.assertFalse(draft['publishable'])
         self.assertNotIn('case_binding', draft)
+
+    def test_casebook_configuration_can_be_approved_before_runtime_activation(self):
+        with tempfile.TemporaryDirectory() as path:
+            engine = Engine(Path(path), fresh=True)
+            draft = engine.discover('Vahan configuration review', handoff=VAHAN_HANDOFF)
+            self.assertFalse(draft['publishable'])
+            for node in draft['states']:
+                result = engine.approve_node(node['id'], checks=dict(evidence=True, timing=True, recovery=True))
+                self.assertTrue(result['ok'], result)
+            saved = engine.save_journey()
+            self.assertTrue(saved['ok'], saved)
+            result = engine.approve()
+            self.assertTrue(result['ok'], result)
+            self.assertEqual(engine.journeybook[0]['status'], 'approved')
+            result = engine.publish()
+            self.assertFalse(result['ok'], result)
+            self.assertIn('runtime sources', ' '.join(result['errors']))
+            self.assertIsNone(engine.active_version())
+            self.assertEqual(engine.journeybook[0]['status'], 'approved')
+
+    def test_6b_passive_probe_must_cover_the_state_and_edges_cannot_skip_it(self):
+        sha = self.read_case('rev-parse', 'HEAD').strip()
+
+        def read_with_missing_status_binding(*args):
+            result = self.read_case(*args)
+            if args == ('show', f'{sha}:service/status_api.py'):
+                return '\n'.join(line for line in result.splitlines() if "'vahan.upload_prepared':" not in line)
+            return result
+
+        draft = draft_journey(read_with_missing_status_binding, sha, [], 0, 'Vahan',
+                              hosts=self.e.hosts.view(), service='acko-rto-vahan')
+        self.assertEqual({s['id'] for s in draft['states']}, set(VAHAN_STATES) - {'vahan.upload_prepared'})
+        self.assertTrue(any('vahan.upload_prepared' in gap for gap in draft['source_gaps']))
+        self.assertFalse(any('vahan.upload_prepared' in e['id'] for e in draft['edges']))
+        self.assertNotIn('policy.details_ready→vahan.upload_submitted', {e['id'] for e in draft['edges']})
+        self.assertFalse(draft['publishable'])
 
     def test_7_migration_backfills_validity_and_resets_approvals(self):
         old = dict(id='legacy.step', label='Legacy', kind='step', emitters=[], sla_min=30,

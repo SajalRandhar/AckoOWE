@@ -16,7 +16,7 @@ outputs:
   - decision record
 abstains_when:
   - No approval record is attached
-  - Validation fails (no start or success state, unreachable states, missing owner or SLA)
+  - Configuration validation fails or the draft's runtime sources are unverified for activation
 guardrails:
   - Versions are immutable; a change creates a new version.
   - Activation requires an approval decision id from a named human.
@@ -26,6 +26,8 @@ guardrails:
 
 Compiles the approved graph and activates it. The state machine replays existing source events
 against the new version so customers already stuck are surfaced immediately.
+Journey approval reviews the saved configuration and can be recorded before the runtime sources
+are ready. The Publisher checks runtime readiness before activating the version for monitoring.
 
 ## Validation rules
 

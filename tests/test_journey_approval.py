@@ -75,16 +75,18 @@ class JourneyApprovalTests(unittest.TestCase):
         self.assertEqual(restarted.journeybook[0]['version'], 1)
 
     def test_casebook_handoffs_save_distinct_candidate_journeys(self):
-        def handoff(name):
-            return {'case': name, 'problem': {'journey': name}, 'states': {
-                'quote.started': {'status': 'gap', 'sources': []},
+        def handoff(name, lob):
+            return {'case': name, 'problem': {'journey': name, 'lob': lob}, 'states': {
+                'payment.initiated': {'status': 'gap', 'sources': []},
                 'policy.issued': {'status': 'partial', 'sources': [{'kind': 'table', 'ref': 'candidate'}]},
             }}
-        first = self.engine.discover('Map health issuance', handoff=handoff('Health retail issuance'))
+        first = self.engine.discover('Map health issuance', handoff=handoff('Health retail issuance', 'health'))
         self.assertFalse(first['publishable'])
-        self.assertEqual([s['id'] for s in first['states']], ['quote.started', 'policy.issued'])
+        self.assertEqual(first['states'], [])
+        self.assertTrue(any('policy.issued' in gap for gap in first['source_gaps']))
         a = self.engine.save_journey()
-        second = self.engine.discover('Map travel issuance', handoff=handoff('Travel retail issuance'))
+        second = self.engine.discover('Map travel issuance', handoff=handoff('Travel retail issuance', 'travel'))
+        self.assertEqual(second['states'], [])
         b = self.engine.save_journey()
         self.assertNotEqual(a['id'], b['id'])
         self.assertNotEqual(first['journey_id'], second['journey_id'])

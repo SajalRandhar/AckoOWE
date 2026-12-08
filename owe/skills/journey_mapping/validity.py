@@ -8,11 +8,9 @@ Policy v1 (confirmed by the project owner, 2026-12-08): a journey node is
   2. a composed verification curl: a passive status probe at a pinned commit,
      on a host the registry actually knows.
 
-A node without both is an explicit gap. It stays visible in the map and carries
-the case investigation's gap note, but the platform refuses to approve it: an
-approved node is a promise that support can *see* a customer's status at that
-step and act on it. "Human-sensible" is not enough — a node must be
-machine-checkable, or it is not a valid node.
+A candidate without both is recorded as a source gap outside the journey graph.
+The platform also refuses to approve such nodes in older drafts. Operational
+nodes must be machine-checkable so support can see a customer's status.
 
 This module computes; it never grants. The engine's node-approval gate and the
 Publisher's validation enforce the policy in code, not in prompts.
@@ -45,6 +43,10 @@ def _definition(node: dict, proof: list[dict], verification: dict, missing: list
     """One sentence an operator can act on: proven by X, verify via Y — or what is missing."""
     if proof and verification.get('value'):
         src = node.get('source') or {}
+        tables = node.get('production_sources') or []
+        if not node.get('emitters') and tables:
+            binding = tables[0]
+            return f"{binding['proof']} in {binding['table']}. Use the verification cURL to check the current status."
         r = (node.get('emitters') or [{}])[0]
         where = (f", recorded in {src.get('name')}" + (f" ({src.get('table')})" if src.get('table') else '')
                  if src.get('name') and src.get('name') != 'Unbound' else '')

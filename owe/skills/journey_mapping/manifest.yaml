@@ -1,5 +1,5 @@
 id: journey-mapping
-version: 2.4.0
+version: 2.6.0
 owner: OWE Engineering
 mode: read-only-agent
 entrypoint: owe.skills.journey_mapping.agent:run
@@ -12,7 +12,8 @@ allowed_tools:
   - ops.read
   - case.read
   - deployments.read
+  - warehouse.vahan_mapping
 timeout_seconds: 30
-abstention: return a partial draft or needs_sources with exact source gaps; never infer authorization
-approval_gate: node configuration approvals, then journey approval, then explicit publish; validity policy v1 — a node with no bound proof signal and no verification curl cannot be approved
-source_versions: pinned_git_sha_and_event_sample_window
+abstention: return only operational states and evidenced edges, or no states with exact source gaps when the binding cannot be established
+approval_gate: node configuration approvals, then journey approval, then explicit publish; validity policy v1 — every node needs a bound proof signal and a state-specific verification curl
+source_versions: pinned_git_sha_and_event_sample_window_or_warehouse_query_hash_and_job_id

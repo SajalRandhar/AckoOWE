@@ -36,6 +36,26 @@ Supply S1 instances as an array of `case_ref` (a stable salted pseudonym for thi
 
 Provide one binding per Node API in the approved export. The adapter receives `?case_ref=...` and returns `case_ref`, `node_id`, `observed_at`, `state` (`pending`, `reached`, or `not_applicable`), and the original `reached_at` for a reached milestone. The adapter owns the source-specific lookup and branch logic. Register only status reads whose side effects have been checked. HTTPS redirects are disabled. The optional bearer token comes from the named environment variable.
 
+### Qualify one status binding
+
+Run one check against an approved live binding and an authorized test case:
+
+```sh
+python3 -m analyst_agent.monitor check-probe --config "$approved_export" \
+  --bindings "$status_bindings" --node "$node_id" --case "$test_case_json"
+```
+
+The test case file contains one intake record with `case_ref` and `started_at`. The command uses one
+GET with a five-second timeout and no retries. It checks the response identity, node, timestamps, and
+state before printing a cURL template. A `pending` response can establish that the adapter works.
+Use an authorized case with a known milestone to check that it can return the original `reached_at`.
+The approved policy supplies the node and binding ID. The intake record supplies the pseudonym and start
+time. The operator binding supplies the URL and credential environment variable. The adapter resolves
+the pseudonym server-side to source-specific IDs and returns only the minimal status evidence.
+
+Recovery actions are passed to the Supervisor separately. A successful submit or retry response means
+the request was accepted. Verify the resulting milestone through its status adapter.
+
 ### Discover cases through the Mapper start-node API
 
 For API-driven intake the approved Mapper export supplies `start_node_api` (for example `"start_node_api": "list_initiations"`). Bind this identifier to a verified read-only HTTPS GET using the same binding format as the state probes. The adapter must list eligible S1 instances for the requested `journey_name`, `version` and `node_id`. The first request omits the cursor. Subsequent requests include the last processed cursor.

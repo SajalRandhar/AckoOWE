@@ -8,9 +8,8 @@ from owe.journey_approval import journey_digest, unapproved_nodes
 
 
 def validate(draft) -> list[str]:
+    """Validate the journey configuration independently of runtime readiness."""
     errors = []
-    if draft.get('publishable') is False:
-        errors.append('Candidate journey lacks a verified deployed Git and runtime binding.')
     for s in draft['states']:
         v = s.get('validity') or {}
         if not v.get('valid'):
@@ -59,6 +58,19 @@ def validate(draft) -> list[str]:
     return errors
 
 
+def activation_errors(draft) -> list[str]:
+    """Report source readiness issues that prevent publishing into monitoring."""
+    if draft.get('publishable') is False:
+        if draft.get('warehouse_evidence'):
+            return ['BigQuery evidence is bound to this map. Configure production Analyst intake and status checks before starting monitoring.']
+        if draft.get('case_binding') and any((s.get('verification_curl') or {}).get('host_tier') == 'fixture'
+                                              for s in draft['states']):
+            return ['This draft still uses simulator evidence. Bind current production runtime sources to its nodes '
+                    'before starting production monitoring. BigQuery can supply that evidence.']
+        return ['Publishing starts monitoring. Verify the journey’s runtime sources and connections for the target environment first.']
+    return []
+
+
 def run(ctx):
     draft, approval = ctx.input['draft'], ctx.input.get('approval')
     journey = ctx.tool('journey.read')
@@ -70,6 +82,7 @@ def run(ctx):
     if not receipt or receipt.get('digest') != journey_digest(draft) or receipt.get('id') != (approval or {}).get('id'):
         errors.append('Journey approval does not match the current draft.')
     errors += validate(draft)
+    errors += activation_errors(draft)
     if errors:
         ctx.decide(kind='publish', title='Publish blocked', summary=f'{len(errors)} validation issue(s).',
                    subject=dict(type='journey', id=journey['id']), reasoning=errors, evidence=[],

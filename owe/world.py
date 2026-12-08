@@ -80,6 +80,7 @@ class Order:
     app_version: str
     created_t: float
     ticket: dict | None = None
+    vahan_submitted: bool = False
 
     def view(self):
         return asdict(self)
@@ -295,7 +296,7 @@ class World:
     def advance(self, minutes: float):
         end = self.t + minutes
         while True:
-            next_arrival = self.t + self.rng.expovariate(self.rate)
+            next_arrival = self.t + self.rng.expovariate(self.rate) if self.rate else float('inf')
             next_due = self.queue[0][0] if self.queue else float('inf')
             if min(next_arrival, next_due) > end:
                 break

@@ -1,11 +1,16 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
-  "required": ["intent", "sha"],
+  "required": ["intent"],
+  "oneOf": [{"required": ["sha"]}, {"required": ["warehouse_journey"]}],
   "properties": {
     "intent": {"type": "string", "minLength": 1},
     "sha": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
-    "handoff": {"type": ["object", "null"]}
+    "warehouse_journey": {"const": "vahan"},
+    "handoff": {"type": ["object", "null"]},
+    "service": {"type": "string"},
+    "case_primary": {"type": "boolean"},
+    "case_services": {"type": "array", "items": {"type": "string"}}
   },
   "additionalProperties": false
 }

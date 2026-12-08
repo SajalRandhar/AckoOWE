@@ -1,6 +1,6 @@
 ---
 name: supervision
-version: 1.1.0
+version: 1.1.1
 title: Supervision Agent
 role: agent
 hld_box: Supervision Agent
@@ -37,8 +37,9 @@ guardrails:
 2. Pick the playbook for the stuck state from [`playbooks.json`](playbooks.json).
 3. Apply the **guardrail tier locked in the published journey version** (approved by the Journey Manager):
    `autonomous` → Doer queue · `assisted` → Doer drafts, waits for human sign-off · `restricted` → human owner.
-4. If the Doer already failed `doer_max_attempts` times for this run and state → `escalated_recovery` playbook to the state owner.
-5. Human assignee = first person in the team's ladder (`settings.people`). Recovery SLA from settings.
+4. A fixture-only playbook requires a matching breached transition from the published Analyst monitor, a fixture recovery binding, and the reviewed agent recovery setting.
+5. If the Doer reaches the smaller of the playbook cap and `doer_max_attempts`, route the run to the state owner.
+6. Human assignee = first person in the team's ladder (`settings.people`). Recovery SLA from settings.
 
 ## Escalation
 

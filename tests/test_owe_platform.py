@@ -262,7 +262,9 @@ class NodeProperties(unittest.TestCase):
             self.assertEqual(vc['path'], '/motor/orders/{order_id}/status', s['id'])
             self.assertEqual(vc['host'], ev['verification_host'], s['id'])
             self.assertEqual(vc['tier'], ev['fixture_tier'], s['id'])  # fixture hosts never claim code-verified
-            self.assertIn('$OWE_TOKEN', vc['value'])
+            self.assertIn('${OWE_TOKEN:', vc['value'])
+            self.assertIn('--retry 0', vc['value'])
+            self.assertFalse(vc['runtime_verified'])
             self.assertTrue(vc['route_evidence'].endswith(f'@{sha7}'), vc['route_evidence'])
             self.assertIn('status_api.py', vc['route_evidence'])
             self.assertTrue(vc['host_alternates'], 'other environments are recorded as alternates')

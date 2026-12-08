@@ -36,6 +36,7 @@ class QueryResult:
     estimated_bytes: int | None = None
     source: str = "bigquery"
     notes: list[str] = field(default_factory=list)
+    job_id: str | None = None
 
 
 class _Token:
@@ -118,7 +119,7 @@ class RestBackend:
         fields = res.get("schema", {}).get("fields", [])
         rows = [_decode_row(fields, r) for r in res.get("rows", [])]
         return {"rows": rows, "bytes_processed": int(res.get("totalBytesProcessed", 0)),
-                "bytes_billed": int(res.get("totalBytesBilled", 0))}
+                "bytes_billed": int(res.get("totalBytesBilled", 0)), "job_id": job.get("jobId")}
 
 
 def _decode_value(fld: dict, v):
@@ -179,7 +180,7 @@ class Warehouse:
         self.bytes_used += billed
         return QueryResult(sql=_inline(sql, params), rows=res["rows"], bytes_processed=res.get("bytes_processed", 0),
                            bytes_billed=billed, ms=int((time.time() - t0) * 1000), estimated_bytes=est,
-                           source=getattr(self.backend, "name", "bigquery"))
+                           source=getattr(self.backend, "name", "bigquery"), job_id=res.get("job_id"))
 
     # -- discovery operations -----------------------------------------------------------
     def find_tables(self, pattern: str, include_noise: bool = False, limit: int = 60) -> QueryResult:

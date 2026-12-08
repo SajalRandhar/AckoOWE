@@ -10,7 +10,7 @@ from pathlib import Path
 
 from . import store
 from .policy import BREACH, RISK, Policy, instant, stamp
-from .probes import NodeAPIs, ProbeError, case_ref, observation
+from .probes import NodeAPIs, ProbeError, case_ref, check_probe, observation
 
 
 def read_json(path):
@@ -196,7 +196,23 @@ def main():
         if command == "ack":
             sub.add_argument("--case-id", required=True)
             sub.add_argument("--revision", type=int, required=True)
+    check = cmds.add_parser("check-probe", help="validate one approved case-status adapter with one GET")
+    check.add_argument("--config", required=True)
+    check.add_argument("--bindings", required=True)
+    check.add_argument("--node", required=True)
+    check.add_argument("--case", required=True, help="JSON object containing case_ref and started_at")
     args = parser.parse_args()
+    if args.cmd == "check-probe":
+        try:
+            config = read_json(args.config)
+            if config.get("fixture_only"):
+                raise ProbeError("a live check requires an approved live policy")
+            result = check_probe(Policy(config), read_json(args.bindings), args.node,
+                                 read_json(args.case), lambda: datetime.now(timezone.utc))
+        except (OSError, KeyError, TypeError, ValueError) as exc:
+            parser.exit(1, f"Status check failed: {exc}\n")
+        print(json.dumps(result))
+        return 0
     if args.cmd in ("inbox", "ack"):
         db = store.connect(Path(args.db).resolve().as_uri() + "?mode=rw")
         if args.cmd == "ack":

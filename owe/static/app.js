@@ -234,12 +234,13 @@ const reviewable = st => ['start', 'step', 'exception'].includes(st.kind);
 
 function gates(j, d) {
   const states = d ? d.states : [], ok = states.filter(x => x.approval).length;
+  const mapped = states.length > 0;
   const g = [
-    ['Source discovery', 'Ask OWE → Brief → sources', 'done'],
-    ['Journey Mapping Agent', d ? `${states.length} nodes · ${d.edges.length} transitions` : 'Draft from code + events', d ? 'done' : 'now'],
-    ['Node review', d ? `${ok} of ${states.length} nodes approved` : 'Approve every node', !d ? '' : ok === states.length ? 'done' : 'now'],
-    ['Save journey', d?.journeybook_id ? `Saved · ${d.journeybook_id}` : 'Version into history', !d ? '' : d.saved_digest ? 'done' : ok === states.length ? 'now' : ''],
-    ['Approve journey', d?.journey_approval ? 'Approved by Journey Manager' : 'Separate final review', !d ? '' : d.journey_approval ? 'done' : d.saved_digest && ok === states.length ? 'now' : ''],
+    ['Source discovery', d?.warehouse_evidence ? 'Production BigQuery' : 'Ask OWE → Brief → sources', 'done'],
+    ['Journey Mapping Agent', d ? `${states.length} nodes · ${d.edges.length} transitions` : 'Draft from code + events', mapped ? 'done' : 'now'],
+    ['Node review', d ? `${ok} of ${states.length} nodes approved` : 'Approve every node', !mapped ? '' : ok === states.length ? 'done' : 'now'],
+    ['Save journey', d?.journeybook_id ? `Saved · ${d.journeybook_id}` : 'Version into history', !mapped ? '' : d.saved_digest ? 'done' : ok === states.length ? 'now' : ''],
+    ['Approve journey', d?.journey_approval ? 'Approved by Journey Manager' : 'Separate final review', !mapped ? '' : d.journey_approval ? 'done' : d.saved_digest && ok === states.length ? 'now' : ''],
     ['Publish', j.active ? `${j.active.id} live` : 'Starts monitoring', !d ? '' : d.status === 'published' ? 'done' : d.status === 'approved' ? 'now' : ''],
   ];
   return `<div class="gates">${g.map((x, i) => `<div class="gate ${x[2]}"><span class="n">${x[2] === 'done' ? '✓' : i + 1}</span><div><b>${x[0]}</b><span>${esc(x[1])}</span></div></div>`).join('')}</div>`;
@@ -267,11 +268,11 @@ function ownerCell(st) {
 const TEAMS = ['Motor Growth', 'Payments', 'Payments Operations', 'Policy Platform', 'Policy Operations', 'Document Services', 'Customer Experience', 'Claims Operations', 'KYC Operations'];
 
 function targetCell(st) {
-  if (st.sla_value == null || !reviewable(st)) return `<span class="muted small">Terminal · no target</span>`;
+  if (!reviewable(st)) return `<span class="muted small">Terminal · no target</span>`;
   const unit = st.sla_unit || 'minutes';
-  return `<div class="tgt"><input class="cell-in tnum" type="number" min="0.01" step="any" value="${esc(st.sla_value)}" onclick="event.stopPropagation()" onchange="setTarget('${st.id}', this.value, this.nextElementSibling.value)">
+  return `<div class="tgt"><input class="cell-in tnum" type="number" min="0.01" step="any" value="${esc(st.sla_value ?? '')}" onclick="event.stopPropagation()" onchange="setTarget('${st.id}', this.value, this.nextElementSibling.value)">
     <select class="cell-in" onclick="event.stopPropagation()" onchange="setTarget('${st.id}', this.previousElementSibling.value, this.value)">${Object.keys(UNIT).map(u => `<option ${u === unit ? 'selected' : ''}>${u}</option>`).join('')}</select></div>
-    <div class="cell-sub">${st.stats?.p50 != null ? `measured p50 · n=${st.stats.n}` : 'estimate · not measured'}*</div>`;
+    <div class="cell-sub">${st.stats?.p50 != null ? `measured p50 · n=${st.stats.n}` : st.sla_value == null ? 'Target unset' : 'estimate · not measured'}*</div>`;
 }
 
 function checksCell(st, j) {
@@ -282,6 +283,7 @@ function checksCell(st, j) {
 
 function evidenceCell(st, d) {
   const code = (st.emitters || [])[0], prod = (st.production_sources || [])[0];
+  if (d.warehouse_evidence && prod) return `<div class="ev"><span class="evk">BigQuery proof</span><span><span class="mono">${esc(prod.table)}</span><br><span class="small muted">${esc(prod.proof)}</span></span></div>`;
   return `${code ? `<div class="ev"><span class="evk">Code</span><span><b>${esc(code.fn)}()</b> <span class="mono">${esc(code.file)}:${code.line}</span></span></div>` : '<div class="ev"><span class="evk warn">Code</span><span class="muted">No emitting code verified</span></div>'}
     ${prod ? `<div class="ev"><span class="evk">Proof</span><span class="mono">${esc(prod.table)}</span></div>` : '<div class="ev"><span class="evk warn">Proof</span><span class="muted">No production source bound yet</span></div>'}`;
 }
@@ -295,14 +297,17 @@ function decisionCell(st, d) {
       <button class="btn sm primary" ${pub || !allChecked ? 'disabled' : ''} title="${allChecked ? ((st.validity || {}).valid ? 'Saves and approves this node configuration' : 'Blocked by the validity policy: ' + esc((st.validity || {}).definition || 'this node is not operational')) : 'Tick the three review checks first'}" onclick="event.stopPropagation();approveNode('${st.id}')">Approve</button></div>`;
 }
 
-const TIER_CHIP = { 'code-verified': 'ok', candidate: 'warn', gap: 'bad' };
-
-function curlBlock(c, what) {
-  if (!c) return `<p class="small muted">No ${what} curl was composed for this node.</p>`;
-  if (!c.value) return `<div class="curl gap">gap — ${esc(c.note || 'unbound')}</div>`;
-  const alt = (c.host_alternates || []).map(a => `${a.host} (${a.env})`).join(', ');
-  return `<code class="curl">${esc(c.value)}</code>
-    <p class="small muted">route <span class="mono">${esc(c.route_evidence || '')}</span> · host <span class="mono">${esc(c.host)}</span> (${esc(c.host_env)})${alt ? ` · alternates ${esc(alt)}` : ''}<br>${esc(c.note || '')}</p>`;
+function curlBlock(c, what, preview) {
+  if (preview && c?.runtime_verified !== true) {
+    return `<pre class="curl"><code>${esc(preview.curl)}</code></pre><p class="small muted">${esc(preview.scope)}</p>`;
+  }
+  if (!c?.value) return `<p class="small muted">${esc(c?.note || `No ${what} binding found for this node.`)}</p>`;
+  const fields = (c.parameters || []).map(p => `<li><span class="mono">${esc(p.name)}</span> (${esc(p.location)}) · ${esc(p.source)}${p.value == null ? '' : ` <code>${esc(p.value)}</code>`}</li>`).join('');
+  return `${c.runtime_verified === true ? `<code class="curl">${esc(c.value)}</code>`
+    : `<p class="small muted">${c.host_tier === 'fixture' ? 'Demo fixture. Production binding required.' : 'Runtime check required.'}</p>`}
+    ${c.scope ? `<p class="small muted">${esc(c.scope)}</p>` : ''}
+    <p class="small muted">Route evidence <span class="mono">${esc(c.route_evidence || 'unbound')}</span></p>
+    ${fields ? `<ul class="small">${fields}</ul>` : '<p class="small muted">Remap this draft to see current parameter sources.</p>'}`;
 }
 
 const validityChip = st => (st.validity || {}).valid
@@ -314,6 +319,7 @@ function nodeDetail(st, d) {
   const sp = st.sla_percentiles || {};
   const esc_ = st.escalation_node;
   const noAction = !(st.recovery_curl || {}).value;  // autonomy/agent needs something to run
+  const { verification_preview, recovery_preview } = S.data.journey || {};
   return `<div class="nd">
     <div class="nd-col">
       <h4>What this node means</h4>
@@ -350,7 +356,7 @@ function nodeDetail(st, d) {
       <h4>Evidence</h4>
       <ul class="evidence">
         ${(st.emitters || []).map(r => `<li><span class="k">Code</span><span><b>${esc(r.fn)}()</b> emits it · <span class="mono">${esc(r.file)}:${r.line}@${esc((d.sha || '').slice(0, 7))}</span></span></li>`).join('')}
-        <li><span class="k">Demo feed</span><span>${esc(st.source?.name)} · <span class="mono small">${esc(st.source?.table)}</span></span></li>
+        ${d.warehouse_evidence ? '' : `<li><span class="k">Demo feed</span><span>${esc(st.source?.name)} · <span class="mono small">${esc(st.source?.table)}</span></span></li>`}
         ${(st.production_sources || []).slice(0, 3).map(p => `<li><span class="k">Prod proof</span><span><span class="mono small">${esc(p.table)}</span><br><span class="small muted">${esc(p.proof)} · ${esc(p.trust || '')}</span></span></li>`).join('') || '<li><span class="k">Prod proof</span><span class="muted">Gap: bind a production source before go-live.</span></li>'}
         <li><span class="k">Sample</span><span>${st.stats?.entered ?? 0} runs entered · ${st.stats?.stalled_pct ?? 0}% never left within 60 min</span></li>
         <li><span class="k">Retry safety</span><span>${st.retry_safety?.safe_to_repeat ? '<b>safe to repeat</b>' : '<b>not safe to repeat</b>'} · tier ${esc(st.retry_safety?.tier || '—')}${st.retry_safety?.idempotent_line ? ` · idempotency guard <span class="mono">${esc(st.retry_safety.evidence)}</span>` : ''}</span></li>
@@ -372,10 +378,10 @@ function nodeDetail(st, d) {
         <option value="ai_agent" ${st.recovery_automation === 'ai_agent' ? 'selected' : ''}>AI agent${g.floor && g.floor !== 'autonomous' ? ' · recorded override of the rubric recommendation' : ''}</option>
       </select>
       <p class="small muted" style="margin-top:4px">${esc(st.recovery_automation_basis || '')}</p>
-      <h4 class="curl-h">Verification curl ${st.verification_curl ? `<span class="chip ${TIER_CHIP[st.verification_curl.tier] || ''}">${esc(st.verification_curl.tier)}</span>` : ''}</h4>
-      ${curlBlock(st.verification_curl, 'verification')}
-      <h4 class="curl-h">Recovery curl ${st.recovery_curl ? `<span class="chip ${TIER_CHIP[st.recovery_curl.tier] || ''}">${esc(st.recovery_curl.tier)}</span>` : ''}</h4>
-      ${curlBlock(st.recovery_curl, 'recovery')}
+      <h4 class="curl-h">Verification curl</h4>
+      ${curlBlock(st.verification_curl, 'verification', verification_preview)}
+      <h4 class="curl-h">Recovery curl</h4>
+      ${curlBlock(st.recovery_curl, 'recovery', recovery_preview?.states.includes(st.id) ? recovery_preview : null)}
     </div></div>`;
 }
 
@@ -386,6 +392,11 @@ function rubricCard(j) {
     <table class="rb-rules"><thead><tr><th>Rule</th><th>Minimum tier</th><th>Why</th></tr></thead><tbody>${R.rules.filter(r => r.id !== 'terminal').map(r => `<tr><td><b>${esc(r.title)}</b></td><td>${tierChip(r.floor)}</td><td class="small">${esc(r.why)}</td></tr>`).join('')}</tbody></table></details>`;
 }
 
+function gateNotice(title, errors) {
+  return errors.length ? `<div class="banner risk" role="status"><span>✕</span>
+    <div><b>${esc(title)}</b>${errors.map(esc).join('<br>')}</div></div>` : '';
+}
+
 P.studio = async () => {
   const j = S.data.journey = await api('/api/journey');
   setTimeout(() => window.renderTop(), 0);
@@ -393,25 +404,35 @@ P.studio = async () => {
   if (!d) return `<div class="page-h"><div><span class="kicker">Design and publish · Journey Manager</span><h1>Journeys</h1><p>Start from a problem in Ask OWE, or map the demo service straight from code.</p></div></div>${gates(j, d)}
     <div class="card"><label class="small muted">Customer promise</label><textarea id="intent" rows="2">${esc(s.journey.intent)}</textarea><div class="row" style="margin-top:10px"><button class="btn primary" onclick="doDiscover()">✦ Map the journey from code</button><span class="muted small">Repo ${esc(j.repo.name)} · deployed ${j.repo.deployed.slice(0, 7)}</span></div></div>`;
   const states = d.states, pub = d.status === 'published';
+  const gaps = (d.source_gaps || []).map(gap => `<li>${esc(gap)}</li>`).join('');
+  if (!states.length) return `<div class="page-h"><div><h1>${esc(d.journey_name)}</h1><p>No operational states found</p></div></div>
+    ${gates(j, d)}<div class="card"><h2>Source evidence needed</h2><ul>${gaps}</ul>
+    <div class="row"><a href="${d.discovery ? '#/cases/' + esc(d.discovery.case) : '#/ask'}">${d.discovery ? 'Back to case' : 'Open Ask OWE'} →</a>
+    <button class="btn" onclick="saveJourney()" ${d.journeybook_id ? 'disabled' : ''}>${d.journeybook_id ? 'Saved' : 'Save draft'}</button></div></div>`;
   const okN = states.filter(x => x.approval).length, all = okN === states.length;
   const blocked = states.filter(x => x.validity && !x.validity.valid).length;
   const saved = !!d.saved_digest, approved = !!d.journey_approval;
   const tab = JM.tab;
-  const next = pub ? 'Published. Editing any node starts a new draft.' : blocked ? `${states.length - okN} left · ${blocked} not operational (no bound proof signal and verification curl — they cannot be approved).` : !all ? `Review each node: tick the checks, then Approve. ${states.length - okN} left.` : !saved ? 'All nodes approved. Save the journey to history.' : !approved ? 'Saved. Approve the journey to unlock publishing.' : 'Approved. Publish to start monitoring.';
+  const approvalErrors = j.approval_errors || [];
+  const activationErrors = j.activation_errors || [];
+  const next = pub ? 'Published. Editing any node starts a new draft.' : blocked ? `${states.length - okN} left · ${blocked} not operational (no bound proof signal and verification curl — they cannot be approved).` : !all ? `Review each node: tick the checks, then Approve. ${states.length - okN} left.` : !saved ? 'All nodes approved. Save the journey to history.' : approvalErrors.length ? 'Review the approval requirements above.' : !approved ? 'Saved. Approve the journey configuration.' : activationErrors.length ? 'Journey configuration approved.' : 'Approved. Publish to start monitoring.';
   return `<div class="page-h"><div><span class="kicker">Design and publish · Journey Manager</span><h1>${esc(d.journey_name || s.journey.name)}</h1><p class="clamp" title="${esc(d.intent)}" onclick="this.classList.toggle('full')">${esc(d.intent)}</p></div><div class="grow"></div>
     <span class="chip ${pub ? 'ok' : approved ? 'info' : 'warn'}">${esc((d.status || 'draft').replaceAll('_', ' '))}</span>${why(d.decision)}</div>
   ${gates(j, d)}
+  ${all && saved ? gateNotice('Journey approval blocked', approvalErrors) : ''}
+  ${gateNotice('Publishing blocked', activationErrors)}
+  ${gaps ? `<details class="card"><summary>Source gaps outside the journey map</summary><ul>${gaps}</ul></details>` : ''}
   ${d.findings.map(f => `<div class="banner risk"><span>⚠</span><div><b>Code risk: ${esc(f.title)}</b>${esc(f.detail)} <span class="mono">${esc(f.at.file)}:${f.at.line}</span></div></div>`).join('')}
-  ${(d.problems || []).length ? `<div class="banner risk"><span>✕</span><div><b>Publisher blocked</b>${d.problems.map(esc).join('<br>')}</div></div>` : ''}
+  ${!activationErrors.length ? gateNotice('Publisher blocked', d.problems || []) : ''}
   <div class="jm-bar card">
     <div class="jm-prog"><div class="row between"><b>${okN} of ${states.length} nodes approved</b>${blocked ? `<span class="chip bad" title="Validity policy v1: these nodes have no bound proof signal and no verification curl; the approval gate refuses them.">${blocked} not operational</span>` : ''}<span class="small muted">${esc(next)}</span></div><div class="bar"><i style="width:${Math.round(okN * 100 / states.length)}%"></i></div></div>
     <div class="jm-acts">
       <button class="btn" onclick="reviewMonitor()">Analyst monitoring</button>
       <button class="btn" onclick="saveJourney()" ${pub || (saved && d.journeybook_id) ? 'disabled' : ''}>${saved ? '✓ Saved' : 'Save journey'}</button>
-      <button class="btn primary" onclick="approveJourney()" ${pub || approved || !all || !saved ? 'disabled' : ''}>${approved ? '✓ Journey approved' : 'Approve journey'}</button>
-      <button class="btn ok" onclick="publishJourney()" ${pub || !approved ? 'disabled' : ''}>${pub ? '✓ Published' : 'Publish'}</button>
+      <button class="btn primary" onclick="approveJourney()" ${pub || approved || !all || !saved || approvalErrors.length ? 'disabled' : ''}>${approved ? '✓ Journey approved' : 'Approve journey'}</button>
+      <button class="btn ok" onclick="publishJourney()" ${pub || !approved || activationErrors.length ? 'disabled' : ''}>${pub ? '✓ Published' : 'Publish'}</button>
     </div></div>
-  <div class="tabs jm-tabs">${[['review', `Node review <span class="chip">${okN}/${states.length}</span>`], ['map', 'Journey map'], ['sources', 'Sources & code'], ['edits', `Changes <span class="chip">${d.edits.length}</span>`]].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" onclick="JM.tab='${k}';render()">${l}</button>`).join('')}</div>
+  <div class="tabs jm-tabs">${[['review', `Node review <span class="chip">${okN}/${states.length}</span>`], ['map', 'Journey map'], ['sources', d.warehouse_evidence ? 'BigQuery evidence' : 'Sources & code'], ['edits', `Changes <span class="chip">${d.edits.length}</span>`]].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" onclick="JM.tab='${k}';render()">${l}</button>`).join('')}</div>
   ${tab === 'review' ? `${rubricCard(j)}
   <div class="jm-list"><div class="jm-head"><span>Node</span><span>Owner</span><span>Target*</span><span>Who recovers</span><span>Decision</span></div>
     ${states.map((st, i) => `<div class="jm-node ${JM.open === st.id ? 'open' : ''} ${nodeStatus(st)}" id="row-${esc(st.id)}" style="--i:${i}">
@@ -433,6 +454,13 @@ P.studio = async () => {
     ${j.versions.length ? `<h3 style="margin-top:14px">Published versions</h3><ul class="evidence">${j.versions.slice().reverse().map(v => `<li><span class="k mono">${v.id}</span><span>${esc(v.hash)} · ${clock(v.published_t)} · ${esc(v.approved_by)} ${why(v.approval)}</span></li>`).join('')}</ul>` : ''}</div>` : ''}`;
 };
 function sourcesCard(j) {
+  const source = j.draft?.warehouse_evidence;
+  if (source) {
+    const job = `https://console.cloud.google.com/bigquery?project=${encodeURIComponent(source.billing_project)}&j=${encodeURIComponent(`bq:${source.location}:${source.job_id}`)}&page=queryresults`;
+    return `<div class="card"><h2>Production BigQuery</h2><p class="mono">${esc(source.table)}</p>
+      <p class="small muted">${source.window_days} days of observed transitions · latest status ${esc(source.latest_at)}</p>
+      <a href="${esc(job)}" target="_blank" rel="noopener">Open BigQuery evidence job</a></div>`;
+  }
   return `<div class="card"><div class="card-h"><h2>Systems of record</h2><span class="muted small">demo feeds and the production tables they stand in for</span><div class="grow"></div><a class="small" href="#/agents/source-discovery">Knowledge pack →</a></div>
     <table><thead><tr><th>System of record</th><th>Binding</th><th>Events</th><th>Freshness</th></tr></thead><tbody>
     ${j.sources.map(s => `<tr><td><b>${esc(s.name)}</b><div class="small muted">proves ${esc(s.prefix)}*</div></td><td class="mono small">${esc(s.table)}</td><td>${s.events.toLocaleString()}</td><td>${s.last_t == null ? '—' : `<span class="chip ${s.fresh ? 'ok' : 'warn'}">last ${clock(s.last_t)}</span>`}</td></tr>`).join('')}</tbody></table>
@@ -445,7 +473,7 @@ window.JMpick = id => { JM.open = id; JM.tab = 'review'; render().then(() => set
 window.pickState = window.JMpick;
 window.JMcheck = (id, k, v) => { (JM.checks[id] = JM.checks[id] || {})[k] = v; render(); };
 window.setTarget = (id, v, unit) => { const n = Number(v); if (!(n > 0)) return toast('Enter a positive target', true); editState(id, 'sla_min', Math.round(n * UNIT[unit] * 1000) / 1000); };
-window.doDiscover = () => act(() => api('/api/journey/discover', { intent: $('#intent').value }), 'Draft ready: review each node');
+window.doDiscover = () => act(() => api('/api/journey/discover', { intent: $('#intent').value }), r => r.states.length ? 'Draft ready: review each node' : 'No operational states found');
 window.editState = (id, field, value) => (delete JM.checks[id], act(() => api('/api/journey/edit', { state: id, changes: { [field]: field === 'sla_min' ? Number(value) : value } }), 'Change recorded on the draft · save or approve the node'));
 window.saveNode = id => act(() => api('/api/journey/node/save', { state: id }), r => r.ok ? 'Node saved as draft' : (r.errors || []).join('; '));
 window.reviewMonitor = () => {
@@ -480,7 +508,7 @@ window.approveNode = id => act(() => api('/api/journey/node/approve', { state: i
   const st = S.data.journey.draft.states, i = st.findIndex(x => x.id === id), nx = st.slice(i + 1).concat(st.slice(0, i)).find(x => !x.approval && x.id !== id);
   JM.open = nx ? nx.id : null; return nx ? `Approved · next: ${nx.label}` : 'Node approved';
 });
-window.approveJourney = () => act(async () => { const r = await api('/api/journey/approve', { note: '' }); if (r.ok) await flow('manager', 'publisher', 'Journey approved'); return r; }, r => r.ok ? 'Journey approved · ready to publish' : (r.errors || []).join('; '));
+window.approveJourney = () => act(async () => { const r = await api('/api/journey/approve', { note: '' }); if (r.ok) await flow('manager', 'publisher', 'Journey approved'); return r; }, r => r.ok ? 'Journey configuration approved' : (r.errors || []).join('; '));
 window.publishJourney = () => act(async () => { const r = await api('/api/journey/publish', {}); if (r.ok) { await flow('publisher', 'monitor', `${r.version.id} is live`); go('overview'); } return r; }, r => r.ok ? `Published ${r.version.id} · monitoring started` : (r.errors || []).join('; '));
 
 /* ---- Journeys: list of journeys and saved versions (its own screen) ---- */
@@ -493,10 +521,13 @@ const tierMix = states => { const r = states.filter(reviewable); const n = t => 
 const stChip = st => `<span class="chip ${st === 'published' ? 'ok' : st === 'approved' ? 'info' : 'warn'}">${esc(String(st || 'draft').replaceAll('_', ' '))}</span>`;
 function nextAction(d) {
   if (!d) return '';
+  if (!d.states.length) return `<button class="btn" onclick="go('studio')">Review source gaps →</button>`;
   const all = d.states.every(x => x.approval);
   if (d.status === 'published') return `<button class="btn" onclick="go('overview')">Open monitoring →</button>`;
-  if (d.status === 'approved') return `<button class="btn ok" onclick="publishJourney()">Publish</button>`;
-  if (all && d.saved_digest) return `<button class="btn primary" onclick="approveJourney()">Approve journey</button>`;
+  if (d.status === 'approved') return `<button class="btn ok" onclick="publishJourney()"
+    ${S.data.journey?.activation_errors?.length ? 'disabled' : ''}>Publish</button>`;
+  if (all && d.saved_digest) return `<button class="btn primary" onclick="approveJourney()"
+    ${S.data.journey?.approval_errors?.length ? 'disabled' : ''}>Approve journey</button>`;
   return `<button class="btn primary" onclick="go('studio')">${all ? 'Save journey' : 'Continue review'} →</button>`;
 }
 P.journeys = async () => {
@@ -514,8 +545,9 @@ P.journeys = async () => {
     ${d && d.status !== 'published' ? `<div class="jl-draft card" onclick="go('studio')">
       <div class="jl-l"><span class="kicker">Working draft</span><h2>${esc(d.journey_name || d.discovery?.title || S.sum?.journey?.name || 'Current draft')}</h2>
         <div class="row" style="gap:8px">${stChip(d.status)}<span class="small muted">${d.states.length} nodes · ${d.edges.length} transitions${d.discovery ? ` · from case “${esc(d.discovery.title || d.discovery.case)}”` : ''}</span></div></div>
-      <div class="jl-p"><div class="row between"><b>${okN}/${d.states.length}</b><span class="small muted">nodes approved</span></div><div class="bar"><i style="width:${Math.round(okN * 100 / d.states.length)}%"></i></div>${tierMix(d.states)}</div>
+      <div class="jl-p"><div class="row between"><b>${okN}/${d.states.length}</b><span class="small muted">nodes approved</span></div><div class="bar"><i style="width:${d.states.length ? Math.round(okN * 100 / d.states.length) : 0}%"></i></div>${tierMix(d.states)}</div>
       <div onclick="event.stopPropagation()">${nextAction(d)}</div></div>` : ''}
+    ${gateNotice('Publishing blocked', S.data.journey.activation_errors || [])}
     <div class="row between" style="margin:22px 0 10px"><h2 style="margin:0">All journeys <span class="muted small">${Object.keys(groups).length} journey${Object.keys(groups).length === 1 ? '' : 's'} · ${all.length} version${all.length === 1 ? '' : 's'}</span></h2><input id="jb-q" type="text" placeholder="Search journeys" value="${esc(JB.search)}" style="max-width:260px"></div>
     ${rows.length ? `<div class="jl-grid">${rows.map(v => { const x = v[0], st = x.snapshot?.states || [], live = v.find(y => y.status === 'published'); return `<button class="jl-card" onclick="go('journeys/${esc(x.id)}')">
       <div class="row between"><span class="small muted">v${x.version}${v.length > 1 ? ` · ${v.length} versions` : ''}</span>${stChip(x.status)}</div>
@@ -542,11 +574,14 @@ function versionDiff(a, b) {
 }
 function versionPage(selected, cur) {
   const d = selected.snapshot || {}, states = d.states || [], isCur = cur && cur.journeybook_id === selected.id;
+  const warehouse = d.warehouse_evidence;
   const versions = (S.data.journeybook || []).filter(x => x.identity === selected.identity).sort((p, q) => q.version - p.version);
   const prev = versions.find(x => x.version === selected.version - 1), diff = versionDiff(selected, prev);
   const draftHere = cur && cur.journey_id === selected.identity && !cur.journeybook_id && cur.status !== 'published';
   return `<div class="page-h"><div><span class="kicker"><a href="#/journeys">Journeys</a> / ${esc(selected.name)}</span><h1>${esc(selected.name)} <span class="muted" style="font-weight:500">v${selected.version}</span></h1></div><div class="grow"></div>${stChip(isCur ? cur.status : selected.status)}${isCur ? nextAction(cur) : ''}</div>
     ${isCur ? gates(S.data.journey, cur) : ''}
+    ${isCur && cur.states.every(node => node.approval) ? gateNotice('Journey approval blocked', S.data.journey.approval_errors || []) : ''}
+    ${isCur ? gateNotice('Publishing blocked', S.data.journey.activation_errors || []) : ''}
     <div class="jv">
       <aside class="jv-hist card"><h3>This journey’s history</h3>
         ${draftHere ? `<button class="jv-v draft" onclick="go('studio')"><span class="dot"></span><div><b>Working draft</b><span>${cur.states.filter(x => x.approval).length}/${cur.states.length} nodes approved</span></div></button>` : ''}
@@ -556,9 +591,11 @@ function versionPage(selected, cur) {
         <div class="kpis" style="grid-template-columns:repeat(3,1fr)">
           <div class="kpi"><div class="l">Nodes</div><div class="v">${states.length}</div><div class="s">${(d.edges || []).length} transitions · ${states.filter(x => x.approval).length} approved</div></div>
           <div class="kpi"><div class="l">Who recovers</div><div class="v" style="font-size:15px;margin:10px 0 6px">${tierMix(states)}</div></div>
-          <div class="kpi"><div class="l">Version digest</div><div class="v mono" style="font-size:15px;margin:8px 0">${esc((selected.digest || '').slice(0, 12))}</div><div class="s">code ${esc((selected.sha || '').slice(0, 7) || '—')}</div></div></div>
+          <div class="kpi"><div class="l">Version digest</div><div class="v mono" style="font-size:15px;margin:8px 0">${esc((selected.digest || '').slice(0, 12))}</div><div class="s">${warehouse ? 'query' : 'code'} ${esc((selected.sha || '').slice(0, 7) || '—')}</div></div></div>
+        ${d.source_gaps?.length ? `<details class="card"><summary>Source gaps outside the journey map</summary>
+          <ul>${d.source_gaps.map(gap => `<li>${esc(gap)}</li>`).join('')}</ul></details>` : ''}
         ${prev ? `<div class="card jv-diff"><h3>Changes since v${prev.version}</h3>${diff.length ? `<ul>${diff.map(x => `<li>${x}</li>`).join('')}</ul>` : '<p class="muted small">No node changes.</p>'}</div>` : ''}
-        <div class="card flush"><table class="jm-table"><thead><tr><th>Node</th><th>Owner</th><th>Target*</th><th>Who recovers</th><th>Why</th><th>Status</th></tr></thead><tbody>${states.map(x => `<tr><td><b>${esc(x.label)}</b><div class="cell-sub mono">${esc(x.id)}</div></td><td>${esc(x.owner || '—')}</td><td>${x.sla_value == null ? '<span class="muted">Terminal</span>' : `${esc(x.sla_value)} ${esc(x.sla_unit)}`}</td><td>${tierChip(x.guardrail?.tier)}</td><td class="small">${(x.guardrail?.rubric || []).map(r => esc(RULE_TITLE(r).title)).join(', ')}</td><td>${x.approval ? STATUS_CHIP.approved : STATUS_CHIP[x.draft_status === 'saved' ? 'saved' : 'unsaved']}</td></tr>`).join('')}</tbody></table></div>
+        <div class="card flush"><table class="jm-table"><thead><tr><th>Node</th>${warehouse ? '<th>BigQuery proof</th>' : ''}<th>Owner</th><th>Target*</th><th>Who recovers</th>${warehouse ? '' : '<th>Why</th>'}<th>Status</th></tr></thead><tbody>${states.map(x => `<tr><td><b>${esc(x.label)}</b><div class="cell-sub mono">${esc(x.id)}</div></td>${warehouse ? `<td><div class="small mono">${esc(x.source?.table || '')}</div><div class="cell-sub">${esc(x.production_sources?.[0]?.proof || '')}</div></td>` : ''}<td>${esc(x.owner || '—')}</td><td>${x.sla_value == null ? `<span class="muted">${reviewable(x) ? 'Unset' : 'Terminal'}</span>` : `${esc(x.sla_value)} ${esc(x.sla_unit)}`}</td><td>${tierChip(x.guardrail?.tier)}</td>${warehouse ? '' : `<td class="small">${(x.guardrail?.rubric || []).map(r => esc(RULE_TITLE(r).title)).join(', ')}</td>`}<td>${x.approval ? STATUS_CHIP.approved : STATUS_CHIP[x.draft_status === 'saved' ? 'saved' : 'unsaved']}</td></tr>`).join('')}</tbody></table></div>
         <p class="small muted" style="margin-top:8px">* Observed p50 or a labelled estimate, not a documented SLA.</p>
         ${isCur && cur.status !== 'published' ? `<a class="btn" href="#/studio">← Back to node review</a>` : ''}
       </div></div>`;

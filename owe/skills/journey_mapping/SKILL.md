@@ -1,6 +1,6 @@
 ---
 name: journey-mapping
-version: 2.4.0
+version: 2.6.0
 title: Journey Mapping Agent
 role: agent
 hld_box: Journey Mapping Agent
@@ -15,6 +15,7 @@ tools:
   - ops.read
   - case.read
   - deployments.read
+  - warehouse.vahan_mapping
 outputs:
   - journey draft (states with per-node properties, edges with per-edge percentiles, findings, code and sample evidence)
   - decision record
@@ -26,14 +27,18 @@ guardrails:
   - Read-only. Never calls service APIs or writes to Git.
   - Every node configuration needs approval before journey approval.
   - Journey approval is separate from publishing and never authorizes recovery.
-  - Every state and edge cites the file, line and commit that produce it.
-  - Validity policy v1: a node is operational only with a bound proof signal and a composed verification curl; anything less is an explicit gap the approval gate refuses.
-  - A Casebook handoff binds its steps to pinned, code-scoped sources (case repositories, else the primary service); steps no code proves stay explicit gaps and carry the case's gap note.
+  - Cite the source revision for code-derived states and the BigQuery job for warehouse-derived states and transitions.
+  - Validity policy v1: add a node to the draft only when it has a bound proof signal and a passive verification curl that covers the state.
+  - Use a Casebook handoff to identify a uniquely matching entry path in authorized, pinned code. Draft the operational states on that path and retain unsupported steps in source gaps.
   - Verification and recovery cURLs are documentation only: the platform never executes them, and a dangerous GET (a read that mutates or fires callbacks) never qualifies as a verification curl.
   - Hosts come only from the infrastructure registry scan; a missing host is a gap, never a guess.
 ---
 
 # Journey Mapping Agent
+
+For an explicit production Vahan rebuild, use `warehouse.vahan_mapping` only. Keep its table, query
+hash, job ID, observation window and verification query with the draft. Abstain when live evidence
+is unavailable. This path does not run the fixture code or events tools.
 
 Turns an intent ("customer pays for a motor policy and receives the PDF") into a
 reviewable state graph that is grounded in code and observed behaviour, with a
@@ -50,10 +55,9 @@ complete, defaulted property set on every node.
    declared in `service/contracts.py` → their callback topics. Hops start from the handler's final state.
 5. **Flag code risks**: a path that reaches state *S* and stops, while a sibling path that reaches *S*
    continues, is reported as `code_path_dead_end` with both locations.
-6. **Enumerate the customer process** between start and each promise terminal. Keep required middle steps visible
-   with an evidence gap if sources cannot verify them. Split only where a distinct status, timestamp, joinable
-   record, promise implication or recovery decision supports the distinction. The deterministic demo currently
-   parses emitted states; process-enumerated gaps require explicit owner input before production approval.
+6. **Identify operational states** from the reachable code path. Identify the path using an exact entry state or multiple emitted state IDs from the case. Add a reachable emitted state only when its passive status probe covers that state. Keep unsupported
+   case steps and missing probe coverage in source gaps. Preserve only transitions evidenced in code between
+   included states. Return no nodes when no unique source path or operational state can be established.
 7. **Calibrate with sample cases** (`events.read`): per-node dwell and **per-edge hop times** — every edge
    carries `{p50, p60, p90, p95, n}`. The node's proposed target defaults to the observed **p50**
    (`sla_percentile: p50`); the Journey Manager may switch the basis to p60/p90 (recomputing the target
@@ -106,9 +110,9 @@ validation and human review have explicit boundaries. Durable OWE state holds dr
 Node review, journey review and publication are separate transitions. The demo uses OWE's skill runtime; it
 does not claim to run the LangGraph library.
 
-Casebook handoffs for other domains preserve enumerated states as candidate drafts with source gaps. Without
-a scoped deployed Git and runtime binding they can be saved and versioned in Journeybook, but the Publisher must
-reject activation. The motor fixture is never presented as proof of a health or travel journey.
+Casebook mappings can be approved as configurations once the mapped graph and its nodes pass review.
+Publication activates monitoring and requires verified runtime sources. When evidence supports no
+operational states, save the draft with its source gaps for follow-up.
 
 ## Output contract
 
