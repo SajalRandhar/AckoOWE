@@ -51,6 +51,8 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def _request(path: str, body: dict | None = None, timeout: int | None = None, key: str | None = None) -> dict:
+    if os.environ.get("OWE_OFFLINE_DEMO") == "1":
+        raise LLMError("Hosted model calls are disabled by the offline demo launcher.")
     key = key or bifrost_key()
     if not key:
         raise LLMError("No Bifrost key yet. Add it under Status → Connections, or set OWE_BIFROST_API_KEY in .env.")
@@ -97,7 +99,7 @@ def chat(messages: list[dict], tools: list[dict] | None = None, tool_choice=None
         except LLMError as exc:
             last = exc
             msg = str(exc)
-            if "did not accept" in msg or "No Bifrost key" in msg or (" 4" in msg[:14] and "429" not in msg):
+            if "offline demo launcher" in msg or "did not accept" in msg or "No Bifrost key" in msg or (" 4" in msg[:14] and "429" not in msg):
                 raise
             time.sleep(2 * (attempt + 1))
     else:

@@ -1,6 +1,6 @@
 ---
 name: supervision
-version: 1.2.0
+version: 1.3.0
 title: Supervision Agent
 role: agent
 hld_box: Supervision Agent
@@ -34,11 +34,12 @@ guardrails:
 ## Routing
 
 1. Route runs with a current Analyst escalation milestone risk or breach and no live assignment. Withdraw pending recovery when the signal clears.
-2. Pick the playbook for the stuck state from [`playbooks.json`](playbooks.json).
+2. Verify the granular state against the case’s pinned map and source evidence. Use that state’s playbook and Studio recovery inputs. Record the case ID, escalation milestone, granular node and policy version on the assignment. Missing inputs hold that assignment until its inputs resolve.
 3. Apply the **guardrail tier locked in the published journey version** (approved by the Journey Manager):
    `autonomous` → Doer queue · `assisted` → Doer drafts, waits for human sign-off · `restricted` → human owner.
 4. If the Doer already failed `doer_max_attempts` times for this run and state → `escalated_recovery` playbook to the state owner.
-5. Human assignee = first person in the team's ladder (`settings.people`). Recovery SLA from settings.
+5. Studio’s human-first setting routes writes to a specialist. The demo adapter consumes the same approved node inputs for a specialist’s simulated request.
+6. Human assignee = first person in the team's ladder (`settings.people`). Recovery SLA from settings.
 
 ## Escalation
 

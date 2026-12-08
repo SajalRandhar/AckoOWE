@@ -238,7 +238,6 @@ def run(ctx):
         verified = p.get('fix_verified')
         if p.get('status') == 'fix_deployed' and not verified and p.get('segment'):
             dt = p['fix_deployed_t']
-            sla = states[p['state']]['sla_min'] or 30
             ok = stuck = 0
             for r in runs.values():
                 h = next((x for x in r['history'] if x['state'] == p['state'] and x['t'] >= dt), None)
@@ -248,7 +247,7 @@ def run(ctx):
                 if d.get(p['segment']['dim']) != p['segment']['value']:
                     continue
                 nxt = next((x for x in r['history'] if x['t'] > h['t']), None)
-                if nxt and nxt['t'] - h['t'] <= sla:
+                if nxt and nxt['state'] in succ[p['state']] and states[nxt['state']]['kind'] not in ('exception', 'closed'):
                     ok += 1
                 elif r['state'] == p['state'] and r['overdue']:
                     stuck += 1
@@ -258,9 +257,9 @@ def run(ctx):
                 verified = True
                 rec = ctx.decide(kind='verification', title=f'{pid}: fix verified in production',
                                  subject=dict(type='problem', id=pid),
-                                 summary=f'{ok} new {p["segment"]["text"]} runs passed “{p["state_label"]}” within SLA after the deploy; none stuck.',
+                                 summary=f'{ok} new {p["segment"]["text"]} runs passed “{p["state_label"]}” with fresh source proof after the deploy; none stuck.',
                                  reasoning=['Post-deploy cohort: runs in the same segment entering the same state after the release.',
-                                            'Success = next state proven by its system of record within the state SLA.'],
+                                            'Success requires an evidenced forward transition on the published journey.'],
                                  evidence=[dict(type='cohort', label=f'{ok} healthy / {stuck} stuck', ref=f'since t={dt:.0f}')],
                                  confidence=0.9, policy=['A merged PR is not proof; customer-level evidence is.'], outcome='verified')
                 upd['verify_decision'] = rec['id']

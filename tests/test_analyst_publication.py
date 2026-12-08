@@ -108,7 +108,7 @@ class AnalystPublicationTests(unittest.TestCase):
             self.assertTrue(engine.approve()['ok'])
             self.assertTrue(engine.publish()['ok'])
             engine.step(1)
-            self.assertTrue(any(r['overdue'] for r in engine.runs.values()))
+            self.assertFalse(any(r['overdue'] for r in engine.runs.values()))
             self.assertTrue(any(r['status'] == 'exception' for r in engine.runs.values()))
             self.assertEqual(engine.attention_runs(), [])
             self.assertFalse(engine.assignments)

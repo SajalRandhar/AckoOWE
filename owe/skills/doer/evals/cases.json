@@ -1,4 +1,4 @@
 [
-  {"id": "idempotent", "expect": {"same_key_twice": "refused"}},
+  {"id": "idempotent", "expect": {"same_key_twice": "same_receipt_one_dispatch"}},
   {"id": "receipt-not-proof", "expect": {"after_action_status": "awaiting_proof"}}
 ]

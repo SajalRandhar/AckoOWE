@@ -1,0 +1,17 @@
+{
+  "id": "fixture.ops.republish.v1",
+  "mode": "fixture",
+  "method": "POST",
+  "path": "/ops/orders/{order_id}/republish",
+  "source": "acko-ops-console",
+  "fields": {
+    "order_id": {"location": "path", "type": "string", "required": true, "sources": ["case.order_id", "evidence.order_id", "operator"]},
+    "topic": {"location": "body", "type": "string", "required": true, "sources": ["node.topic", "constant", "operator"]}
+  },
+  "headers": {"Idempotency-Key": "assignment.key", "Authorization": "demo credential placeholder"},
+  "actions": {
+    "payment.captured": {"topic": "policy.issue_requested", "proof_node": "policy.issued"},
+    "policy.issued": {"topic": "document.generate_requested", "proof_node": "document.generated"},
+    "document.generated": {"topic": "document.send_requested", "proof_node": "document.sent"}
+  }
+}

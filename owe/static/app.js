@@ -366,6 +366,7 @@ function nodeDetail(st, d) {
       ${curlBlock(st.verification_curl, 'verification')}
       <h4 class="curl-h">Recovery curl ${st.recovery_curl ? `<span class="chip ${TIER_CHIP[st.recovery_curl.tier] || ''}">${esc(st.recovery_curl.tier)}</span>` : ''}</h4>
       ${curlBlock(st.recovery_curl, 'recovery')}
+      ${st.recovery_curl?.value ? `<button class="btn sm" onclick="editRecoveryInputs('${esc(st.id)}')">Configure demo recovery inputs</button>` : ''}
     </div></div>`;
 }
 
@@ -416,9 +417,9 @@ P.studio = async () => {
     </div>`).join('')}</div>
   <p class="small muted" style="margin-top:8px">* Proposed from measured p50 or a labelled estimate; not a documented customer SLA. Approving a node confirms its configuration; it never grants a tool. Any edit after approval re-opens that node and the journey.</p>` : ''}
   ${tab === 'map' ? `<div class="card"><div class="card-h"><h2>Journey map</h2><span class="muted small">${states.length} nodes · ${d.edges.length} transitions · ${d.sample.cases ?? 0} sample cases · click a node to review it</span></div>
-    ${graph(states, d.edges, { sel: JM.open, findings: d.findings, click: 'JMpick' })}<p class="small muted" style="margin:6px 0 0">Edge labels show the observed hop time: p50 (p95, n). Green-stroked nodes are escalation nodes — the Analyst re-checks stuck runs there on the node's SLA, then on its next-best SLA. ● shows each node's recovery tier.</p></div>` : ''}
+    ${graph(states, d.edges, { sel: JM.open, findings: d.findings, click: 'JMpick' })}<p class="small muted" style="margin:6px 0 0">Edge labels show the observed hop time: p50 (p95, n). Green-stroked nodes are escalation milestones. The Analyst schedules checks on their approved deadlines and uses progress through intermediate nodes to forecast risk. ● shows each node's recovery tier.</p></div>` : ''}
   ${tab === 'sources' ? sourcesCard(j) : ''}
-  ${tab === 'edits' ? `<div class="card"><h2>Changes to the agent's draft</h2>${d.edits.length ? `<ul class="evidence">${d.edits.slice().reverse().map(e => `<li><span class="k">${clock(e.t)}</span><span><b>${esc(e.state)}</b> · ${Object.entries(e.diff).map(([k, v]) => `${k} ${esc(v.before)} → <b>${esc(v.after)}</b>`).join(', ')} <span class="muted small">by ${esc(e.by)}</span></span></li>`).join('')}</ul>` : '<p class="muted">No edits yet. The draft is exactly what the Journey Mapping Agent proposed.</p>'}
+  ${tab === 'edits' ? `<div class="card"><h2>Changes to the agent's draft</h2>${d.edits.length ? `<ul class="evidence">${d.edits.slice().reverse().map(e => `<li><span class="k">${clock(e.t)}</span><span><b>${esc(e.state)}</b> · ${Object.entries(e.diff).map(([k, v]) => `${k} ${esc(k === 'recovery_request' ? JSON.stringify(v.before) : v.before)} → <b>${esc(k === 'recovery_request' ? JSON.stringify(v.after) : v.after)}</b>`).join(', ')} <span class="muted small">by ${esc(e.by)}</span></span></li>`).join('')}</ul>` : '<p class="muted">No edits yet. The draft is exactly what the Journey Mapping Agent proposed.</p>'}
     ${j.versions.length ? `<h3 style="margin-top:14px">Published versions</h3><ul class="evidence">${j.versions.slice().reverse().map(v => `<li><span class="k mono">${v.id}</span><span>${esc(v.hash)} · ${clock(v.published_t)} · ${esc(v.approved_by)} ${why(v.approval)}</span></li>`).join('')}</ul>` : ''}</div>` : ''}`;
 };
 function sourcesCard(j) {
@@ -437,6 +438,80 @@ window.setTarget = (id, v, unit) => { const n = Number(v); if (!(n > 0)) return 
 window.doDiscover = () => act(() => api('/api/journey/discover', { intent: $('#intent').value }), 'Draft ready: review each node');
 window.editState = (id, field, value) => (delete JM.checks[id], act(() => api('/api/journey/edit', { state: id, changes: { [field]: field === 'sla_min' ? Number(value) : value } }), 'Change recorded on the draft · save or approve the node'));
 window.saveNode = id => act(() => api('/api/journey/node/save', { state: id }), r => r.ok ? 'Node saved as draft' : (r.errors || []).join('; '));
+function recoveryDialog(title, body) {
+  const box = document.createElement('dialog');
+  box.className = 'recovery-dialog card';
+  box.innerHTML = `<div class="row between"><h3>${esc(title)}</h3><button class="btn sm close">Close</button></div>${body}<p role="alert" class="small error"></p>`;
+  $('.close', box).onclick = () => box.close();
+  box.onclose = () => box.remove();
+  document.body.append(box);
+  box.showModal();
+  return box;
+}
+
+window.editRecoveryInputs = async id => {
+  try {
+    const data = await api('/api/journey/recovery-inputs?node=' + encodeURIComponent(id));
+    if (!data.proposed) { toast('This route has no registered demo adapter.'); return; }
+    const config = data.configured || data.proposed;
+    const labels = {'case.order_id': 'Current case order ID', 'evidence.order_id': 'Verified node event order ID',
+      'node.topic': 'Mapped recovery topic', constant: 'Reviewed constant', operator: 'Provided by operator'};
+    const node = S.data.journey.draft.states.find(st => st.id === id);
+    const dialog = recoveryDialog('Recovery API inputs', `<p class="mono small">${esc(id)} · ${esc(data.api.method)} ${esc(data.api.path)}</p>
+      <p>Choose a source for each required field. Preview uses a synthetic order.</p>
+      ${Object.entries(data.api.fields).map(([name, field]) => `<label class="binding"><b>${esc(name)}</b> · ${esc(field.location)} · ${esc(field.type)} · required
+        <select class="cell-in" data-field="${esc(name)}">${field.sources.map(k => `<option value="${esc(k)}" ${config.inputs[name].source === k ? 'selected' : ''}>${esc(labels[k])}</option>`).join('')}</select></label>`).join('')}
+      <label class="binding constant">Approved topic<input class="cell-in" value="${esc(config.inputs.topic.value || node.recovery_curl.topic)}"></label>
+      <p class="small muted">The demo supplies the idempotency key and a credential placeholder.</p>
+      <div class="row"><button class="btn preview">Preview request</button><button class="btn primary save">Save to draft</button></div><pre class="curl result" hidden></pre>`);
+    const selects = $$('select[data-field]', dialog);
+    const update = () => { $('.constant', dialog).hidden = selects.find(el => el.dataset.field === 'topic').value !== 'constant'; $('.result', dialog).hidden = true; };
+    selects.forEach(select => { select.onchange = update; });
+    update();
+    const saveOrPreview = async save => {
+      const inputs = Object.fromEntries(selects.map(el => [el.dataset.field, {source: el.value}]));
+      if (inputs.topic.source === 'constant') inputs.topic.value = $('.constant input', dialog).value;
+      const settings = {adapter: data.api.id, inputs};
+      try {
+        if (save) {
+          await api('/api/journey/edit', {state: id, changes: {recovery_request: settings}});
+          delete JM.checks[id]; dialog.close(); toast('Recovery inputs saved to draft'); await refresh(true);
+        } else {
+          const result = await api('/api/journey/recovery-preview', {state: id, config: settings});
+          $('.result', dialog).textContent = JSON.stringify(result, null, 2); $('.result', dialog).hidden = false;
+          $('.error', dialog).textContent = '';
+        }
+      } catch (e) { $('.error', dialog).textContent = e.message; }
+    };
+    $('.preview', dialog).onclick = () => saveOrPreview(false);
+    $('.save', dialog).onclick = () => saveOrPreview(true);
+  } catch (e) { toast(e.message, true); }
+};
+
+window.reviewRecoveryTask = async aid => {
+  try {
+    const a = await api('/api/assignments/' + encodeURIComponent(aid) + '/request');
+    const dialog = recoveryDialog('Granular recovery request', `<p>Escalation milestone <b>${esc(a.escalation_node_id)}</b><br>
+      Recovery node <b>${esc(a.recovery_node_id)}</b> · ${esc(a.policy_version)}</p>
+      <pre class="curl">${esc(JSON.stringify(a.preview, null, 2))}</pre>
+      ${a.status === 'awaiting_inputs' ? (a.preview.operator_fields || []).map(k => `<label class="binding">${esc(k)}<input class="cell-in" data-field="${esc(k)}"></label>`).join('') : ''}
+      <div class="row"><button class="btn primary submit" hidden></button></div>`);
+    const fields = $$('input[data-field]', dialog);
+    const submit = $('.submit', dialog);
+    if (fields.length || a.status === 'awaiting_approval') {
+      submit.hidden = false;
+      submit.textContent = fields.length ? 'Save inputs' : 'Approve demo request';
+      submit.onclick = async () => {
+        try {
+          if (fields.length) await api(`/api/assignments/${aid}/inputs`, {values: Object.fromEntries(fields.map(f => [f.dataset.field, f.value]))});
+          else await api(`/api/assignments/${aid}/approve`, {});
+          dialog.close(); await refresh(true);
+        } catch (e) { $('.error', dialog).textContent = e.message; }
+      };
+    }
+  } catch (e) { toast(e.message, true); }
+};
+
 window.reviewMonitor = () => {
   const journey = S.data.journey, draft = journey.draft;
   const dialog = document.createElement('dialog');
@@ -520,6 +595,7 @@ function versionDiff(a, b) {
     const x = A[id], y = B[id];
     if (!y) { out.push(`<b>${esc(x.label)}</b> added`); continue; }
     const ch = [];
+    if (JSON.stringify(x.recovery_request || null) !== JSON.stringify(y.recovery_request || null)) ch.push('recovery API inputs changed');
     if (x.label !== y.label) ch.push(`renamed from “${esc(y.label)}”`);
     if (x.owner !== y.owner) ch.push(`owner ${esc(y.owner)} → ${esc(x.owner)}`);
     if (x.sla_value !== y.sla_value || x.sla_unit !== y.sla_unit) ch.push(`target ${esc(y.sla_value ?? '—')} ${esc(y.sla_unit || '')} → ${esc(x.sla_value ?? '—')} ${esc(x.sla_unit || '')}`);
@@ -616,6 +692,7 @@ window.signComms = (pid, approve) => act(() => api(`/api/problems/${pid}/comms`,
 P.recovery = async () => {
   const d = await api('/api/assignments');
   const A = d.assignments, now = S.sum.t;
+  const held = A.filter(a => a.status === 'awaiting_inputs');
   const approvals = A.filter(a => a.status === 'awaiting_approval');
   const doer = A.filter(a => a.executor === 'doer' && a.status === 'awaiting_proof');
   const verified = A.filter(a => a.status === 'verified').slice(0, 12);
@@ -627,16 +704,16 @@ P.recovery = async () => {
   inbox.forEach(a => { (groups[a.problem || a.state] = groups[a.problem || a.state] || []).push(a); });
   return `<div class="page-h"><div><span class="kicker">Supervision Agent</span><h1>Recovery</h1><p>Every stuck customer has exactly one live owner. The Doer acts inside its guardrail tier; people get what needs judgement. Nothing closes until the source system proves the next state.</p></div></div>
   <div class="lanes">
-    <div><div class="lane-h"><h2>Doer Agent</h2><span class="chip brand">${doer.length} awaiting proof</span></div>
-      ${approvals.length ? `<div class="banner info"><span>✋</span><div><b>${approvals.length} Assisted-tier action(s) need sign-off</b><div class="row" style="margin-top:6px">${approvals.slice(0, 6).map(a => `<button class="btn sm" onclick="act(()=>api('/api/assignments/${a.id}/approve',{}),'Approved — Doer acting')">Approve ${a.run}</button>`).join('')}</div></div></div>` : ''}
-      ${doer.slice(0, 10).map(a => `<div class="task doer"><div class="row between"><span class="tt">${esc(a.title)}</span>${due(a)}</div><div class="small muted">${a.run} · ${esc(a.customer)} · attempt ${a.attempt} · ${a.problem || ''}</div><div class="small mono">${a.receipts.map(r => r.receipt).join(', ')}</div><div class="small">Receipt is not proof — waiting for “${esc(a.state_label)}” to move. ${why(a.decision_action || a.decision)}</div></div>`).join('') || '<div class="empty">Doer queue is empty.</div>'}
+    <div>${held.length ? `<div class="card"><h3>Waiting for recovery inputs</h3>${held.map(a => `<p><button class="btn sm" onclick="reviewRecoveryTask('${a.id}')">${esc(a.run)} · ${esc(a.recovery_node_id || a.state)}</button><br><span class="small">${esc(Object.values(a.input_errors || {}).join(' · '))}</span></p>`).join('')}</div>` : ''}<div class="lane-h"><h2>Doer Agent</h2><span class="chip brand">${doer.length} awaiting proof</span></div>
+      ${approvals.length ? `<div class="banner info"><span>✋</span><div><b>${approvals.length} Assisted-tier action(s) need sign-off</b><div class="row" style="margin-top:6px">${approvals.slice(0, 6).map(a => `<button class="btn sm" onclick="reviewRecoveryTask('${a.id}')">Review ${a.run}</button>`).join('')}</div></div></div>` : ''}
+      ${doer.slice(0, 10).map(a => `<div class="task doer"><div class="row between"><span class="tt">${esc(a.title)}</span>${due(a)}</div><div class="small muted">${a.run} · ${esc(a.customer)} · attempt ${a.attempt} · ${a.problem || ''}</div><div class="small mono">${a.receipts.map(r => esc(r.receipt)).join(', ')} · ${esc(a.escalation_node_id)} → ${esc(a.recovery_node_id || a.state)}</div><div class="small">Receipt is not proof — waiting for “${esc(a.state_label)}” to move. ${why(a.decision_action || a.decision)}</div></div>`).join('') || '<div class="empty">Doer queue is empty.</div>'}
       <h3 style="margin-top:14px">Recently verified</h3>${verified.map(a => `<div class="task" style="padding:7px 11px"><span class="chip ok">✓</span> <b>${a.run}</b> <span class="small muted">${esc(a.proof.state)} proven by ${esc(a.proof.source)} at ${clock(a.proof.t)} · ${a.executor === 'doer' ? 'Doer' : esc(a.done_by || a.assignee)}</span></div>`).join('') || '<div class="muted small">None yet.</div>'}
     </div>
     <div><div class="lane-h"><h2>Human inbox</h2><span class="chip human">${inbox.length} open</span><span class="chip bad">${inbox.filter(a => a.level > 0).length} escalated</span></div>
       ${Object.entries(groups).map(([g, items]) => `<div class="card" style="padding:12px 14px;margin-bottom:10px"><div class="row between"><b>${esc(items[0].title)}</b><span class="small muted">${g} · ${items.length} customer(s) · ${esc(items[0].team)} <button class="btn sm" onclick="doneAll('${items.map(a => a.id).join(',')}')">Mark all done</button></span></div>
         <ol>${(items[0].steps || []).map(s => `<li>${esc(s)}</li>`).join('')}</ol>
         ${items.slice(0, 8).map(a => `<div class="task ${a.level ? 'esc' : 'human'}"><div class="row between"><span><b>${a.run}</b> · ${esc(a.customer)} <span class="muted small">${esc(a.phone)} · ${inr(a.premium)}</span></span>${due(a)}</div>
-          <div class="row between" style="margin-top:4px"><span class="small">${esc(a.assignee)}${a.level ? ` <span class="chip bad">L${a.level + 1} escalation</span>` : ''} ${a.ticket ? '<span class="chip warn">customer called</span>' : ''}</span><span><button class="btn ok sm" onclick="act(()=>api('/api/assignments/${a.id}/complete',{}),'Marked done — waiting for source evidence')">Mark done</button> ${why(a.decision)}</span></div></div>`).join('')}
+          <div class="row between" style="margin-top:4px"><span class="small">${esc(a.assignee)}${a.level ? ` <span class="chip bad">L${a.level + 1} escalation</span>` : ''} ${a.ticket ? '<span class="chip warn">customer called</span>' : ''}</span><span><button class="btn ok sm" onclick="act(()=>api('/api/assignments/${a.id}/complete',{}),'Marked done — waiting for source evidence')">Mark done</button> ${a.recovery_adapter ? `<button class="btn sm" onclick="reviewRecoveryTask('${a.id}')">Request</button>` : ''} ${why(a.decision)}</span></div></div>`).join('')}
         ${items.length > 8 ? `<div class="small muted">+${items.length - 8} more</div>` : ''}</div>`).join('') || '<div class="card empty">Inbox zero.</div>'}
       ${proof.length ? `<h3>Done by people, awaiting proof</h3>${proof.slice(0, 8).map(a => `<div class="task"><b>${a.run}</b> <span class="small muted">${esc(a.done_by)} marked done ${clock(a.done_t)} — waiting for source evidence</span></div>`).join('')}` : ''}
     </div>
@@ -719,7 +796,7 @@ window.openRun = async id => {
   d.assignments.forEach(a => a.history.forEach(h => items.push({ t: h.t, cls: a.executor === 'doer' ? 'act' : 'hum', html: `<span class="small">${esc(a.id)} · ${esc(h.what)}</span> ${h.ref ? why(h.ref) : ''}` })));
   if (o.ticket) items.push({ t: o.ticket.t, cls: 'hum', html: `<b>Customer contacted support</b> (${esc(o.ticket.channel)} ${esc(o.ticket.id)})<div class="quote">“${esc(o.ticket.text)}”</div>` });
   items.sort((a, b) => a.t - b.t);
-  if (r && ['active', 'exception'].includes(r.status)) items.push({ t: S.sum.t, cls: 'wait', html: `<b>Waiting in “${esc(r.state)}”</b> for ${age(S.sum.t - r.entered)}${d.sla ? ` · SLA ${d.sla} min` : ''} ${r.overdue ? '<span class="chip bad">overdue</span>' : r.evidence_pending ? '<span class="chip warn">evidence pending (source lag)</span>' : ''}` });
+  if (r && ['active', 'exception'].includes(r.status)) items.push({ t: S.sum.t, cls: 'wait', html: `<b>Waiting in “${esc(r.state)}”</b> for ${age(S.sum.t - r.entered)}${d.checkpoint ? ` · ${esc(d.checkpoint.node_id)} · ${esc(d.checkpoint.classification)}` : ''} ${r.overdue ? '<span class="chip bad">overdue</span>' : r.evidence_pending ? '<span class="chip warn">evidence pending (source lag)</span>' : ''}` });
   drawer(`<div><span class="kicker">Customer run</span><h2 style="margin:4px 0 0;font-size:17px">${esc(o.id)} · ${esc(o.customer)}</h2><div class="row small" style="margin-top:4px"><span class="chip">${inr(o.premium)}</span><span class="chip">${esc(o.payment_method)}</span><span class="chip">${o.add_ons} add-ons</span><span class="chip">${esc(o.vehicle)}</span><span class="chip">${esc(o.city)}</span>${r ? `<span class="chip ${r.status === 'completed' ? 'ok' : r.overdue ? 'bad' : ''}">${esc(r.status)}</span>` : ''}</div></div>`,
     `${d.problem ? `<section><div class="banner risk"><span>!</span><div><b>${d.problem.id}: ${esc(d.problem.title)}</b><a href="#/problems/${d.problem.id}" onclick="closeDrawer()">Open problem →</a></div></div></section>` : ''}
      <section><h3>Timeline</h3><ul class="timeline">${items.map(x => `<li class="${x.cls}"><div class="tm">${clock(x.t)}</div>${x.html}</li>`).join('')}</ul></section>

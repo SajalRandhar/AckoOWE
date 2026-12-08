@@ -129,6 +129,7 @@ class EndToEnd(unittest.TestCase):
         self.assertTrue(any('approval' in x for x in out['errors']))
         self.assertTrue(any('SLA' in x for x in out['errors']))
         self.e.edit_draft('document.sent', {'sla_min': 15})
+        self.e.edit_draft('payment.captured', {'recovery_automation': 'ai_agent'})
         self.assertFalse(self.e.approve()['ok'])
         for state in self.e.journey['draft']['states']:
             self.assertTrue(self.e.save_node(state['id'])['ok'])
@@ -178,7 +179,10 @@ class EndToEnd(unittest.TestCase):
             self.e.run_skill('release', fix=upi['id'], approval=None)
         self.e.launch_fix(upi['id'])
         self.e.launch_fix(pdf['id'])
-        self.e.fast_forward(60)
+        for _ in range(6):
+            self.e.fast_forward(30)
+            if all(self.e.problems[f['problem']].get('fix_verified') for f in (upi, pdf)):
+                break
         for f in (upi, pdf):
             p = self.e.problems[f['problem']]
             self.assertTrue(p.get('fix_verified'), p.get('post_deploy'))
@@ -191,8 +195,9 @@ class EndToEnd(unittest.TestCase):
         self.assertEqual(a['status'], 'awaiting_proof')
         self.e.fast_forward(30)
         self.assertEqual(self.e.assignments[a['id']]['status'], 'verified')
-        self.assertTrue(all(r['state'] not in ('document.sent',) or not r['overdue'] or r['entered'] + 10 + 12 < self.e.now
-                            for r in self.e.runs.values()))
+        for r in self.e.runs.values():
+            if r['overdue']:
+                self.assertEqual(self.e.monitor_source.alerts[r['id']]['classification'], 'SLA Breached')
 
     def test_7_persistence(self):
         self.e.save()
@@ -328,6 +333,7 @@ class NodeProperties(unittest.TestCase):
         self.assertIn('override', st['recovery_automation_basis'])
         e.edit_draft('payment.captured', {'recovery_automation': 'human'})
         # an autonomous-floor node with no composed recovery action still refuses the agent
+        self.addCleanup(st.update, recovery_curl=st['recovery_curl'])
         st['recovery_curl'] = dict(value=None, tier='gap', method=None, path=None, host=None)
         with self.assertRaises(PermissionError):
             e.edit_draft('payment.captured', {'recovery_automation': 'ai_agent'})

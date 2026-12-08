@@ -102,8 +102,11 @@ def save(db, result, prior):
         if active and not case_id:
             case_id = "case_" + uuid4().hex
         revision = prior["revision"] if prior else 0
-        if active and (not prior or signature != prior["signature"] or
-                       json.loads(prior["latest"]).get("assessment_policy") != ASSESSMENT_POLICY):
+        prior_result = json.loads(prior["latest"]) if prior else {}
+        previous_deadlines = prior_result.get("deadlines") or [{}]
+        previous_progress = previous_deadlines[0].get("forecast", {}).get("from_node")
+        if active and (not prior or signature != prior["signature"] or previous_progress != result.get("progress_node_id") or
+                       prior_result.get("assessment_policy") != ASSESSMENT_POLICY):
             revision += 1
         result.update(case_id=case_id, revision=revision,
                       mode=db.execute("SELECT mode FROM database_mode").fetchone()[0])
@@ -128,6 +131,8 @@ def inbox(db):
     for row in rows:
         result = json.loads(row[0])
         if result["classification"] in (BREACH, RISK) and result.get("node_id"):
+            result.setdefault("escalation_node_id", result["node_id"])
+            result.setdefault("progress_node_id", result["deadlines"][0]["forecast"]["from_node"])
             yield result
 
 

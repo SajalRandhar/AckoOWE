@@ -19,6 +19,7 @@ from urllib.parse import parse_qs, urlparse
 from analyst_agent.monitor import store as analyst_store
 from owe.discovery import api as dx
 from owe.journey_approval import journey_digest
+from owe import fixture_recovery
 from owe.engine import EPOCH_LABEL, Engine
 
 STATIC = Path(__file__).parent / 'static'
@@ -152,7 +153,8 @@ class Views:
         asg = [a for a in e.assignments.values() if a['run'] == oid]
         v = e.active_version()
         sla = v['index'][r['state']].get('sla_min') if r and v else None
-        return dict(run=r, order=o.view(), events=evs, errors=errs, assignments=asg, sla=sla,
+        checkpoint = e.monitor_source.alerts.get(oid) if r and e.sla_attention(r) else None
+        return dict(run=r, order=o.view(), events=evs, errors=errs, assignments=asg, sla=sla, checkpoint=checkpoint,
                     problem=self.problem_card(e.problems[r['problem']]) if r and r.get('problem') in e.problems else None)
 
     def runs(self, q):
@@ -255,6 +257,12 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json(v.summary())
                 if p == '/api/journey':
                     return self._json(v.journey())
+                if p == '/api/journey/recovery-inputs':
+                    node = next((n for n in (e.journey['draft'] or {}).get('states', []) if n['id'] == q.get('node')), None)
+                    if not node:
+                        return self._json(dict(error='Unknown draft node'), 404)
+                    return self._json(dict(api=fixture_recovery.API, proposed=fixture_recovery.proposed(node),
+                                           configured=node.get('recovery_request')))
                 if p == '/api/guardrails':
                     from owe.guardrail_rubric import catalogue
                     return self._json({**catalogue(), 'review_checks': [dict(id=k, label=v) for k, v in e.REVIEW_CHECKS]})
@@ -279,6 +287,11 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json(v.runs(q))
                 if p.startswith('/api/runs/'):
                     return self._json(v.run_detail(p.split('/')[-1]))
+                if p.startswith('/api/assignments/') and p.endswith('/request'):
+                    a = e.assignments[p.split('/')[-2]]
+                    preview = e.recovery_request(a)
+                    return self._json(dict(status=a['status'], recovery_node_id=a['recovery_node_id'],
+                        escalation_node_id=a['escalation_node_id'], policy_version=a['policy_version'], preview=preview))
                 if p == '/api/assignments':
                     return self._json(v.assignments())
                 if p == '/api/fixes':
@@ -308,6 +321,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json(v.repo())
         except KeyError as exc:
             return self._json(dict(error=f'Not found: {exc}'), 404)
+        except ValueError as exc:
+            return self._json(dict(error=str(exc)), 409)
         if p.startswith('/api/'):
             return self._json(dict(error='Unknown endpoint'), 404)
         f = (STATIC / ('index.html' if p == '/' else p.lstrip('/'))).resolve()
@@ -331,6 +346,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(e.discover(b.get('intent')))
             if p == '/api/journey/edit':
                 return self._json(e.edit_draft(b['state'], b['changes'], b.get('who')))
+            if p == '/api/journey/recovery-preview':
+                with e.lock:
+                    node = next((n for n in (e.journey['draft'] or {}).get('states', []) if n['id'] == b.get('state')), None)
+                    if not node:
+                        raise ValueError('Unknown draft node')
+                    return self._json(fixture_recovery.resolve(node, b['config'], order_id='MTR-DEMO',
+                        evidence_order='MTR-DEMO', key='demo-preview', operator={}))
             if p == '/api/journey/node/save':
                 return self._json(e.save_node(b['state']))
             if p == '/api/journey/save':
@@ -341,6 +363,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(e.approve(b.get('who'), b.get('note', '')))
             if p == '/api/journey/publish':
                 return self._json(e.publish())
+            if p.startswith('/api/assignments/') and p.endswith('/inputs'):
+                return self._json(e.supply_recovery_inputs(p.split('/')[-2], b['values']))
             if p.startswith('/api/assignments/') and p.endswith('/complete'):
                 return self._json(e.human_complete(p.split('/')[-2], b.get('who'), b.get('note', '')))
             if p.startswith('/api/assignments/') and p.endswith('/approve'):

@@ -36,6 +36,18 @@ Turns an intent ("customer pays for a motor policy and receives the PDF") into a
 reviewable state graph that is grounded in code and observed behaviour, with a
 complete, defaulted property set on every node.
 
+## Demo recovery inputs
+
+In Journey Studio, open a node under Node review, expand its details and select
+**Configure demo recovery inputs** under Recovery curl. For the registered
+republish route, bind the path order ID to the current case, its verified node
+event, or operator input. Bind the body topic to the mapped topic, a matching
+reviewed constant, or operator input. Preview uses a synthetic order. Save
+the draft, review the node, then approve and publish the journey. Existing
+cases keep their original version. Legacy versions without approved bindings
+require a specialist. The demo supplies the idempotency key and simulates the
+request inside the fixture service.
+
 ## Procedure
 
 1. **Read code at a pinned commit** with `git.read` (`ls-tree`, `show`). Parse each service

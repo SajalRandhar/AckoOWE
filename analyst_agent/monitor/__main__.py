@@ -90,6 +90,8 @@ def assess(db, policy, instance, probe, clock, *, expected_generation=None):
                   checked_at=stamp(now), classified_at=stamp(now) if label else None,
                   classification=label, state=state, deadlines=deadlines,
                   node_id=trigger["to_node"] if trigger else None,
+                  escalation_node_id=trigger["to_node"] if trigger else None,
+                  progress_node_id=trigger["forecast"]["from_node"] if trigger else None,
                   trigger_rule_id=trigger["rule_id"] if trigger else None,
                   evidence=evidence, milestones=milestones, evidence_gaps=gaps,
                   completed_late_rules=missed, skipped_nodes=sorted(skipped), next_check=schedule,

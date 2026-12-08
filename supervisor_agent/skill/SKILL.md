@@ -56,9 +56,11 @@ using the documented inbox command. Accept the `analyst.monitor.v1` schema.
 Fixture records are for draft review. Keep the supplied case ID and revision,
 escalation checkpoint deadline, forecast, actionable owner, evidence, and next check.
 For Doer + Human Ticket, retain both responsibilities on the same case.
-Look up any recovery binding in the Mapper using the packet’s journey, version,
-and top-level `node_id`. The `next_check.escalation_node_id` identifies the
-Analyst timer. Persist the accepted revision before acknowledgement and consult current case
+Use `escalation_node_id` (also exposed as `node_id`) for the decision and
+`next_check` for the Analyst timer. Use `progress_node_id` and current
+authoritative state evidence to select the granular recovery node, including a
+proven exception branch. Look up its recovery binding using the case’s pinned
+journey version and record the selected `recovery_node_id` on the assignment. Persist the accepted revision before acknowledgement and consult current case
 state before dispatch. Recovery bindings come directly from the approved map.
 Use the file-based steps below for retrospective Analyst runs.
 

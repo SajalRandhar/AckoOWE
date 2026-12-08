@@ -162,11 +162,13 @@ class Policy:
             anchor = reached.get(rule.start)
             if anchor is None or rule.end in skipped:
                 continue
-            deadline = anchor + timedelta(seconds=rule.sla_s)
             end = reached.get(rule.end)
+            if end is not None and end < anchor:
+                raise ValueError("out-of-order milestone evidence")
+            if rule.kind == "node" or (rule.kind == "customer" and end is None):
+                continue
+            deadline = anchor + timedelta(seconds=rule.sla_s)
             if end is not None:
-                if end < anchor:
-                    raise ValueError("out-of-order milestone evidence")
                 if end > deadline:
                     missed.append(rule.id)
                 continue

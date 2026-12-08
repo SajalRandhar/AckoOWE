@@ -109,9 +109,12 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    A["Analyst flags an escalation milestone<br/>and the run has no live assignment"] --> B["Look up the stuck state's playbook and published guardrail"]
-    B --> C{"Autonomous recovery allowed and attempts available?"}
-    C -->|Yes| D["Assign Doer and track recovery SLA"]
+    A["Analyst flags an escalation milestone<br/>and the run has no live assignment"] --> B["Resolve the proven granular node and recovery inputs in the case's published version"]
+    B --> J{"Required inputs resolved?"}
+    J -->|Missing| K["Hold this assignment for evidence or operator input"]
+    K --> J
+    J -->|Yes| C{"Studio permits Doer execution and attempts remain?"}
+    C -->|Yes| D["Assign Doer and apply the node approval gate"]
     C -->|No| E["Assign human specialist and track recovery SLA"]
     D --> F{"Fresh source evidence confirms progress?"}
     E --> F
@@ -132,11 +135,11 @@ The [standalone Journey Supervisor contract](../supervisor_agent/skill/SKILL.md#
 
 ```mermaid
 flowchart TD
-    A["Queued Doer assignment and published playbook"] --> B{"State proof and action guards pass?"}
+    A["Queued assignment with granular node and pinned journey version"] --> B{"Checkpoint actionable, inputs valid and granular state still proven?"}
     B -->|No| C["Block action and record the reason"]
-    B -->|Yes| D["Republish allowed command with an idempotency key"]
+    B -->|Yes| D["Pass the resolved order and topic to the in-process demo adapter"]
     D --> E["Store receipt and mark awaiting proof"]
-    E --> F["State machine verifies progress using fresh source evidence"]
+    E --> F["Verify the mapped downstream node using fresh evidence for this order"]
     E -->|Recovery SLA missed| G["Supervisor rechecks and escalates as needed"]
 ```
 

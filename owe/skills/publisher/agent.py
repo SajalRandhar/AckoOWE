@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 
+from owe.fixture_recovery import validate as validate_recovery
 from owe.journey_approval import journey_digest, unapproved_nodes
 
 
@@ -23,6 +24,11 @@ def validate(draft) -> list[str]:
                 errors.append(f'“{s["label"]}” needs a positive SLA.')
             if not s.get('owner') or s['owner'] == 'Unassigned':
                 errors.append(f'“{s["label"]}” needs an owner.')
+        if s.get('recovery_request') is not None:
+            try:
+                validate_recovery(s, s['recovery_request'])
+            except ValueError as exc:
+                errors.append(f'{s["id"]}: {exc}')
         g = s.get('guardrail') or {}
         if s['kind'] in ('start', 'step', 'exception') and g.get('tier') not in ('autonomous', 'assisted', 'restricted'):
             errors.append(f'“{s["label"]}” needs a guardrail tier (autonomous, assisted or restricted).')
@@ -71,7 +77,7 @@ def run(ctx):
             'owner', 'recovery_owner', 'source', 'emitters', 'guardrail', 'approval',
             'clock_start', 'stop_condition', 'race_condition',
             'node_id', 'sla_percentile', 'escalation_node', 'escalation_reason', 'next_best_sla',
-            'recovery_automation', 'verification_curl', 'recovery_curl')
+            'recovery_automation', 'verification_curl', 'recovery_curl', 'recovery_request')
     states = [{k: s.get(k) for k in keep} for s in draft['states']]
     edges = [dict(id=e['id'], **{'from': e['from'], 'to': e['to']}) for e in draft['edges']]
     version_id = f'v{len(journey["versions"]) + 1}'
@@ -93,7 +99,9 @@ def run(ctx):
             if not o:
                 diff.append(f'Added “{s["label"]}”')
                 continue
-            for k in ('sla_min', 'owner', 'recovery_owner', 'kind', 'guardrail'):
+            if s.get('recovery_request') != o.get('recovery_request'):
+                diff.append(f'“{s["label"]}” recovery API inputs changed')
+            for k in ('sla_min', 'owner', 'recovery_owner', 'kind', 'guardrail', 'recovery_automation'):
                 if o.get(k) != s.get(k):
                     diff.append(f'“{s["label"]}” {k}: {o.get(k)} → {s.get(k)}')
     version = dict(id=version_id, analyst_policy=policy, hash=hashlib.sha256(body.encode()).hexdigest()[:12],

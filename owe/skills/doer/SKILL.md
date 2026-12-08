@@ -1,6 +1,6 @@
 ---
 name: doer
-version: 1.0.0
+version: 1.2.0
 title: Doer Agent
 role: agent
 hld_box: Doer Agent
@@ -9,18 +9,16 @@ maintainers:
   - Full team (integration)
 autonomy: auto within playbook allow-list
 tools:
-  - journey.read
-  - runs.read
   - assignments.read
-  - service.republish
+  - fixture.recover
 outputs:
   - action receipts with idempotency keys
-  - assignment updates (awaiting_proof or failed with the failed guard)
-  - decision record per action batch
+  - assignment updates and reasons for held inputs
+  - decision record per simulated dispatch
 abstains_when:
   - The run's current state is not proven by its system of record
   - A downstream state is already reached
-  - The idempotency key was already used
+  - A replay returns the existing receipt for the assignment
   - The playbook has no executable command
 guardrails:
   - Cannot mutate payments, refunds or customer data; can only re-send idempotent service commands listed in playbooks.json.
@@ -31,8 +29,6 @@ guardrails:
 
 For each queued assignment:
 
-1. **Guard** — current state proven by the expected source; no downstream state already present; idempotency key
-   `run:action:attempt` unused.
-2. **Act** — `service.republish(topic, run, key)`; record the receipt on the assignment.
-3. **Hand to proof** — status `awaiting_proof`. The state machine closes the assignment when fresh evidence arrives.
-   If none arrives within the recovery SLA, Supervision marks the attempt failed and decides what happens next.
+1. Read the pinned granular node and its approved request bindings on the assignment.
+2. Use `fixture.recover(assignment_id)`. The adapter verifies the current escalation, executor, guardrail, source evidence and case identity, then resolves the inputs. Unresolved inputs hold the same assignment.
+3. Record the simulated request and receipt. Verify the mapped downstream proof from its authoritative fixture source.

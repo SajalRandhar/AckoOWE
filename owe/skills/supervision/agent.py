@@ -6,7 +6,7 @@ from collections import defaultdict
 from pathlib import Path
 
 PLAYBOOKS = json.loads((Path(__file__).parent / 'playbooks.json').read_text())
-OPEN = ('queued', 'awaiting_approval', 'awaiting_proof', 'open', 'escalated')
+OPEN = ('queued', 'awaiting_inputs', 'awaiting_approval', 'awaiting_proof', 'open', 'escalated')
 
 
 def playbook_for(state):
@@ -37,13 +37,15 @@ def run(ctx):
         if not r or r['state'] != a['state'] or r['status'] in ('completed', 'closed'):
             update[a['id']] = dict(status='cancelled', cancelled_reason='Run moved on without this assignment.')
             continue
-        if r['id'] not in alerts:
+        alert = alerts.get(r['id'])
+        same_handoff = alert and a.get('case_id') == alert['case_id'] and a.get('policy_version') == alert['version']
+        if not same_handoff or a.get('escalation_rule_id') != alert['span_id'] or a.get('recovery_node_id') != r['state']:
             if a['status'] == 'awaiting_proof':
                 # An action already happened. Keep listening for evidence without escalating.
                 continue
             update[a['id']] = dict(status='cancelled', cancelled_reason='No current actionable escalation milestone.')
             continue
-        if now <= a['due_t'] or a['status'] == 'awaiting_approval':
+        if now <= a['due_t'] or a['status'] in ('awaiting_approval', 'awaiting_inputs'):
             continue
         if a['executor'] == 'doer':
             update[a['id']] = dict(status='failed', failed_t=round(now, 3),
@@ -85,7 +87,11 @@ def run(ctx):
             continue
         version = versions[alerts[r['id']]['version']]
         st = version['index'].get(r['state'])
-        if st is None:
+        alert = alerts[r['id']]
+        progress = alert.get('progress_node')
+        if st is None or (progress != r['state'] and not (
+                st['kind'] == 'exception' and any(edge['from'] == progress and edge['to'] == r['state']
+                                                  for edge in version['edges']))):
             continue
         play = playbook_for(r['state'])
         prior = history[(r['id'], r['state'])]
@@ -98,8 +104,11 @@ def run(ctx):
             reason = 'no playbook for this state'
         tier = (st.get('guardrail') or {}).get('tier', 'restricted')  # locked in the published version
         mode = {'autonomous': 'auto', 'assisted': 'approve'}.get(tier, 'human') if play['executor'] == 'doer' else 'human'
-        if play['executor'] == 'doer' and mode == 'human':
-            reason = 'Restricted tier: human only'
+        request = st.get('recovery_request') if play['executor'] == 'doer' else None
+        recovery_action = play['id']
+        if play['executor'] == 'doer' and (mode == 'human' or st.get('recovery_automation') != 'ai_agent' or not request):
+            mode = 'human'
+            reason = 'Human recovery selected in Studio' if request else 'No approved demo recovery API inputs'
             play = {**next(p for p in PLAYBOOKS if p['id'] == 'escalated_recovery'), 'topic': play.get('topic'),
                     'title': play['title'] + ' (manual)', 'from': play['id']}
         if play['executor'] == 'doer' and doer_tries >= settings['doer_max_attempts']:
@@ -121,6 +130,8 @@ def run(ctx):
         seq += 1
         a = dict(id=aid, run=r['id'], problem=r.get('problem'), state=r['state'], state_label=st['label'],
                  executor=executor, action=play['id'], title=play['title'], playbook=play, team=team, assignee=who,
+                 case_id=alert['case_id'], case_ref=alert['case_ref'], recovery_node_id=st['id'],
+                 recovery_action_id=recovery_action, recovery_adapter=(request or {}).get('adapter'),
                  escalation_rule_id=alerts[r['id']]['span_id'], escalation_node_id=alerts[r['id']]['node_id'],
                  policy_version=version['id'], level=0, created_t=round(now, 3), due_t=round(due, 3), status=status,
                  attempt=sum(1 for x in prior if x['executor'] == executor) + 1, receipts=[], reason=reason,

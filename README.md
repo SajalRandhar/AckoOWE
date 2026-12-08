@@ -1,6 +1,6 @@
 # ACKO OWE
 
-> **OWE Journey Resolution (current build).** `./run-demo` starts the agentic platform at http://127.0.0.1:8776.
+> **OWE Journey Resolution (current build).** `./run-demo` starts the agentic platform at http://127.0.0.1:8776 with fixture discovery, local recovery and hosted model calls disabled.
 > It opens on **Ask OWE**: describe a customer problem, and the Brief and live Source Discovery (BigQuery, Segment
 > events, code, Source Atlas) run on their own — see [owe/discovery](owe/discovery/README.md). Then:
 > source discovery → journey mapping → save in Journeybook → node approvals → journey approval → publish → state machine → Analyst →

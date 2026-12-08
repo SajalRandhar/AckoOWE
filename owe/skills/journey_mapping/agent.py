@@ -13,6 +13,7 @@ import subprocess
 from collections import defaultdict
 from pathlib import Path
 
+from owe.fixture_recovery import proposed as proposed_recovery
 from owe.world import source_for
 from owe.skills.journey_mapping.monitor import fixture_proposal, measure_spans
 from owe.skills.journey_mapping.properties import (
@@ -395,6 +396,7 @@ def draft_journey(repo, sha: str, events, now: float, intent: str,
         st['next_best_sla'] = st['sla_min'] if st['escalation_node'] else None
         st['verification_curl'] = curl_composer.compose_verification(st['id'], routes, registry, service, sha)
         st['recovery_curl'] = curl_composer.compose_recovery(st['id'], g, routes, ops_routes, registry, service, sha)
+        st['recovery_request'] = proposed_recovery(st)
         automation, basis = recommend_automation(st['recovery_curl'], g)
         st['recovery_automation'] = automation
         st['recovery_automation_basis'] = basis

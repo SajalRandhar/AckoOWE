@@ -34,9 +34,11 @@ class FixtureSource:
     def refresh_alerts(self, db, journey_id):
         # Recovery eligibility follows the latest decision, including acknowledged cases
         # whose recovery SLA is still running. A newer observation can withdraw it.
-        rows = db.execute("""SELECT case_ref, version, generation, checked_at, next_check_at,
+        rows = db.execute("""SELECT case_id, case_ref, version, generation, checked_at, next_check_at,
                                     json_extract(latest, '$.classification') AS classification,
                                     json_extract(latest, '$.trigger_rule_id') AS span_id,
+                                    json_extract(latest, '$.deadlines[0].forecast.from_node') AS progress_node,
+                                    json_extract(latest, '$.deadlines[0].due_at') AS due_at,
                                     json_extract(latest, '$.node_id') AS node_id
                              FROM runs WHERE journey=? AND case_id IS NOT NULL
                              AND json_extract(latest, '$.assessment_policy')=?

@@ -25,10 +25,11 @@ from collections import Counter, defaultdict
 from dataclasses import asdict
 from pathlib import Path
 
-from owe import fixture_monitor, fixture_repo
+from owe import fixture_monitor, fixture_recovery, fixture_repo
 from owe.discovery.connectors.deployments import HostRegistry
 from owe.journey_approval import journey_digest, node_digest, unapproved_nodes
 from owe.skills.publisher.agent import validate as validate_journey
+from owe.skills.supervision.agent import OPEN, playbook_for
 from owe.skillkit import Context, Ledger, Toolkit, load_skills
 from owe.storage.artifact_store import ArtifactStore
 from owe.world import ServiceRuntime, World
@@ -56,7 +57,7 @@ EPOCH_LABEL = '2026-12-05T03:00:00+05:30'  # virtual minute 0
 
 class Engine:
     def __init__(self, state_dir: Path, seed: int = 7, fresh: bool = False):
-        self.dir = Path(state_dir)
+        self.dir = Path(state_dir).resolve()
         if fresh and self.dir.exists():
             shutil.rmtree(self.dir)
         self.dir.mkdir(parents=True, exist_ok=True)
@@ -216,7 +217,7 @@ class Engine:
         T.register('git.commit', self._tool_commit, True, 'Commit on an owe/* branch inside its worktree.')
         T.register('git.merge', self._tool_merge, True, 'Merge an approved owe/* branch into main.')
         T.register('service.deploy', self._tool_deploy, True, 'Deploy a commit to the running service.')
-        T.register('service.republish', self._tool_republish, True, 'Re-send an idempotent service command.')
+        T.register('fixture.recover', self._dispatch_doer_recovery, True, 'Resolve and execute a queued demo recovery assignment.')
         T.register('notify.send', self._tool_notify, True, 'Send an alert to a person or channel.')
         T.register('journey.read', lambda: self.journey, doc='Read draft and published journey versions.')
         T.register('journey.activate', self._tool_activate, True, 'Activate a compiled journey version.')
@@ -282,10 +283,101 @@ class Engine:
         sha = self.runtime.deploy(sha)
         return sha
 
-    def _tool_republish(self, topic, order_id, idempotency_key):
-        self.world.republish(topic, order_id)
-        return dict(receipt=f'RCPT-{abs(hash(idempotency_key)) % 10**8:08d}', topic=topic, order=order_id,
-                    idempotency_key=idempotency_key, t=round(self.now, 3))
+    def recovery_request(self, assignment, operator=None):
+        """Resolve the pinned granular action against the same fixture order used for intake."""
+        version = next((v for v in self.journey['versions'] if v['id'] == assignment.get('policy_version')), {})
+        if (version.get('analyst_policy') or {}).get('fixture_only') is not True:
+            raise ValueError('Recovery requires a published fixture policy.')
+        node = version['index'].get(assignment.get('recovery_node_id'))
+        if not node or not node.get('recovery_request'):
+            raise ValueError('Recovery inputs need review and publication in Journey Studio.')
+        run = self.runs[assignment['run']]
+        if assignment['state'] != node['id'] or run['state'] != node['id'] or not self.sla_attention(run):
+            raise ValueError('The case or granular node has moved on.')
+        alert = self.monitor_source.alerts[run['id']]
+        if any(alert[k] != assignment[key] for k, key in (
+                ('case_id', 'case_id'), ('case_ref', 'case_ref'), ('version', 'policy_version'),
+                ('node_id', 'escalation_node_id'), ('span_id', 'escalation_rule_id'))):
+            raise ValueError('The escalation handoff has changed.')
+        ref = assignment['case_ref']
+        source = self.monitor_source
+        source.ingest(self.world.events)
+        fixture_order = source.order_ids.get(ref)
+        if fixture_order != run['id'] or fixture_order not in self.world.orders:
+            raise ValueError('Case identity could not be resolved.')
+        observed = source.by_node[(node['id'], node['source']['name'])].get(ref)
+        if not observed:
+            raise ValueError('Granular state has no authoritative fixture observation.')
+        downstream = [version['index'][e['to']] for e in version['edges'] if e['from'] == node['id']]
+        if any(ref in source.by_node[(n['id'], n['source']['name'])] for n in downstream):
+            raise ValueError('A downstream state is already proven.')
+        return fixture_recovery.resolve(
+            node, node['recovery_request'], order_id=fixture_order, evidence_order=fixture_order,
+            key=fixture_recovery.request_key(assignment),
+            operator=assignment.get('operator_inputs', {}) if operator is None else operator)
+
+    def _dispatch_doer_recovery(self, aid):
+        with self.lock:
+            return self._dispatch_recovery(aid, 'doer')
+
+    def _dispatch_recovery(self, aid, executor):
+        a = self.assignments[aid]
+        request = self.recovery_request(a)
+        version = next(v for v in self.journey['versions'] if v['id'] == a['policy_version'])
+        node = version['index'][a['recovery_node_id']]
+        play = playbook_for(node['id'])
+        if a['executor'] != executor or not play or play['id'] != a['recovery_action_id']:
+            raise ValueError('This assignment cannot dispatch the mapped action.')
+        if executor == 'doer':
+            tier = node['guardrail']['tier']
+            if node.get('recovery_automation') != 'ai_agent' or tier not in ('assisted', 'autonomous'):
+                raise ValueError('This granular node requires human recovery.')
+            if tier == 'assisted' and not a.get('approved_by'):
+                raise ValueError('This action requires approval.')
+        key = request['headers']['Idempotency-Key']
+        for receipt in a.get('receipts', []):
+            if receipt['idempotency_key'] == key:
+                return receipt
+        if a['status'] not in (('queued',) if executor == 'doer' else ('open', 'escalated')):
+            raise ValueError('Assignment is not ready to act.')
+        if request['missing']:
+            raise ValueError('Recovery inputs are unresolved.')
+        last_event_id = self.world.events[-1].id
+        topic, order = request['body']['topic'], request['path_params']['order_id']
+        self.world.republish(topic, order)
+        receipt = dict(receipt='RCPT-' + key[5:17], topic=topic, order=order, request=request,
+                       after_event=last_event_id, idempotency_key=key, t=round(self.now, 3), proof_node=fixture_recovery.API['actions'][node['id']]['proof_node'])
+        a['receipts'].append(receipt)
+        return receipt
+
+    def refresh_recovery_inputs(self, a):
+        if not a.get('recovery_adapter') or a['status'] not in ('open', 'escalated', 'queued', 'awaiting_inputs', 'awaiting_approval'):
+            return
+        try:
+            request = self.recovery_request(a)
+        except ValueError as exc:
+            a['input_errors'] = {'request': str(exc)}
+        else:
+            a['request_preview'] = request
+            a['input_errors'] = request['missing']
+        if a['input_errors'] and a['status'] != 'awaiting_inputs':
+            a['resume_status'], a['status'] = a['status'], 'awaiting_inputs'
+        elif not a['input_errors'] and a['status'] == 'awaiting_inputs':
+            a['status'] = a.pop('resume_status')
+            a['due_t'] = self.now + self.settings[a['executor'] + '_recovery_sla']
+
+    def supply_recovery_inputs(self, aid, values):
+        with self.lock:
+            a = self.assignments[aid]
+            if a['status'] != 'awaiting_inputs':
+                raise ValueError('This assignment is not waiting for inputs.')
+            request = self.recovery_request(a, values)
+            if request['missing']:
+                raise ValueError('; '.join(f'{k}: {v}' for k, v in request['missing'].items()))
+            a['operator_inputs'] = dict(values)
+            self.refresh_recovery_inputs(a)
+            self.save()
+            return a
 
     def _tool_notify(self, to, channel, text, ref=None):
         n = dict(id=f'N-{len(self.notifications) + 1:04d}', t=round(self.now, 3), to=to, channel=channel, text=text, ref=ref)
@@ -353,6 +445,9 @@ class Engine:
             draft = self.journey['draft']
             if draft is None:
                 raise ValueError('Discover a journey before editing a node.')
+            if 'recovery_request' in changes:
+                node = next(s for s in draft['states'] if s['id'] == state_id)
+                fixture_recovery.validate(node, changes['recovery_request'])
             if draft['status'] == 'published':
                 draft = json.loads(json.dumps(draft))
                 draft['status'] = 'draft'
@@ -369,7 +464,7 @@ class Engine:
             st = next(s for s in draft['states'] if s['id'] == state_id)
             allowed = {'label', 'owner', 'recovery_owner', 'sla_min', 'kind', 'tier',
                        'clock_start', 'stop_condition', 'race_condition',
-                       'sla_percentile', 'escalation_node', 'next_best_sla', 'recovery_automation'}
+                       'sla_percentile', 'escalation_node', 'next_best_sla', 'recovery_automation', 'recovery_request'}
             diff = {}
             for k, v in changes.items():
                 if k not in allowed:
@@ -621,6 +716,7 @@ class Engine:
             self.save()  # persist the activated version before pinning it in the case database
             try:
                 fixture_monitor.sweep(self)
+                self.check_sla()
             except (ValueError, OSError, sqlite3.Error) as exc:
                 self.log('system', f'Analyst case monitor needs retry: {exc}')
                 out.setdefault('warnings', []).append('SQLite monitoring needs retry on the next tick.')
@@ -663,7 +759,10 @@ class Engine:
                 self.ingest(ev, backfill=True)
             else:
                 self.pending.append((ev.t + self.lag(ev.source), ev))
-        self.check_sla()
+        for assignment in self.assignments.values():
+            run = self.runs.get(assignment['run'])
+            if run and run['state'] == assignment['state'] and assignment['status'] in OPEN:
+                run['assignment'] = assignment['id']
 
     # ------------------------------------------------------------------ state machine
     def ingest(self, ev, backfill=False):
@@ -711,27 +810,21 @@ class Engine:
             self._verify_assignment(run, ev)
 
     def check_sla(self):
-        v = self.active_version()
-        if not v:
-            return
+        """Project the latest SQLite checkpoint decision into the demo run list."""
         for run in self.runs.values():
-            if run['status'] not in ('active', 'exception'):
-                continue
-            st = v['index'][run['state']]
-            sla = st.get('breach_threshold_min', st.get('sla_min'))
-            nxt = [v['index'][e['to']]['source']['name'] for e in v['edges'] if e['from'] == run['state']]
-            lag = max([self.lag(n) for n in nxt] or [0])
-            deadline = run['entered'] + (sla or 0)
-            # Only call a breach once the proving source is complete past the deadline.
-            run['evidence_pending'] = bool(sla) and not run['overdue'] and self.now > deadline and self.now - lag <= deadline
-            if sla and not run['overdue'] and self.now - lag > deadline:
-                run['overdue'] = True
-                run['overdue_since'] = run['entered'] + sla
+            alert = self.monitor_source.alerts.get(run['id']) if self.sla_attention(run) else None
+            overdue = bool(alert and alert['classification'] == fixture_monitor.BREACH)
+            if overdue and not run['overdue']:
                 run['breaches'] += 1
                 self.series[int(self.now // 15)]['breached'] += 1
-            if self.sla_attention(run):
-                order = self.world.orders[run['id']]
-                self.world.maybe_ticket(order, run['entered'], run['state'])
+            run['overdue'] = overdue
+            if overdue:
+                deadline = fixture_monitor.instant(alert['due_at'])
+                run['overdue_since'] = (deadline - self.monitor_source.epoch).total_seconds() / 60
+            else:
+                run.pop('overdue_since', None)
+            if alert:
+                self.world.maybe_ticket(self.world.orders[run['id']], run['entered'], run['state'])
 
     def sla_attention(self, run):
         if run['status'] not in ('active', 'exception'):
@@ -739,7 +832,13 @@ class Engine:
         alert = self.monitor_source.alerts.get(run['id'])
         if not alert:
             return False
-        # Source progress since the assessment invalidates that routing decision.
+        # The authoritative fixture can prove progress while the console feed lags.
+        version = next((v for v in self.journey['versions'] if v['id'] == alert['version']), None)
+        if not version or run['state'] not in version['index']:
+            return False
+        milestone = version['index'][alert['node_id']]
+        if alert['case_ref'] in self.monitor_source.by_node[(milestone['id'], milestone['source']['name'])]:
+            return False
         checked = (fixture_monitor.instant(alert['checked_at']) - self.monitor_source.epoch).total_seconds()
         return round(run['entered'] * 60, 6) <= checked and all(
             event['state'] != alert['node_id'] for event in run['history'])
@@ -799,9 +898,14 @@ class Engine:
             self.runs[a['run']]['assignment'] = a['id']
         for aid, change in out['update'].items():
             self.assignments[aid].update(change)
-            run = self.runs[self.assignments[aid]['run']]
-            if change.get('status') in ('cancelled',):
+            run = self.runs.get(self.assignments[aid]['run'])
+            if change.get('status') == 'cancelled' and run and run.get('assignment') == aid:
                 run['assignment'] = None
+        for a in out['create']:
+            self.refresh_recovery_inputs(a)
+        for a in self.assignments.values():
+            if a['status'] == 'awaiting_inputs' and not a.get('request_preview', {}).get('operator_fields'):
+                self.refresh_recovery_inputs(a)
         for c in out.get('comms', []):
             self.problems[c['problem']]['comms'] = c
         for p in self.problems.values():  # withdraw drafts nobody needs any more
@@ -831,8 +935,16 @@ class Engine:
 
     def _verify_assignment(self, run, ev):
         a = self.assignments.get(run['assignment'])
-        if not a or a['status'] in ('verified', 'cancelled'):
+        if not a or a['status'] not in OPEN:
             return
+        if a.get('recovery_adapter'):
+            version = next(v for v in self.journey['versions'] if v['id'] == a['policy_version'])
+            expected = fixture_recovery.API['actions'][a['recovery_node_id']]['proof_node']
+            fresh = any(ev.id > receipt['after_event'] for receipt in a['receipts'])
+            if ev.name != expected or ev.source != version['index'][expected]['source']['name'] or not fresh:
+                a.update(status='cancelled', cancelled_reason='Granular state advanced without proof of this action.')
+                run['assignment'] = None
+                return
         a.update(status='verified', verified_t=ev.t, proof=dict(event=ev.id, state=ev.name, source=ev.source,
                                                               table=ev.table, t=ev.t))
         a['history'].append(dict(t=ev.t, what=f'Fresh evidence: {ev.name} from {ev.source} (event #{ev.id}). Run advanced.'))
@@ -847,8 +959,11 @@ class Engine:
             a = self.assignments[aid]
             if a['executor'] != 'human' or a['status'] not in ('open', 'escalated'):
                 raise ValueError('Assignment is not awaiting a specialist')
-            if not self.sla_attention(self.runs[a['run']]):
-                raise ValueError('Escalation milestone no longer needs recovery')
+            run = self.runs[a['run']]
+            alert = self.monitor_source.alerts.get(run['id']) or {}
+            if (run['state'] != a.get('recovery_node_id') or not self.sla_attention(run)
+                    or a.get('escalation_rule_id') != alert.get('span_id') or a.get('policy_version') != alert.get('version')):
+                raise ValueError('Case no longer requires recovery at this granular node.')
             who = who or a.get('assignee')
             play = a['playbook']
             order = self.world.orders[a['run']]
@@ -857,7 +972,10 @@ class Engine:
             topic = play.get('resolution', {}).get('topic')
             if topic == '$retry':
                 topic = play.get('topic')
-            if topic:
+            if a.get('recovery_adapter'):
+                self._dispatch_recovery(aid, 'human')
+            elif topic and play['id'] != 'escalated_recovery':
+                # Manual specialist resolutions in the fixture have their own playbook.
                 self.world.republish(topic, a['run'])
             rec = self.ledger.human(self.now, f'{who} · Human Specialist', kind='recovery', title=f'{play["title"]} — done',
                                     summary=note or f'Completed “{play["title"]}” for {a["run"]}. Awaiting fresh source evidence.',

@@ -20,7 +20,8 @@ def digest(value):
 
 
 def node_digest(node, sha):
-    return digest({'sha': sha, **{key: node.get(key) for key in NODE_FIELDS}})
+    return digest({'sha': sha, **{key: node.get(key) for key in NODE_FIELDS},
+                   **({'recovery_request': node['recovery_request']} if node.get('recovery_request') is not None else {})})
 
 
 def journey_digest(draft):

@@ -73,7 +73,7 @@ class MonitorTest(unittest.TestCase):
         self.reached["captured"] = 110
         updated = self.assess_at(125)
         self.assertEqual(updated["classification"], TRACK)
-        self.assertIn("captured", updated["completed_late_rules"])
+        self.assertNotIn("captured", updated["completed_late_rules"])
         self.assertEqual(list(store.inbox(self.db)), [])
         self.reached["issued"] = 602
         closed = self.assess_at(605)
@@ -162,6 +162,18 @@ class MonitorTest(unittest.TestCase):
         self.assertEqual(self.assess_at(126)["classification"], TRACK)
         self.assertFalse(list(store.inbox(self.db)))
 
+    def test_progress_revises_same_breached_case_after_acknowledgement(self):
+        before = self.assess_at(420)
+        store.acknowledge(self.db, before["case_id"], before["revision"])
+        self.reached["captured"] = 430
+        after = self.assess_at(540)
+        packet, = store.inbox(self.db)
+        self.assertEqual(after["case_id"], before["case_id"])
+        self.assertEqual(packet["classification"], BREACH)
+        self.assertEqual(packet["escalation_node_id"], before["escalation_node_id"])
+        self.assertEqual(packet["progress_node_id"], "captured")
+        self.assertEqual(packet["revision"], before["revision"] + 1)
+
     def test_stale_evidence_holds_delivery(self):
         first = self.assess_at(125)
         self.stale = True
@@ -192,10 +204,12 @@ class MonitorTest(unittest.TestCase):
             self.assess_at(125)
 
 
-    def test_timer_and_recovery_lookup_use_escalation(self):
+    def test_checkpoint_timer_and_granular_recovery_lookup(self):
         result = self.assess_at(125)
         packet, = store.inbox(self.db)
         self.assertEqual(packet["node_id"], "issued")
+        self.assertEqual(packet["escalation_node_id"], "issued")
+        self.assertEqual(packet["progress_node_id"], "initiated")
         self.assertEqual(packet["trigger_rule_id"], "issuance_escalation")
         self.assertEqual(result["next_check"]["escalation_node_id"], "issuance_escalation")
         self.assertEqual(result["next_check"]["node_id"], "issued")

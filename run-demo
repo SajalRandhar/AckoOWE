@@ -17,4 +17,5 @@ if command -v lsof >/dev/null 2>&1; then
         fi
     done
 fi
+export OWE_DISCOVERY_MODE=demo OWE_OFFLINE_DEMO=1
 exec python3 -m owe.server --port "$port" --state .owe/studio
