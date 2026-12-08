@@ -6,6 +6,8 @@ These diagrams cover the nine skills loaded by the Journey Studio demo.
 
 [Diagnosis skill contract](../owe/skills/analyst/SKILL.md) · [SQLite monitor](../analyst_agent/monitor/README.md)
 
+<!-- skill: analyst -->
+
 ```mermaid
 flowchart TD
     M["Journey Mapper<br/>Node IDs, read APIs, P50 timings,<br/>escalation spans and proposed SLAs"]
@@ -39,6 +41,8 @@ The local demo reads synthetic journey events through fixture adapters. The Anal
 
 [Skill contract](../owe/skills/brief/SKILL.md)
 
+<!-- skill: brief -->
+
 ```mermaid
 flowchart TD
     A["Plain-language problem in Ask OWE"] --> B{"Customer journey or outcome identified?"}
@@ -52,6 +56,8 @@ flowchart TD
 ## Source Discovery
 
 [Skill contract](../owe/skills/source_discovery/SKILL.md)
+
+<!-- skill: source-discovery -->
 
 ```mermaid
 flowchart TD
@@ -67,6 +73,8 @@ flowchart TD
 
 [Skill contract](../owe/skills/journey_mapping/SKILL.md)
 
+<!-- skill: journey-mapping -->
+
 ```mermaid
 flowchart TD
     A["Journey intent and source evidence"] --> B{"Pinned service code and runtime binding available?"}
@@ -81,6 +89,8 @@ flowchart TD
 
 [Skill contract](../owe/skills/publisher/SKILL.md)
 
+<!-- skill: publisher -->
+
 ```mermaid
 flowchart TD
     A["Saved journey and Analyst monitoring settings"] --> B{"Node and journey approvals match this draft?"}
@@ -94,6 +104,8 @@ flowchart TD
 ## Supervision Agent
 
 [Skill contract](../owe/skills/supervision/SKILL.md)
+
+<!-- skill: supervision -->
 
 ```mermaid
 flowchart TD
@@ -116,6 +128,8 @@ The [standalone Journey Supervisor contract](../supervisor_agent/skill/SKILL.md#
 
 [Skill contract](../owe/skills/doer/SKILL.md)
 
+<!-- skill: doer -->
+
 ```mermaid
 flowchart TD
     A["Queued Doer assignment and published playbook"] --> B{"State proof and action guards pass?"}
@@ -129,6 +143,8 @@ flowchart TD
 ## Code-Fix Agent
 
 [Skill contract](../owe/skills/code_fix/SKILL.md)
+
+<!-- skill: code-fix -->
 
 ```mermaid
 flowchart TD
@@ -145,6 +161,8 @@ flowchart TD
 
 [Skill contract](../owe/skills/release/SKILL.md)
 
+<!-- skill: release -->
+
 ```mermaid
 flowchart TD
     A["Fix branch and regression evidence"] --> B{"Ready for review and engineering approval recorded?"}
@@ -153,3 +171,17 @@ flowchart TD
     D --> E["Record deployment and return eligible runs to recovery"]
     E --> F["Analyst verifies the post-deploy cohort"]
 ```
+
+## Update the app diagrams
+
+Each diagram above has a skill identifier that matches its page in **Agents & skills**.
+After editing a Mermaid block, regenerate the checked-in workflow images with
+[Mermaid CLI 11.17.0](https://github.com/mermaid-js/mermaid-cli/releases/tag/11.17.0)
+and commit the source and images together.
+
+```sh
+python3 -m owe.render_skill_diagrams --mmdc /path/to/mmdc
+```
+
+The app serves the generated images locally. Mermaid CLI and a browser are needed
+only to regenerate them. Pass `--puppeteer-config` to use a compatible installed browser.

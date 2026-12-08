@@ -65,6 +65,7 @@ Initial public research candidates, checked for repository identity on 4 Decembe
 | Portable specialist guidance | [agentskills/agentskills](https://github.com/agentskills/agentskills), [Agent Skills specification](https://agentskills.io/specification) | Adopted the portable `SKILL.md` format from the supplied OWE pack and the catalog-first loading pattern. Reference only, with no upstream code dependency. |
 | Interactive journey canvas | [xyflow/xyflow](https://github.com/xyflow/xyflow) | Node and edge UI patterns; research candidate. |
 | Trace diagram layout | [dagrejs/dagre](https://github.com/dagrejs/dagre/tree/496afb7f9b567f9c39cc83124f067ae30d3ffa31) | Adopted MIT 3.1.4 browser bundle with license notices. OWE uses it for layout and draws selectable evidence cards in the app. |
+| Skill workflow diagrams | [Mermaid CLI 11.17.0](https://github.com/mermaid-js/mermaid-cli/releases/tag/11.17.0) | MIT. Used at generation time to render repository-authored workflows. The demo serves the resulting SVG images locally. |
 | Automatic graph layout | [kieler/elkjs](https://github.com/kieler/elkjs) | Directed graph positioning; research candidate. |
 | Source-code parsing | [tree-sitter/tree-sitter](https://github.com/tree-sitter/tree-sitter) | Incremental syntax trees for code discovery; research candidate. |
 | Evidence-led source discovery | [morluto/rea at 57a33161](https://github.com/morluto/rea/tree/57a33161a36411c796049312045bd5a3dea0d265) | MIT. Adapted the question → inspection → cited evidence and coverage workflow in OWE's ACKO GitHub reader. |

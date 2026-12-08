@@ -23,6 +23,7 @@ from owe.engine import EPOCH_LABEL, Engine
 
 STATIC = Path(__file__).parent / 'static'
 HLD = [
+    dict(lane='Design and publish', box='Brief', skill='brief', text='Structure the reported problem for Source Discovery'),
     dict(lane='Design and publish', box='Source discovery', skill='source-discovery', text='Ask OWE → Brief → GBQ, events, GitHub → Source Atlas'),
     dict(lane='Design and publish', box='Journey Mapping Agent', skill='journey-mapping', text='Draft states, SLAs, owners and evidence'),
     dict(lane='Design and publish', box='Journey Manager (human)', skill=None, human=True, text='Save and approve every node, then approve the saved journey.'),
@@ -207,6 +208,13 @@ class Views:
             result['status'] = 'monitoring'
         return result
 
+    def skill_detail(self, name):
+        detail = self.e.skills[name].view(full=True)
+        diagram = f'skill-diagrams/{name}.svg'
+        if (STATIC / diagram).is_file():
+            detail['workflow_diagram'] = '/' + diagram
+        return detail
+
     def skills(self):
         e = self.e
         usage = Counter(d['skill'] for d in e.ledger.items)
@@ -293,7 +301,7 @@ class Handler(BaseHTTPRequestHandler):
                 if p == '/api/skills':
                     return self._json(v.skills())
                 if p.startswith('/api/skills/'):
-                    return self._json(e.skills[p.split('/')[-1]].view(full=True))
+                    return self._json(v.skill_detail(p.split('/')[-1]))
                 if p == '/api/settings':
                     return self._json(e.settings)
                 if p == '/api/repo':

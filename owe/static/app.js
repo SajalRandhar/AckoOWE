@@ -774,6 +774,21 @@ function analystMonitor(monitor) {
 }
 
 
+function skillWorkflow(skill) {
+  if (!skill.workflow_diagram) return '';
+  const diagram = esc(skill.workflow_diagram);
+  return `<section class="card skill-workflow" aria-labelledby="skill-workflow-title">
+    <div class="card-h">
+      <h2 id="skill-workflow-title">Workflow</h2>
+      <div class="grow"></div>
+      <a class="small" href="${diagram}" target="_blank" rel="noopener">Open full size ↗</a>
+    </div>
+    <div class="skill-workflow-viewport" tabindex="0" aria-label="Workflow diagram">
+      <img src="${diagram}" alt="${esc(skill.title)} workflow, showing inputs, decisions and outputs" decoding="async">
+    </div>
+  </section>`;
+}
+
 P.agents = async () => {
   const name = S.route[1];
   if (name) {
@@ -785,7 +800,10 @@ P.agents = async () => {
     return `<div class="page-h"><div><span class="kicker"><a href="#/agents">Agents & skills</a> / ${esc(s.name)}</span><h1>${esc(s.title)}</h1>
       <p>${isAnalyst ? 'Track individual cases against the published journey policy and review cases flagged for the Supervisor.' : esc(s.description)}</p></div></div>
     ${isAnalyst ? analystMonitor(monitor) : ''}
-    <div class="grid g-main"><div class="card md">${md(isAnalyst ? s.body.replace(/^# Analyst Agent/m, '# Problem diagnosis') : s.body)}</div>
+    <div class="grid g-main"><div class="stack">
+      ${skillWorkflow(s)}
+      <div class="card md">${md(isAnalyst ? s.body.replace(/^# Analyst Agent/m, '# Problem diagnosis') : s.body)}</div>
+    </div>
     <div class="stack"><div class="card"><h2>${isAnalyst ? 'Diagnosis skill contract' : 'Contract'}</h2><dl class="kv"><dt>Version</dt><dd class="mono">${esc(s.version)}</dd><dt>HLD box</dt><dd>${esc(s.hld_box)}</dd><dt>Role</dt><dd>${esc(s.role)}</dd><dt>Autonomy</dt><dd>${esc(s.autonomy)}</dd><dt>Maintainers</dt><dd>${(s.maintainers || []).map(esc).join('<br>')}</dd><dt>Path</dt><dd class="mono small">${esc(s.path)}/SKILL.md</dd></dl>
       <h3 style="margin-top:14px">Granted tools (enforced)</h3><div class="row">${s.tools.map(t => `<span class="chip mono">${esc(t)}</span>`).join('')}</div>
       <h3 style="margin-top:14px">Guardrails</h3><ul class="evidence">${s.guardrails.map(g => `<li><span class="k">rule</span><span>${esc(g)}</span></li>`).join('')}</ul>
@@ -890,9 +908,15 @@ async function refresh(force) {
   if (!S.settings) S.settings = await api('/api/settings').catch(() => ({}));
   renderTop(); renderNav();
   const page = S.route[0] || 'ask';
-  const auto = force || ['overview', 'live', 'recovery', 'problems'].includes(page) ||
-    (page === 'agents' && S.route[1] === 'analyst');
-  if (auto && !interacting() && !window.getSelection().toString()) await render();
+  if (interacting() || window.getSelection().toString()) return;
+  if (force || ['overview', 'live', 'recovery', 'problems'].includes(page)) {
+    await render();
+  } else if (page === 'agents' && S.route[1] === 'analyst') {
+    const panel = $('#main .analyst-monitor');
+    if (!panel) return;
+    const monitor = await api('/api/analyst/monitor').catch(() => ({status: 'unavailable'}));
+    if (panel.isConnected) panel.outerHTML = analystMonitor(monitor);
+  }
 }
 function route() {
   S.route = (location.hash.replace(/^#\/?/, '') || 'ask').split('/');

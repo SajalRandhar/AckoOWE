@@ -7,8 +7,12 @@ import shutil
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from xml.etree import ElementTree
 
 from owe.engine import Engine
+from owe.render_skill_diagrams import OUTPUT, load_workflows, source_digest
+from owe.server import HLD, Views
 from owe.skillkit import Context, Ledger, ToolDenied, Toolkit, load_skills, parse_frontmatter
 from owe.skills.source_discovery.agent import UnsafeQuery, bindings, load_pack, plan_query
 
@@ -28,6 +32,21 @@ class SkillContracts(unittest.TestCase):
             self.assertTrue(s.maintainers, f'{s.name} has no maintainers')
             self.assertTrue((s.path / 'evals' / 'cases.json').exists(), f'{s.name} has no evals')
             self.assertIsNotNone(s.module, f'{s.name} has no agent.py')
+
+    def test_skill_pages_expose_current_workflow_images(self):
+        skills = load_skills()
+        workflows = load_workflows()
+        self.assertEqual(set(workflows), set(skills))
+        self.assertEqual({box['skill'] for box in HLD if box['skill']}, set(skills))
+        views = Views(SimpleNamespace(skills=skills))
+        for name, source in workflows.items():
+            with self.subTest(skill=name):
+                detail = views.skill_detail(name)
+                self.assertEqual(detail['workflow_diagram'], f'/skill-diagrams/{name}.svg')
+                image = OUTPUT / f'{name}.svg'
+                self.assertIn(source_digest(source), image.read_text().splitlines()[0])
+                svg = ElementTree.parse(image).getroot()
+                self.assertEqual(svg.tag, '{http://www.w3.org/2000/svg}svg')
 
     def test_frontmatter_parser(self):
         meta, body = parse_frontmatter('---\nname: x\ntools:\n  - a\n  - b\n---\n# Body')
