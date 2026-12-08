@@ -576,6 +576,7 @@ VAHAN_CODEOWNERS = '''# Service ownership
 /service/vahan_flow.py     @acko/rto-integration
 /service/status_api.py     @acko/rto-integration
 /service/support_tools.py  @acko/rto-integration
+/service/auth.py           @acko/rto-integration
 '''
 
 VAHAN_FLOW = '''"""RTO Vahan upload: policy details → Vahan (Parivahan) record update → customer visibility.
@@ -714,6 +715,29 @@ def redrive_step(order_id, step):
     return {'order_id': order_id, 'step': step, 'redriven': True}
 '''
 
+VAHAN_AUTH = '''"""Scoped bearer-token issuance for the case status probe and the support re-drive.
+
+Fixture service (synthetic, labeled). This route is documentation for the
+$OWE_TOKEN placeholder the platform puts in every composed cURL: a real
+deployment issues the token from its internal identity provider, and that
+binding is unverified until the deployed Git and runtime binding is. The
+platform names this route; it never calls it.
+"""
+from service.runtime import route
+
+
+@route('POST', '/vahan/auth/token')
+def issue_support_token(subject, scopes):
+    """Issue a short-lived bearer token for read-only case status and the support re-drive.
+
+    Scoped to the subject (a support operator or the platform's read-only
+    identity) and the requested scopes; expires in 15 minutes; re-issue freely.
+    Grants no access beyond the case status fields — never customer PII.
+    """
+    return {'token': 'fixture-support-token', 'token_type': 'Bearer',
+            'expires_in': 900, 'scopes': list(scopes)}
+'''
+
 # (when, author, message, files)
 VAHAN_HISTORY = [
     ('2026-12-04T15:10:00+05:30', 'Devika Nair <devika.nair@acko.tech>',
@@ -728,6 +752,10 @@ VAHAN_HISTORY = [
     ('2026-12-07T09:20:00+05:30', 'Imran Qureshi <imran.qureshi@acko.tech>',
      'feat: idempotent step re-drive for support recovery', {
          'service/support_tools.py': VAHAN_SUPPORT_TOOLS,
+     }),
+    ('2026-12-08T10:05:00+05:30', 'Devika Nair <devika.nair@acko.tech>',
+     'feat: scoped bearer token issuance for status and re-drive access', {
+         'service/auth.py': VAHAN_AUTH,
      }),
     ('2026-12-07T09:45:00+05:30', 'Platform Bot <platform-bot@acko.tech>',
      'chore: add CODEOWNERS', {

@@ -1,6 +1,6 @@
 ---
 name: journey-mapping
-version: 2.3.0
+version: 2.4.0
 title: Journey Mapping Agent
 role: agent
 hld_box: Journey Mapping Agent
@@ -93,7 +93,9 @@ complete, defaulted property set on every node.
     other environments recorded as alternates). A verification curl must be a passive read probe —
     dangerous GETs are filtered in code. A recovery curl comes from the owning service first, then the
     internal ops console (`ops.read`; ops-sourced curls are candidate-tier). A missing route or host is
-    an explicit gap, never a guess. Every property carries its evidence tier.
+    an explicit gap, never a guess. When the owning service declares a token-issuing route (e.g.
+    `POST /vahan/auth/token`), the curl's note names it as the `$OWE_TOKEN` source with pinned evidence —
+    the platform never calls it. Every property carries its evidence tier.
 
 For authorized BigQuery, inspect partitions and dry-run a trailing-30-day read. If too slow or costly, try a
 partitioned two-day window. If neither is suitable, mark timing unmeasured. The demo has only synthetic

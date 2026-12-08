@@ -50,7 +50,7 @@ The source HLD's linear S1 → capture → issuance accepted → S0 diagram is a
 
 ## RTO Vahan policy-record update
 
-**Status:** Platform capability exercised against a synthetic, labeled fixture service (`acko-rto-vahan`). The fixture stands in for the real RTO integration so journey binding and verification can be demonstrated end-to-end; nothing here claims live ACKO or Parivahan access, and every event family it emits lands in `fixture.acko_rto_vahan.*` tables on fixture-tier hosts.  
+**Status:** Platform capability exercised against a synthetic, labeled fixture service (`acko-rto-vahan`). The fixture stands in for the real RTO integration so journey binding and verification can be demonstrated end-to-end; nothing here claims live ACKO or Parivahan access, and every event family it emits lands in `fixture.acko_rto_vahan.*` tables on fixture-tier hosts. The fixture also declares a labeled `POST /vahan/auth/token` issuance route so the composed cURLs can document where their `$OWE_TOKEN` bearer-token placeholder would come from — in production that binding (identity provider, scopes, TTL) is part of the same deployed-binding verification that keeps the journey `publishable: false`.
 **Case material:** Casebook case `c261208-d67ddc` (auto line of business; nine enumerated states from `customer.action_initiated` to `recovery.confirmed`).
 
 ### Confirmed decision — node validity policy v1 (8 December 2026)

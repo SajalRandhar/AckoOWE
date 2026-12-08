@@ -74,7 +74,7 @@ class Engine:
         self.hosts = self._load_hosts()
         self.runtime = ServiceRuntime(self.repo, self.dir / 'deploy')
         self.vahan_runtime = ServiceRuntime(self.vahan_repo, self.dir / 'deploy-vahan',
-                                            modules=('vahan_flow', 'status_api', 'support_tools'))
+                                            modules=('vahan_flow', 'status_api', 'support_tools', 'auth'))
         self.world = World(self.runtime, seed=seed, on_event=self.on_source_event,
                            extra_runtimes=[self.vahan_runtime])
         self.pending = []  # (visible_t, event) for sources that land late

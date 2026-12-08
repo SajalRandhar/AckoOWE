@@ -62,6 +62,9 @@ class NodeValidity(unittest.TestCase):
         redrive = next(r for r in routes if 'redrive' in r['path'])
         self.assertEqual(redrive['method'], 'POST', 'the re-drive is a write, never offered as a GET')
         self.assertIsNotNone(redrive['idempotent_line'], 'the re-drive carries an idempotency guard')
+        token = next(r for r in routes if r['path'] == '/vahan/auth/token')
+        self.assertEqual(token['method'], 'POST')
+        self.assertNotIn('vahan.', token['doc'], 'the token route names no re-drivable topic: it can never be mistaken for a recovery action')
 
     def test_2_every_case_step_binds_to_pinned_code_and_becomes_operational(self):
         self.assertEqual(set(self.ids), set(VAHAN_STATES))
@@ -77,6 +80,8 @@ class NodeValidity(unittest.TestCase):
             self.assertEqual(vc['tier'], 'candidate', f'{st["id"]}: fixture hosts never claim code-verified')
             self.assertEqual(vc['path'], '/vahan/cases/{order_id}/status')
             self.assertIn('rto-vahan.internal.acko.tech', vc['value'])
+            self.assertIn('/vahan/auth/token', vc['note'],
+                          'the verification curl names the API that issues its bearer token')
             self.assertIn(f'verify a customer via GET /vahan/cases/{{order_id}}/status', v['definition'])
             self.assertEqual(v['policy_version'], validity.NODE_VALIDITY_POLICY['version'])
         # the fixture is honestly labeled: fixture-prefixed tables, never a live warehouse claim
@@ -101,6 +106,8 @@ class NodeValidity(unittest.TestCase):
         self.assertTrue(rc['value'].endswith('/redrive'))
         self.assertIn('topic', rc['value'], 'the re-drive names the internal command it re-sends')
         self.assertEqual(rc['tier'], 'candidate')
+        self.assertIn('/vahan/auth/token', rc['note'],
+                      'the recovery curl names the API that issues its bearer token')
         term = self.ids['customer.status_visible']
         self.assertEqual((term['recovery_curl'] or {}).get('tier'), 'gap',
                          'a terminal has no recovery action: documented, never guessed')

@@ -1,6 +1,6 @@
 # Journey Mapping Agent
 
-Version 2.3.0 is the built-in, read-only agent for the active `owe/` demo. `SKILL.md` defines its reasoning
+Version 2.4.0 is the built-in, read-only agent for the active `owe/` demo. `SKILL.md` defines its reasoning
 rules, `manifest.yaml` its allowed tools and typed contracts, and `agent.py` its deterministic Git/event steps.
 The current source is a synthetic fixture repository and six-hour synthetic event sample; production BigQuery
 timings, deployed ACKO paths and customer SLAs are not claimed. The output is a draft with code, timing,
@@ -22,7 +22,9 @@ while any state is not operational. The rule is versioned (`NODE_VALIDITY_POLICY
 
 - `motor-checkout-service` (`git.read`): the primary demo service.
 - `acko-rto-vahan` (`case.read`): the synthetic, labeled RTO Vahan fixture a Casebook handoff binds to —
-  a passive `GET /vahan/cases/{order_id}/status` probe, an idempotent `POST …/redrive`, and fixture-prefixed
+  a passive `GET /vahan/cases/{order_id}/status` probe, an idempotent `POST …/redrive`, a scoped
+  `POST /vahan/auth/token` bearer-token issuance route (so the composed cURLs can name where their
+  `$OWE_TOKEN` placeholder would come from; the platform never calls it), and fixture-prefixed
   event tables (`fixture.acko_rto_vahan.*`). It stands in for the real RTO integration and never claims live
   ACKO or Parivahan access.
 

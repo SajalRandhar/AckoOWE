@@ -12,7 +12,9 @@ Rules the composer lives by:
   the internal ops console — always tagged candidate-tier, because the binding
   to the deployed ops path is not verified until Journey Manager sign-off.
 * cURLs are documentation: nothing in the platform executes them. `{order_id}`
-  and `$TOKEN` stay explicit placeholders; nothing is guessed.
+  and `$OWE_TOKEN` stay explicit placeholders; nothing is guessed. When the
+  service's own code declares the token-issuing route, the curl's note names
+  it with pinned `file:line@sha` evidence — the platform never calls it.
 """
 from __future__ import annotations
 
@@ -100,6 +102,20 @@ def _alternates(registry: dict, service: str, primary_env: str) -> list[dict]:
             if env != primary_env]
 
 
+def _token_source(routes: list[dict], sha: str) -> str:
+    """Where the $OWE_TOKEN placeholder would come from, if the code names it.
+
+    Only a route the repository actually declares counts — the composer never
+    guesses a token endpoint. A service with none keeps the placeholder and the
+    deployed-binding gap it implies.
+    """
+    tok = next((r for r in routes if r['method'] == 'POST' and 'auth/token' in r['path']), None)
+    if not tok:
+        return ''
+    return (f' $OWE_TOKEN: issued by POST {tok["path"]} ({tok["file"]}:{tok["line"]}@{sha[:7]}), '
+            'scoped and short-lived; the platform names it, never calls it.')
+
+
 def compose_verification(state_id: str, routes: list[dict], registry: dict, service: str, sha: str) -> dict | None:
     """The node's read-only status probe as a complete curl (documentation only)."""
     gets = [r for r in routes if r['method'] == 'GET' and r['passive']]
@@ -121,7 +137,8 @@ def compose_verification(state_id: str, routes: list[dict], registry: dict, serv
                 host_tier=host['tier'], host_evidence=f"{host.get('file')}@{host.get('branch')}",
                 host_alternates=_alternates(registry or {}, service, host['env']),
                 route_evidence=f"{probe['file']}:{probe['line']}@{sha[:7]}",
-                note='Passive probe at a pinned commit. Documentation only: run it after binding verification.')
+                note='Passive probe at a pinned commit. Documentation only: run it after binding verification.'
+                     + _token_source(routes, sha))
 
 
 def compose_recovery(state_id: str, guardrail: dict, service_routes: list[dict], ops_routes: list[dict],
@@ -162,9 +179,10 @@ def compose_recovery(state_id: str, guardrail: dict, service_routes: list[dict],
                 host_alternates=_alternates(registry or {}, target_service, host['env']),
                 route_evidence=f"{route['file']}:{route['line']}@{sha[:7]}", source=source_repo, topic=topic,
                 idempotent_line=route.get('idempotent_line'),
-                note=f'Re-sends “{topic}”. Documentation only; the platform never calls it. '
-                     + ('Ops-console endpoint: candidate tier until the deployment binding is verified.'
-                        if route_tier == 'candidate' else ''))
+                note=(f'Re-sends “{topic}”. Documentation only; the platform never calls it. '
+                      + ('Ops-console endpoint: candidate tier until the deployment binding is verified.'
+                         if route_tier == 'candidate' else '')).rstrip()
+                     + _token_source(service_routes, sha))
 
 
 def describe(curl: dict | None, label: str) -> str:
