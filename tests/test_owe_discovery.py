@@ -4,21 +4,22 @@ No network: demo warehouse fixtures and a scripted stand-in for Bifrost (tests/f
     python3 -m unittest tests.test_owe_discovery -v
 """
 import json
-import os
 import shutil
 import subprocess
 import sys
-import tempfile
 import time
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-TMP = Path(tempfile.mkdtemp(prefix='owe-dx-'))
-PORT = 8097
-os.environ.update(OWE_DISCOVERY_MODE='demo', OWE_DISCOVERY_DATA=str(TMP / 'dx'), OWE_ATLAS_DIR=str(TMP / 'atlas'),
-                  OWE_BIFROST_BASE_URL=f'http://127.0.0.1:{PORT}', OWE_BIFROST_API_KEY='sk-bf-testkey12345')
 sys.path.insert(0, str(ROOT))
+
+# Hermetic suite: unittest imports every test module before running any test, and
+# owe.discovery.config freezes the environment at import time. tests.demo_env pins the
+# demo fixtures and the fake Bifrost gateway before the first owe import, whichever
+# module unittest happens to import first (test_analyst_publication sorts before us).
+from tests import demo_env  # noqa: E402,F401
+from tests.demo_env import PORT, TMP  # noqa: E402
 
 from owe.discovery import atlas, guards, llm  # noqa: E402
 from owe.discovery.api import send_to_mapping  # noqa: E402
@@ -83,6 +84,7 @@ class EndToEnd(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         cls.gw.terminate()
+        cls.gw.wait(timeout=5)
         shutil.rmtree(TMP, ignore_errors=True)
 
     def run_case(self, text, engine=None, **kw):

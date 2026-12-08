@@ -10,6 +10,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from xml.etree import ElementTree
 
+from tests import demo_env  # noqa: E402,F401  # hermetic env; precedes every owe import
+
 from owe.engine import Engine
 from owe.render_skill_diagrams import OUTPUT, load_workflows, source_digest
 from owe.server import HLD, Views

@@ -7,6 +7,11 @@ from tempfile import TemporaryDirectory
 import json
 import unittest
 
+# Hermetic suite: pin the demo environment before the first owe/analyst_agent import.
+# unittest imports test modules alphabetically and this file sorts first; without this,
+# owe.discovery.config freezes against the developer's real .env and .owe state.
+from tests import demo_env  # noqa: E402,F401
+
 from analyst_agent.monitor import store
 from analyst_agent.monitor.__main__ import assess
 from analyst_agent.monitor.policy import BREACH, RISK, Policy, instant, stamp
