@@ -34,17 +34,19 @@ RECOVERY_QUEUES = [('blocked', 'Policy Operations'), ('bounced', 'Customer Exper
 
 WRITE_METHODS = ('POST', 'PUT', 'PATCH', 'DELETE')
 
-# Recovery automation policy v1: a write recovery defaults to a human; a
-# read-only recovery defaults to the AI agent. A later version may default
-# writes to the agent too — but only per node, and only against verified
-# retry-safety evidence (idempotency guard, non-financial). The guardrail
-# rubric stays the floor: money / external / no-idempotency always keep a human.
+# Recovery automation policy v2: a write recovery defaults to a human; a
+# read-only recovery defaults to the AI agent. The guardrail rubric floor is a
+# recommendation, not a lock (owner decision, 8 December 2026): a Journey
+# Manager may override it per node — including granting autonomy where code
+# evidence shows no idempotency guard — and the platform records the override
+# on the node and shows it at approval. The evidence itself never moves.
 RECOVERY_AUTOMATION_POLICY = dict(
-    version=1,
+    version=2,
     write_default='human', read_default='ai_agent',
-    note=('Policy v1: write recoveries default to human first. A future version may '
-          'default writes to the AI agent once the node carries verified retry-safety '
-          'evidence; the rubric floor (money, external, no idempotency) never moves.'),
+    note=('Policy v2: write recoveries default to human first. The Journey Manager may '
+          'flip a node to the AI agent against the rubric recommendation; the override is '
+          'recorded on the node (guardrail.override) and shown at approval. The code '
+          'evidence (money, external, no idempotency) is never rewritten by the choice.'),
 )
 
 
@@ -80,9 +82,10 @@ def recommend_escalation(kind: str, emitter_calls: list[str], recovery_queue: st
 def recommend_automation(recovery_curl: dict | None, guardrail: dict) -> tuple[str, str]:
     """Default recovery automation from the composed curl's method, floored by the rubric.
 
-    Returns ('ai_agent' | 'human', basis). The rubric floor is absolute: money,
-    external callbacks, unverified actions and missing idempotency keep a human
-    even if the curl is a read.
+    Returns ('ai_agent' | 'human', basis). The rubric floor is the *default
+    recommendation*: money, external callbacks, unverified actions and missing
+    idempotency keep a human unless a Journey Manager overrides the node — the
+    override is recorded on the node and shown at approval (policy v2).
     """
     g = guardrail or {}
     floor = g.get('floor') or 'restricted'
@@ -91,9 +94,10 @@ def recommend_automation(recovery_curl: dict | None, guardrail: dict) -> tuple[s
     method = (recovery_curl.get('method') or 'GET').upper()
     if floor != 'autonomous':
         rules = ', '.join(g.get('rubric') or ['rubric'])
-        return 'human', f'Guardrail rubric ({rules}) requires a person before any automated recovery.'
+        return 'human', (f'Guardrail rubric ({rules}) recommends a person before any automated '
+                         'recovery; a Journey Manager may override this per node and the override is recorded.')
     if method in WRITE_METHODS:
-        return 'human', (f'Policy v1: the recovery call is a write ({method}); '
+        return 'human', (f'Policy v2: the recovery call is a write ({method}); '
                          'a human runs it first. Flip to the AI agent per node once retry-safety is verified.')
     return 'ai_agent', f'Read-only recovery ({method}) on an idempotent, non-financial step; the agent may run it.'
 

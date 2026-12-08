@@ -1,13 +1,18 @@
-"""Guardrail rubric: which recovery tier each journey node may use.
+"""Guardrail rubric: which recovery tier each journey node should keep a human in.
 
 Tiers, least to most human control:
   autonomous  the Doer acts on its own (re-sends one idempotent internal command)
   assisted    the Doer drafts, a person signs off before anything happens
   restricted  a person does the work; the Doer only assigns and reminds
 
-The Journey Mapping Agent recommends a tier from code evidence. The rubric sets a *floor*:
-a Journey Manager may make a node stricter, never looser. The engine and the Publisher both
-enforce it, so an edit through the API cannot bypass the UI.
+The Journey Mapping Agent recommends a tier from code evidence. The rubric sets a
+*floor* — the tier the evidence justifies. Policy v2 (project owner, 8 December
+2026): the floor is a recommendation, not a lock. A Journey Manager may pick any
+tier, including one looser than the floor, but the platform records the override
+on the node (`guardrail.override`) with the rubric rule that was overridden, and
+the Publisher refuses a looser tier whose override is not recorded. The evidence
+itself is never rewritten: a node with no idempotency guard still says so, whatever
+tier the approver picked.
 """
 from __future__ import annotations
 
@@ -16,7 +21,8 @@ import re
 TIERS = ('autonomous', 'assisted', 'restricted')
 RANK = {t: i for i, t in enumerate(TIERS)}
 
-# One entry per rule. `floor` is the least human tier the rule allows.
+# One entry per rule. `floor` is the tier the evidence justifies; the approver may
+# override it (recorded), and the `why` is shown in the override note and the UI.
 RULES = {
     'money': dict(title='Money movement', floor='restricted',
                   why='Payments, refunds, payouts and settlements move money. A person must act.'),
@@ -75,18 +81,26 @@ def assess(guardrail: dict, extra_text: str = '') -> dict:
 
 
 def allowed(g: dict) -> list[str]:
+    """Tiers the code evidence justifies — the recommended range, not a lock."""
     floor = (g or {}).get('floor') or 'restricted'
     return [t for t in TIERS if RANK[t] >= RANK[floor]]
 
 
-def check(tier: str, g: dict) -> str | None:
-    """Error text when `tier` is looser than the node's floor."""
+def override(tier: str, g: dict) -> dict | None:
+    """The recorded human override when `tier` is looser than the evidence floor, else None.
+
+    The dict travels on the node (`guardrail.override`) so the approval, the Publisher
+    and the audit trail all see that a person chose below the code-evidence floor.
+    """
     floor = (g or {}).get('floor')
     if not floor or RANK.get(tier, -1) >= RANK[floor]:
         return None
     rules = [RULES[i]['title'] for i in (g.get('rubric') or []) if RANK[RULES[i]['floor']] > RANK.get(tier, -1)]
-    return (f'{tier.title()} is not allowed here: the guardrail rubric requires at least {floor.title()} '
-            f'({", ".join(rules) or "rubric"}).')
+    why = [RULES[i]['why'] for i in (g.get('rubric') or []) if RANK[RULES[i]['floor']] > RANK.get(tier, -1)]
+    return dict(floor=floor, rubric=list(g.get('rubric') or []),
+                note=(f'Journey Manager override: the code evidence ({", ".join(rules) or "rubric"}) '
+                      f'recommends at least {floor.title()}'
+                      + (f' — {" ".join(why)}' if why else '') + '.'))
 
 
 def catalogue() -> dict:

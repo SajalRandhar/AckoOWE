@@ -66,3 +66,15 @@ The platform enforces this in engine code, not prompts:
 
 Bound case journeys remain `publishable: false` until the deployed Git and runtime binding is verified: nodes may be individually approvable (bound proof at a pinned commit), but activation still requires the real repository. Verification and recovery cURLs are documentation only — the platform never executes them, and a dangerous GET (a read that mutates or fires callbacks) never qualifies as a verification probe.
 
+### Confirmed decision — guardrail rubric policy v2 (8 December 2026)
+
+The project owner confirmed: **the guardrail tier picker is amenable.** The rubric floor computed from code evidence (money movement, high-stake steps, provider callbacks, missing idempotency, unverified actions) is a *recommendation*, not a lock. A Journey Manager may set any node to Autonomous or Assisted even when the evidence recommends Restricted — the operator, not the evidence, decides who may act on a stuck customer.
+
+What keeps the choice honest:
+
+- The override is **recorded on the node** (`guardrail.override`: the floor it beat, the rubric rule, and a note naming what the code evidence actually says) and shown at approval; the Publisher refuses a looser tier whose override is not recorded.
+- The **code evidence is never rewritten**: a node without an idempotency guard still reports `safe_to_repeat: false` and its retry-safety evidence unchanged, whatever tier was picked.
+- Two refusals remain, both about sense rather than access: autonomy for a node with **no composed recovery action** (there is nothing for the Doer to run), and `ai_agent` automation without a recovery action.
+- Defaults are unchanged: the agent still recommends the rubric floor, and write recoveries still default to a human (recovery-automation policy v2 carries the recorded-override wording).
+
+

@@ -32,12 +32,14 @@ def validate(draft) -> list[str]:
         g = s.get('guardrail') or {}
         if s['kind'] in ('start', 'step', 'exception') and g.get('tier') not in ('autonomous', 'assisted', 'restricted'):
             errors.append(f'“{s["label"]}” needs a guardrail tier (autonomous, assisted or restricted).')
-        from owe.guardrail_rubric import check as rubric_check
-        blocked = rubric_check(g.get('tier'), g) if g.get('tier') else None
-        if blocked:
-            errors.append(f'“{s["label"]}”: {blocked}')
-        if g.get('tier') == 'autonomous' and (g.get('recommended') != 'autonomous' or not g.get('action') or not g.get('evidence')):
-            errors.append(f'“{s["label"]}” cannot be Autonomous without an evidenced idempotent action.')
+        from owe.guardrail_rubric import override as rubric_override
+        if g.get('tier'):
+            ov = rubric_override(g['tier'], g)
+            if ov and not g.get('override'):
+                errors.append(f'“{s["label"]}”: {g["tier"].title()} is looser than the code-evidence floor; '
+                              'record the Journey Manager override on the node first.')
+        if g.get('tier') == 'autonomous' and (not g.get('action') or not g.get('evidence')):
+            errors.append(f'“{s["label"]}” cannot be Autonomous without an evidenced recovery action.')
         if s['kind'] == 'exception' and (not s.get('recovery_owner') or not s.get('sla_min')):
             errors.append(f'Exception “{s["label"]}” needs a recovery owner and SLA.')
     for e in draft['edges']:

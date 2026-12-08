@@ -116,12 +116,39 @@ class GuardrailRubricTests(unittest.TestCase):
             self.assertGreaterEqual(RANK[g['tier']], RANK[g['floor']], st['id'])
             self.assertTrue(g['rubric'], st['id'])
 
-    def test_manager_cannot_loosen_below_the_floor(self):
-        restricted = next(s for s in self.draft['states'] if s['guardrail']['floor'] == 'restricted' and s['kind'] in ('step', 'exception', 'start'))
+    def test_manager_may_override_the_floor_and_it_is_recorded(self):
+        from owe.guardrail_rubric import override as rubric_override
+        from owe.skills.publisher.agent import validate as validate_journey
+        # policy v2: the floor is a recommendation — any tier may be picked, even below it
+        bare = next(s for s in self.draft['states'] if s['guardrail']['floor'] == 'restricted'
+                    and s['kind'] in ('step', 'exception', 'start') and not (s['recovery_curl'] or {}).get('value'))
+        self.engine.edit_draft(bare['id'], {'tier': 'assisted'})
+        g = bare['guardrail']
+        self.assertEqual(g['tier'], 'assisted')
+        ov = g.get('override') or {}
+        self.assertEqual(ov.get('floor'), 'restricted', 'the override records the floor it beats')
+        self.assertIn('Journey Manager override', ov.get('note', ''))
+        self.assertIn('override', (g.get('reason') or ''), 'the node states the override in its reason')
+        # autonomy needs something to run: a node with no recovery action is refused
         with self.assertRaises(PermissionError):
-            self.engine.edit_draft(restricted['id'], {'tier': 'assisted'})
-        with self.assertRaises(PermissionError):
-            self.engine.edit_draft(restricted['id'], {'tier': 'autonomous'})
+            self.engine.edit_draft(bare['id'], {'tier': 'autonomous'})
+        # a restricted-floor node that has a recovery action may be granted autonomy, recorded
+        armed = next(s for s in self.draft['states'] if s['guardrail']['floor'] == 'restricted'
+                     and s['kind'] in ('step', 'exception', 'start') and (s['recovery_curl'] or {}).get('value'))
+        self.engine.edit_draft(armed['id'], {'tier': 'autonomous'})
+        self.assertEqual(armed['guardrail']['tier'], 'autonomous')
+        self.assertEqual(armed['guardrail']['override']['floor'], 'restricted')
+        # the publisher accepts a recorded override and refuses a looser tier without one
+        self.assertFalse([x for x in validate_journey(self.draft) if 'looser than the code-evidence floor' in x])
+        armed['guardrail'].pop('override')
+        self.assertTrue([x for x in validate_journey(self.draft) if 'looser than the code-evidence floor' in x])
+        armed['guardrail']['override'] = rubric_override('autonomous', armed['guardrail'])
+        # tightening back to the floor clears the override
+        self.engine.edit_draft(armed['id'], {'tier': 'restricted'})
+        self.assertIsNone(armed['guardrail'].get('override'))
+        # the rubric still computes honest floors from code evidence
+        self.assertIsNone(rubric_override('restricted', dict(floor='restricted', rubric=['money'])))
+        self.assertEqual(rubric_override('autonomous', dict(floor='restricted', rubric=['money']))['floor'], 'restricted')
 
     def test_manager_can_make_a_node_stricter(self):
         auto = next((s for s in self.draft['states'] if s['guardrail']['tier'] == 'autonomous'), None)

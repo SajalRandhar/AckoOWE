@@ -438,14 +438,15 @@ class Engine:
                         raise ValueError('Recovery automation must be ai_agent or human.')
                     if v != st.get('recovery_automation'):  # a no-op edit changes nothing, not even the basis
                         if v == 'ai_agent':
-                            from owe.guardrail_rubric import check as rubric_check
-                            blocked = rubric_check('autonomous', st.get('guardrail') or {})
-                            if blocked:
-                                raise PermissionError(f'AI-agent recovery is not allowed here: {blocked}')
                             rc = st.get('recovery_curl') or {}
                             if not rc.get('value'):
                                 raise PermissionError('No recovery action exists for the agent to run; leave recovery with a human.')
-                            if (rc.get('method') or '').upper() in ('POST', 'PUT', 'PATCH', 'DELETE'):
+                            from owe.guardrail_rubric import override as rubric_override
+                            ov = rubric_override('autonomous', st.get('guardrail') or {})
+                            if ov:
+                                st['recovery_automation_basis'] = ('Journey Manager override: ' + ov['note']
+                                                                    + ' Flipped to the AI agent per node.')
+                            elif (rc.get('method') or '').upper() in ('POST', 'PUT', 'PATCH', 'DELETE'):
                                 st['recovery_automation_basis'] = (
                                     'Journey Manager override: policy v1 defaults write recoveries to a human; '
                                     'flipped per node after verifying retry-safety evidence.')
@@ -454,16 +455,28 @@ class Engine:
                         else:
                             st['recovery_automation_basis'] = 'Journey Manager override: a person runs this recovery.'
                 if k == 'tier':
-                    from owe.guardrail_rubric import check as rubric_check
-                    blocked = rubric_check(v, st.get('guardrail') or {})
-                    if blocked:
-                        raise PermissionError(blocked)
-                if k == 'tier' and v == 'autonomous' and (st.get('guardrail') or {}).get('recommended') != 'autonomous':
-                    raise PermissionError('Autonomous recovery needs the verified idempotent, non-financial action rule.')
+                    from owe.guardrail_rubric import TIERS, override as rubric_override
+                    if v not in TIERS:
+                        raise ValueError('Tier must be autonomous, assisted or restricted.')
+                    if v == 'autonomous' and not (st.get('recovery_curl') or {}).get('value'):
+                        raise PermissionError('No recovery action exists for the Doer to run; '
+                                               'compose one before granting autonomy.')
                 if k == 'tier' and st.get('guardrail') and st['guardrail']['tier'] != v:
+                    from owe.guardrail_rubric import override as rubric_override
                     diff['tier'] = dict(before=st['guardrail']['tier'], after=v)
-                    st['guardrail'] = {**st['guardrail'], 'tier': v, 'reason': f'Set by Journey Manager (agent recommended {st["guardrail"].get("recommended", st["guardrail"]["tier"])}).',
-                                       'recommended': st['guardrail'].get('recommended', st['guardrail']['tier'])}
+                    g = {**st['guardrail'], 'tier': v}
+                    ov = rubric_override(v, g)
+                    if ov:
+                        g['override'] = ov
+                        g['reason'] = (f'Set by Journey Manager (agent recommended '
+                                       f'{st["guardrail"].get("recommended", st["guardrail"]["tier"])}). '
+                                       'This tier is looser than the code-evidence floor; the override is '
+                                       'recorded here and shown at approval.')
+                    else:
+                        g.pop('override', None)
+                        g['reason'] = f'Set by Journey Manager (agent recommended {st["guardrail"].get("recommended", st["guardrail"]["tier"])}).'
+                    g['recommended'] = st['guardrail'].get('recommended', st['guardrail']['tier'])
+                    st['guardrail'] = g
                     continue
                 if k in allowed and st.get(k) != v:
                     if k == 'sla_min':

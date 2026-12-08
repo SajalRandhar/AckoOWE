@@ -247,12 +247,15 @@ function gates(j, d) {
 
 function tierPicker(st) {
   const g = st.guardrail; if (!g) return '<span class="muted small">—</span>';
-  const floor = g.floor || 'restricted', locked = st.approval && false;
+  const floor = g.floor || 'restricted';
+  const overridden = TRANK[g.tier || floor] < TRANK[floor];
   return `<div class="tiers">${Object.keys(TIER).map(t => {
     const below = TRANK[t] < TRANK[floor];
-    const why = below ? `Locked by the guardrail rubric: ${(g.rubric || []).map(r => RULE_TITLE(r).title).join(', ')} needs at least ${TIER[floor][0]}.` : TIER[t][1];
-    return `<button class="tb ${t} ${g.tier === t ? 'on' : ''} ${below ? 'lock' : ''}" ${below || locked ? 'disabled' : ''} title="${esc(why)}" onclick="event.stopPropagation();editState('${st.id}','tier','${t}')">${below ? '🔒 ' : ''}${TIER[t][0]}</button>`;
-  }).join('')}</div><div class="tier-why">${(g.rubric || []).map(r => `<span class="rule r-${RULE_TITLE(r).floor || ''}">${esc(RULE_TITLE(r).title)}</span>`).join('')}${g.recommended && g.tier !== g.recommended ? `<span class="muted"> · agent recommended ${TIER[g.recommended][0]}</span>` : ''}</div>`;
+    const why = below
+      ? `Below the code-evidence floor (${(g.rubric || []).map(r => RULE_TITLE(r).title).join(', ') || 'rubric'} recommends ${TIER[floor][0]}). You can still pick it: the choice records a Journey Manager override that shows at approval.`
+      : TIER[t][1];
+    return `<button class="tb ${t} ${g.tier === t ? 'on' : ''}" title="${esc(why)}" onclick="event.stopPropagation();editState('${st.id}','tier','${t}')">${below ? '⚠︎ ' : ''}${TIER[t][0]}</button>`;
+  }).join('')}</div><div class="tier-why">${(g.rubric || []).map(r => `<span class="rule r-${RULE_TITLE(r).floor || ''}">${esc(RULE_TITLE(r).title)}</span>`).join('')}${g.recommended && g.tier !== g.recommended ? `<span class="muted"> · agent recommended ${TIER[g.recommended][0]}</span>` : ''}${overridden ? `<span class="chip warn" title="${esc((g.override || {}).note || 'Looser than the code-evidence floor')}">⚠ human override of the ${TIER[floor][0]} floor</span>` : ''}</div>`;
 }
 
 function ownerCell(st) {
@@ -378,7 +381,7 @@ function nodeDetail(st, d) {
 
 function rubricCard(j) {
   const R = j.rubric; if (!R) return '';
-  return `<details class="card rubric" ${JM.rubricOpen ? 'open' : ''} ontoggle="JM.rubricOpen=this.open"><summary><b>Who may act on a stuck customer?</b><span class="muted small"> The guardrail rubric sets a minimum per node. You can make a node stricter, never looser.</span></summary>
+  return `<details class="card rubric" ${JM.rubricOpen ? 'open' : ''} ontoggle="JM.rubricOpen=this.open"><summary><b>Who may act on a stuck customer?</b><span class="muted small"> The guardrail rubric recommends a floor per node from code evidence. You can pick any tier; a choice looser than the floor records a Journey Manager override that shows at approval.</span></summary>
     <div class="rb-tiers">${R.tiers.map(t => `<div class="rb-t ${t.id}"><b>${t.title}</b><span class="who">${esc(t.who)}</span><span>${esc(t.when)}</span></div>`).join('')}</div>
     <table class="rb-rules"><thead><tr><th>Rule</th><th>Minimum tier</th><th>Why</th></tr></thead><tbody>${R.rules.filter(r => r.id !== 'terminal').map(r => `<tr><td><b>${esc(r.title)}</b></td><td>${tierChip(r.floor)}</td><td class="small">${esc(r.why)}</td></tr>`).join('')}</tbody></table></details>`;
 }

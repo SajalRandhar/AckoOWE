@@ -319,12 +319,19 @@ class NodeProperties(unittest.TestCase):
         e.edit_draft('document.sent', {'escalation_node': True})
         with self.assertRaises(ValueError):
             e.edit_draft('document.sent', {'next_best_sla': -1})
-        # recovery automation: the rubric floor is enforced in code
+        # recovery automation: policy v2 — the rubric floor is a recommendation; flipping to the
+        # agent is a recorded Journey Manager override, but the agent still needs an action to run
         with self.assertRaises(PermissionError):
-            e.edit_draft('payment.failed', {'recovery_automation': 'ai_agent'})  # restricted floor
+            e.edit_draft('payment.failed', {'recovery_automation': 'ai_agent'})  # no composed recovery action
+        e.edit_draft('policy.issued', {'recovery_automation': 'ai_agent'})  # restricted floor + action: allowed, recorded
+        st = e.journey['draft']['states'][[s['id'] for s in e.journey['draft']['states']].index('policy.issued')]
+        self.assertEqual(st['recovery_automation'], 'ai_agent')
+        self.assertIn('Journey Manager override', st['recovery_automation_basis'])
+        self.assertIn('recommends', st['recovery_automation_basis'])
+        e.edit_draft('policy.issued', {'recovery_automation': 'human'})
         with self.assertRaises(PermissionError):
-            e.edit_draft('document.sent', {'recovery_automation': 'ai_agent'})  # assisted floor, no curl
-        e.edit_draft('payment.captured', {'recovery_automation': 'ai_agent'})  # autonomous floor: allowed
+            e.edit_draft('document.sent', {'recovery_automation': 'ai_agent'})  # no composed recovery action
+        e.edit_draft('payment.captured', {'recovery_automation': 'ai_agent'})  # autonomous floor: no override needed
         st = e.journey['draft']['states'][[s['id'] for s in e.journey['draft']['states']].index('payment.captured')]
         self.assertEqual(st['recovery_automation'], 'ai_agent')
         self.assertIn('override', st['recovery_automation_basis'])

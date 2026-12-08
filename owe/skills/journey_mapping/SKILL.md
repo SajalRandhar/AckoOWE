@@ -66,10 +66,13 @@ complete, defaulted property set on every node.
    idempotency guard (`exists(`/`already_`) → `autonomous`; customer contact (`comms.*`) → `assisted`;
    money movement (`gateway.*`, refunds), unknown effects or a designed exception → `restricted`. Terminal nodes
    have Restricted with no action. A tier is a recommendation, never a tool grant.
-   The guardrail rubric (`owe/guardrail_rubric.py`) then sets each node's **floor**: money movement, high-stake or
-   regulated steps (refund, payout, KYC, claim, cancellation, underwriting, fraud), provider callbacks, exceptions,
-   missing idempotency and unverified actions → Restricted; customer-facing actions → at least Assisted. The Journey
-   Manager may make a node stricter, never looser; the engine and the Publisher both reject a tier below the floor.
+   The guardrail rubric (`owe/guardrail_rubric.py`) then sets each node's **floor** from code evidence: money movement,
+   high-stake or regulated steps (refund, payout, KYC, claim, cancellation, underwriting, fraud), provider callbacks,
+   exceptions, missing idempotency and unverified actions → Restricted; customer-facing actions → at least Assisted.
+   The floor is a recommendation, not a lock (policy v2, owner decision 8 December 2026): the Journey Manager may pick
+   any tier, including looser than the floor. A looser choice records a human override on the node
+   (`guardrail.override`, with the rubric rule that was overridden) which the Publisher requires before the journey
+   can be approved; the code evidence itself is never rewritten.
 10. **Classify states**: `start`, `step`, `success` (delivered/accessible), `closed` (no obligation), `exception`.
 11. **Default the per-node property set** (all defaults are versioned policies in
     [`properties.py`](properties.py); the Journey Manager can change any of them per node and the
@@ -79,9 +82,9 @@ complete, defaulted property set on every node.
       gateway/ledger/refund) default to `escalation_node: true`, each with an `escalation_reason`;
       everything else defaults to false. The Analyst re-checks stuck runs at escalation nodes on the
       node's SLA cadence, then on the **next-best SLA** (defaults to the primary SLA; escalation nodes only).
-    * **Recovery automation** (policy v1): a write-method recovery curl defaults to `human`, a read-only
-      one to `ai_agent`; the rubric floor can only make this stricter. A supervisor may flip an
-      autonomous-floor node to the AI agent per node; the engine enforces the floor in code.
+    * **Recovery automation** (policy v2): a write-method recovery curl defaults to `human`, a read-only
+      one to `ai_agent`; the rubric floor is a recommendation the Journey Manager may override per
+      node — the engine records the override on the node and the Publisher requires it to be recorded.
     * **Retry safety**: idempotency and money facts from the emitting handler, with `safe_to_repeat`
       derived from the rubric floor.
 12. **Compose verification and recovery cURLs** ([`curls.py`](curls.py)): the route is a code fact

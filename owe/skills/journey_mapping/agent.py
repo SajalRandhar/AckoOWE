@@ -739,7 +739,7 @@ def run(ctx):
             f"money-touching steps become escalation nodes ({len(esc)} of {len(draft['states'])}); the Analyst re-checks "
             'stuck runs there on the SLA cadence, then on the next-best SLA.',
             f"Recovery automation v{RECOVERY_AUTOMATION_POLICY['version']}: write recoveries default to a human, read-only "
-            'ones to the AI agent; the rubric floor can only make this stricter.',
+            'ones to the AI agent; the rubric floor is a recommendation the Journey Manager may override per node, recorded on the node.',
             'Verification and recovery cURLs composed from pinned routes and the host registry '
             f'({draft.get("host_registry_origin") or "no registry: gaps, never guesses"}); '
             'dangerous GETs are filtered; cURLs are documentation the platform never executes.',
