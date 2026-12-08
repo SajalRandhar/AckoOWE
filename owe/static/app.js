@@ -313,7 +313,7 @@ function nodeDetail(st, d) {
   const g = st.guardrail || {};
   const sp = st.sla_percentiles || {};
   const esc_ = st.escalation_node;
-  const autoLocked = g.floor && g.floor !== 'autonomous';
+  const noAction = !(st.recovery_curl || {}).value;  // autonomy/agent needs something to run
   return `<div class="nd">
     <div class="nd-col">
       <h4>What this node means</h4>
@@ -367,9 +367,9 @@ function nodeDetail(st, d) {
       ${g.action ? `<p class="small muted">Action: <span class="mono">${esc(g.action)}</span>${g.evidence ? ` · evidence <span class="mono">${esc(g.evidence)}</span>` : ''}</p>` : '<p class="small muted">No automated action: a person recovers this node.</p>'}
       <ul class="rules">${(g.rubric || []).map(r => `<li><b>${esc(RULE_TITLE(r).title)}</b><span>${esc(RULE_TITLE(r).why)}</span></li>`).join('')}</ul>
       <label class="small muted" style="margin-top:10px">Who runs the recovery curl</label>
-      <select class="cell-in" ${autoLocked ? `disabled title="Guardrail floor is ${esc(g.floor)}: a person runs this recovery"` : ''} onchange="event.stopPropagation();editState('${st.id}','recovery_automation',this.value)">
-        <option value="human" ${st.recovery_automation === 'human' ? 'selected' : ''}>Human first (policy default for writes)</option>
-        <option value="ai_agent" ${st.recovery_automation === 'ai_agent' ? 'selected' : ''}>AI agent</option>
+      <select class="cell-in" ${noAction ? `disabled title="No recovery action exists for the agent to run; compose one first"` : ''} onchange="event.stopPropagation();editState('${st.id}','recovery_automation',this.value)">
+        <option value="human" ${st.recovery_automation === 'human' ? 'selected' : ''}>Human (default)</option>
+        <option value="ai_agent" ${st.recovery_automation === 'ai_agent' ? 'selected' : ''}>AI agent${g.floor && g.floor !== 'autonomous' ? ' · recorded override of the rubric recommendation' : ''}</option>
       </select>
       <p class="small muted" style="margin-top:4px">${esc(st.recovery_automation_basis || '')}</p>
       <h4 class="curl-h">Verification curl ${st.verification_curl ? `<span class="chip ${TIER_CHIP[st.verification_curl.tier] || ''}">${esc(st.verification_curl.tier)}</span>` : ''}</h4>

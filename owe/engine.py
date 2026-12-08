@@ -444,7 +444,7 @@ class Engine:
                             from owe.guardrail_rubric import override as rubric_override
                             ov = rubric_override('autonomous', st.get('guardrail') or {})
                             if ov:
-                                st['recovery_automation_basis'] = ('Journey Manager override: ' + ov['note']
+                                st['recovery_automation_basis'] = (ov['note']
                                                                     + ' Flipped to the AI agent per node.')
                             elif (rc.get('method') or '').upper() in ('POST', 'PUT', 'PATCH', 'DELETE'):
                                 st['recovery_automation_basis'] = (
