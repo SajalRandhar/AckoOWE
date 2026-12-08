@@ -498,7 +498,7 @@ def run(ctx):
     hosts = ctx.tool('deployments.read') if 'deployments.read' in ctx.skill.tools else None
     draft = draft_journey(read, sha, events, ctx.now, ctx.input['intent'],
                           ops_read=ops_read, hosts=hosts, service=ctx.input.get('service'))
-    draft['monitor_span_p50_s'] = measure_spans(draft, events)
+    draft['monitor_span_p50_s'], draft['monitor_slow_step_s'] = measure_spans(draft, events)
     draft['analyst_monitor'] = fixture_proposal(draft)
     steps = [s for s in draft['states'] if s['kind'] in ('start', 'step')]
     n_edges, findings = len(draft['edges']), draft['findings']

@@ -6,6 +6,7 @@ import re
 BREACH = "SLA Breached"
 RISK = "SLA Breach Risk"
 TRACK = "On Track"
+ASSESSMENT_POLICY = "escalation_forecast.v1"
 OWNERS = {"Doer Agent", "Doer + Human Ticket", "Human Ticket"}
 
 
@@ -77,6 +78,10 @@ class Policy:
         self.closed_probes = {name(k): name(v) for k, v in data.get("closed_node_apis", {}).items()}
         self.probes = {}
         self.rules = []
+        self.steps = {}
+        self.slow_p50 = {}
+        self.paths = {}
+        self.remaining_p50 = {}
         # The Studio export orders milestones topologically. S1 comes from intake.
         seen = {self.start}
         ancestors = {self.start: set()}
@@ -87,7 +92,14 @@ class Policy:
             seen.add(target)
             ancestors[target] = ancestors[source] | {source}
             self.probes[target] = name(node["node_api"])
-            self.rules.append(Rule.read(node, "node", source, target, target))
+            step = Rule.read(node, "node", source, target, target)
+            self.steps[target] = step
+            self.rules.append(step)
+            slow = node.get("pending_after_p50_s")
+            if slow is not None:
+                if step.p50_s is None or seconds(slow, minimum=0) < step.p50_s:
+                    raise ValueError("slow-cohort median requires a consistent step P50")
+                self.slow_p50[target] = slow
         if self.closed_probes.keys() & seen:
             raise ValueError("closed nodes must be separate from monitored milestones")
         if self.goal not in self.probes:
@@ -96,7 +108,18 @@ class Policy:
             start, end = span["from_node"], span["to_node"]
             if end not in self.probes or start not in ancestors[end]:
                 raise ValueError("escalation must span forward milestones on the same path")
-            self.rules.append(Rule.read(span, "escalation", start, end, span["id"]))
+            rule = Rule.read(span, "escalation", start, end, span["id"])
+            self.rules.append(rule)
+            path = []
+            node = end
+            while node != start:
+                path.append(self.steps[node])
+                node = self.steps[node].start
+            self.paths[rule.id] = list(reversed(path))
+            remaining = span.get("remaining_p50_s", {})
+            if not isinstance(remaining, dict) or remaining.keys() - {step.start for step in path}:
+                raise ValueError("remaining P50 must belong to this escalation path")
+            self.remaining_p50[rule.id] = {k: seconds(v, minimum=0) for k, v in remaining.items()}
         self.spans = [r for r in self.rules if r.kind == "escalation"]
         if not self.spans:
             raise ValueError("an approved escalation span is required to schedule checks")
@@ -105,8 +128,35 @@ class Policy:
         if len({r.id for r in self.rules}) != len(self.rules):
             raise ValueError("deadline IDs must be unique")
 
+    def forecast(self, span, reached, skipped, now):
+        """Estimate the checkpoint ETA from the latest evidenced step on its own path."""
+        path = self.paths[span.id]
+        index = max(i for i, step in enumerate(path) if step.start in reached)
+        step = path[index]
+        entered = reached[step.start]
+        forecast = dict(from_node=step.start, pending_node=step.end, projected_at=None)
+        remaining = path[index:]
+        if any(r.end in skipped for r in remaining):
+            return dict(forecast, basis="inapplicable_path")
+        baseline = self.remaining_p50[span.id].get(step.start)
+        if index == 0:
+            baseline = span.p50_s if span.p50_s is not None else baseline
+        basis = "measured_span_p50"
+        if baseline is None and all(r.p50_s is not None for r in remaining):
+            baseline = sum(r.p50_s for r in remaining)
+            basis = "sum_of_step_p50s"
+        if baseline is None or step.p50_s is None:
+            return dict(forecast, basis="missing_timing_history")
+        elapsed = (now - entered).total_seconds()
+        dwell = max(elapsed, step.p50_s)
+        if elapsed > step.p50_s and step.end in self.slow_p50:
+            dwell = max(dwell, self.slow_p50[step.end])
+        eta = max(now, entered + timedelta(seconds=baseline + dwell - step.p50_s))
+        return dict(forecast, basis=basis, baseline_s=baseline, step_p50_s=step.p50_s,
+                    elapsed_s=elapsed, estimated_step_s=dwell, projected_at=stamp(eta))
+
     def evaluate(self, reached, skipped, now):
-        """Each active rule keeps its original milestone anchor across retries."""
+        """Only open escalation spans vote. Completed rules remain in the audit trail."""
         active, missed = [], []
         for rule in self.rules:
             anchor = reached.get(rule.start)
@@ -114,30 +164,32 @@ class Policy:
                 continue
             deadline = anchor + timedelta(seconds=rule.sla_s)
             end = reached.get(rule.end)
-            if end is not None and end < anchor:
-                raise ValueError("out-of-order milestone evidence")
             if end is not None:
+                if end < anchor:
+                    raise ValueError("out-of-order milestone evidence")
                 if end > deadline:
                     missed.append(rule.id)
                 continue
-            if self.goal in reached:
+            if rule.kind != "escalation" or self.goal in reached:
                 continue
-            risk_at = deadline - timedelta(seconds=rule.risk_window_s)
-            status = BREACH if now >= deadline else RISK if now >= risk_at else TRACK
+            forecast = self.forecast(rule, reached, skipped, now)
+            eta = forecast["projected_at"]
+            if now >= deadline:
+                label = BREACH
+            elif eta is None:
+                label = None
+            else:
+                label = RISK if instant(eta) > deadline else TRACK
             active.append(dict(rule_id=rule.id, kind=rule.kind, from_node=rule.start,
-                               to_node=rule.end, owner=rule.owner, label=status,
-                               anchor_at=stamp(anchor), due_at=stamp(deadline),
-                               risk_at=stamp(risk_at), p50_s=rule.p50_s,
-                               approved_sla_s=rule.sla_s))
-            if rule.kind == "escalation":
-                active[-1]["next_deadline_s"] = rule.next_deadline_s
-        active.sort(key=lambda item: ([BREACH, RISK, TRACK].index(item["label"]),
-                                      item["due_at"], item["rule_id"]))
-        if self.goal in reached:
-            return TRACK, active, missed
-        if not active:
-            raise ValueError("no applicable deadline")
-        return active[0]["label"], active, missed
+                               to_node=rule.end, owner=rule.owner, label=label,
+                               anchor_at=stamp(anchor), due_at=stamp(deadline), forecast=forecast,
+                               risk_at=stamp(deadline - timedelta(seconds=rule.risk_window_s)),
+                               p50_s=rule.p50_s, approved_sla_s=rule.sla_s,
+                               next_deadline_s=rule.next_deadline_s))
+        priority = (BREACH, RISK, None, TRACK)
+        active.sort(key=lambda item: (priority.index(item["label"]), item["due_at"], item["rule_id"]))
+        label = active[0]["label"] if active else TRACK
+        return label, active, missed
 
     def next_check(self, reached, skipped, now):
         """Choose a wake-up exclusively from the published escalation spans."""

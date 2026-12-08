@@ -22,19 +22,25 @@ def success_path(draft):
 
 def measure_spans(draft, events):
     path = success_path(draft)
+    sources = {s['id']: s['source']['name'] for s in draft['states'] if s['id'] in path}
     times = defaultdict(dict)
     for event in events:
-        if event.name in path:
+        if event.name in sources and event.source == sources[event.name]:
             times[event.order_id].setdefault(event.name, event.t)
-    measured = {}
+    measured, slow_steps = {}, {}
     for i, start in enumerate(path):
         measured[start] = {}
         for end in path[i + 1:]:
             durations = [row[end] - row[start] for row in times.values()
                          if start in row and end in row and row[end] >= row[start]]
             if durations:
-                measured[start][end] = round(median(durations) * 60)
-    return measured
+                typical = median(durations)
+                measured[start][end] = round(typical * 60)
+                if end == path[i + 1]:
+                    slower = [d for d in durations if d > typical]
+                    if slower:
+                        slow_steps[end] = round(median(slower) * 60)
+    return measured, slow_steps
 
 
 def fixture_proposal(draft):
@@ -55,6 +61,9 @@ def fixture_proposal(draft):
         rule = dict(owner=owner, approved_sla_s=sla, risk_window_s=sla // 5)
         nodes.append(dict(node_id=target, from_node=source, node_api=target,
                           p50_s=measured.get(source, {}).get(target), **rule))
+        slow = draft.get('monitor_slow_step_s', {}).get(target)
+        if slow is not None:
+            nodes[-1]['pending_after_p50_s'] = slow
         if states[target].get('escalation_node'):
             p50 = measured.get(anchor, {}).get(target)
             if p50 is None:
@@ -64,6 +73,9 @@ def fixture_proposal(draft):
             spans.append(dict(id='span.' + target, from_node=anchor, to_node=target,
                               p50_s=p50, approved_sla_s=duration, risk_window_s=duration // 5,
                               next_deadline_s=max(1, round(retry * 60)) if retry else duration, owner=owner))
+            spans[-1]['remaining_p50_s'] = {
+                node: measured[node][target] for node in path[path.index(anchor) + 1:path.index(target)]
+                if target in measured.get(node, {})}
             anchor = target
     if not spans:
         return None

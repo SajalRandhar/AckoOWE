@@ -354,31 +354,18 @@ class NodeProperties(unittest.TestCase):
         # the published index carries the cadence fields
         self.assertTrue(idx['payment.captured']['escalation_node'])
         self.assertIsNotNone(idx['payment.captured']['next_best_sla'])
-        # _recheck_due: escalation runs are due on their own cadence, others never on their own
-        due = e._recheck_due(dict(state='payment.captured', entered=0.0), v)
-        self.assertTrue(due)
-        self.assertFalse(e._recheck_due(dict(state='policy.issued', entered=0.0), v))
-        # partial sweep: only the due escalation run advances, the global clock does not
-        e.fast_forward(12)
-        att = e.attention_runs()
-        self.assertTrue(att)
-        esc = next(r for r in att if idx[r['state']]['escalation_node'])
-        other = next(r for r in att if not idx[r['state']]['escalation_node'])
-        esc_before, other_before = esc.get('rechecks', 0), other.get('rechecks', 0)
-        e._last_analyst = e.now  # global cadence not due
-        esc['last_recheck'] = e.now  # not due yet either
-        e.analyse()
-        self.assertEqual(esc.get('rechecks', 0), esc_before, 'not due: no re-check')
-        interval = idx[esc['state']]['next_best_sla'] or idx[esc['state']]['sla_min'] or 1
-        esc['last_recheck'] = e.now - float(interval) - 0.01  # now due
-        e.analyse()
-        self.assertEqual(esc.get('rechecks', 0), esc_before + 1, 'due: re-checked on its own cadence')
-        self.assertEqual(other.get('rechecks', 0), other_before, 'non-escalation runs ride the global cadence')
-        self.assertEqual(e._last_analyst, e.now, 'a partial sweep does not advance the global clock')
-        # a global sweep re-checks everything
-        e._last_analyst = e.now - float(e.settings['analyst_every']) - 1
-        e.analyse()
-        self.assertGreaterEqual(other.get('rechecks', 0), other_before + 1)
+        # The diagnostic agent consumes committed assessments. Invoking it again
+        # between checkpoints cannot introduce a second per-node case timer.
+        alerts = e.attention_runs()
+        self.assertTrue(alerts)
+        e.analyse(force=True)
+        e._last_analyst = e.now
+        self.assertIsNone(e.analyse())
+        for run in alerts:
+            alert = e.monitor_source.alerts[run['id']]
+            self.assertEqual(run['analysed_generation'], alert['generation'])
+            self.assertTrue(idx[alert['node_id']]['escalation_node'])
+            self.assertIsNotNone(alert['next_check_at'])
 
     def test_8_migration_backfills_old_drafts(self):
         e = self.e

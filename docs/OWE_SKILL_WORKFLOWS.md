@@ -23,7 +23,7 @@ flowchart TD
     G -->|No| E["Record an evidence gap"]
     G -->|Yes| T{"Goal or closed outcome verified?"}
     T -->|Yes| F["Record fulfilled, fulfilled late, or closed<br/>Stop monitoring this case"]
-    T -->|No| L["Evaluate approved deadlines<br/>On Track · SLA Breach Risk · SLA Breached"]
+    T -->|No| L["Forecast escalation milestone arrival<br/>from verified progress and historical durations"]
 
     E --> N["Pick the next check from escalation spans<br/>Risk window, deadline, or breach recheck"]
     L --> N
@@ -31,7 +31,7 @@ flowchart TD
     F --> DB
 
     DB -->|Next check is due| R
-    DB -->|At risk or breached| S["Supervisor inbox<br/>Case ID, journey version, triggering node ID,<br/>evidence, deadline and outcome owner"]
+    DB -->|Forecast late or milestone overdue| S["Supervisor inbox<br/>Case ID, journey version, triggering node ID,<br/>evidence, deadline and outcome owner"]
     DB --> UI["Analyst page<br/>Case status, recent checks and pending handoffs"]
 ```
 
@@ -109,7 +109,7 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    A["Overdue or exception run without a live assignment"] --> B["Look up the stuck state's playbook and published guardrail"]
+    A["Analyst flags an escalation milestone<br/>and the run has no live assignment"] --> B["Look up the stuck state's playbook and published guardrail"]
     B --> C{"Autonomous recovery allowed and attempts available?"}
     C -->|Yes| D["Assign Doer and track recovery SLA"]
     C -->|No| E["Assign human specialist and track recovery SLA"]
@@ -122,7 +122,7 @@ flowchart TD
     I --> F
 ```
 
-The [standalone Journey Supervisor contract](../supervisor_agent/skill/SKILL.md#approved-sla-monitoring-inbox) documents the SQLite inbox handoff. The demo Supervision skill shown here routes recovery from overdue and exception runs.
+The [standalone Journey Supervisor contract](../supervisor_agent/skill/SKILL.md#approved-sla-monitoring-inbox) documents the SQLite inbox handoff. The demo Supervision skill shown here routes cases with a current escalation checkpoint risk or breach.
 
 ## Doer Agent
 

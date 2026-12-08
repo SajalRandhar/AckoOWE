@@ -53,7 +53,7 @@ unsupplied becomes an **explicit gap**, never a guess.
 
 For a published Journey Studio policy and an intake batch of S1 instances,
 use the [monitoring runtime](../monitor/README.md). It calls verified Node
-status adapters, evaluates node, escalation, and customer SLAs, and records
+status adapters, flags only approved escalation checkpoints forecast to finish late or verified pending at their deadline, and records
 each assessment in SQLite. Start its `watch` worker once per approved version
 to enroll S1 instances and run due checks from history at escalation boundaries. The Supervisor consumes its versioned
 inbox. The replay workflow and file contract below apply to analysis runs.

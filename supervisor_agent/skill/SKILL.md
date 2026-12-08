@@ -54,7 +54,7 @@ Step 0 collects missing inputs; anything unsupplied becomes an explicit gap.
 For an operational Analyst run, consume the [SQLite inbox](../../analyst_agent/monitor/README.md#analyst--supervisor)
 using the documented inbox command. Accept the `analyst.monitor.v1` schema.
 Fixture records are for draft review. Keep the supplied case ID and revision,
-node versus customer deadline, actionable owner, evidence, and next check.
+escalation checkpoint deadline, forecast, actionable owner, evidence, and next check.
 For Doer + Human Ticket, retain both responsibilities on the same case.
 Look up any recovery binding in the Mapper using the packet’s journey, version,
 and top-level `node_id`. The `next_check.escalation_node_id` identifies the

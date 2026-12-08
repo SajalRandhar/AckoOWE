@@ -741,7 +741,8 @@ function analystMonitor(monitor) {
   const status = [
     ['On Track', 'On track', 'ok'],
     ['SLA Breach Risk', 'At risk', 'warn'],
-    ['SLA Breached', 'Breached', 'bad']
+    ['SLA Breached', 'Breached', 'bad'],
+    ['Forecast unavailable', 'Forecast unavailable', 'info']
   ];
   const time = new Intl.DateTimeFormat('en-IN', {
     timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
@@ -751,8 +752,9 @@ function analystMonitor(monitor) {
     <tr>
       <td><span class="chip ${tone}">${esc(row.classification)}</span></td>
       <td><span class="mono small" title="${esc(row.case_id || row.case_ref)}">${esc((row.case_id || row.case_ref).slice(0, 16))}…</span></td>
-      <td class="mono small">${esc(row.node_id || '—')}</td>
+      <td class="mono small">${esc(row.checkpoint_node_id || '—')}</td>
       <td>${displayTime(row.checked_at)}<span class="cell-sub muted">Check ${esc(row.generation)}</span></td>
+      <td>${displayTime(row.projected_at)}</td>
       <td>${displayTime(row.due_at)}</td>
       <td>${displayTime(row.next_check?.at)}<span class="cell-sub mono">${esc(row.next_check?.escalation_node_id || '')}</span></td>
       <td>${row.pending_handoff ? `Pending · rev ${esc(row.revision)}` : '—'}</td>
@@ -767,7 +769,7 @@ function analystMonitor(monitor) {
     ${monitor.status === 'monitoring' ? `
       <div class="analyst-kpis">${cards.map(([value, label, tone]) => `<div class="kpi ${tone}"><div class="v">${Number(value).toLocaleString('en-IN')}</div><div class="l">${esc(label)}</div></div>`).join('')}</div>
       ${rows ? `<h3>Latest case check by SLA status <span class="small muted">· IST</span></h3>
-        <div class="analyst-table"><table><thead><tr><th>SLA status</th><th>Case</th><th>Trigger node</th><th>Last checked</th><th>SLA deadline</th><th>Next escalation check</th><th>Supervisor inbox</th></tr></thead><tbody>${rows}</tbody></table></div>` :
+        <div class="analyst-table"><table><thead><tr><th>SLA status</th><th>Case</th><th>Escalation milestone</th><th>Last checked</th><th>Projected arrival</th><th>SLA deadline</th><th>Next escalation check</th><th>Supervisor inbox</th></tr></thead><tbody>${rows}</tbody></table></div>` :
         '<p class="small muted">No current cases with an SLA classification.</p>'}
     ` : `<p class="muted">${esc(messages[monitor.status])}</p>`}
   </section>`;
@@ -798,7 +800,7 @@ P.agents = async () => {
       isAnalyst ? api('/api/analyst/monitor').catch(() => ({status: 'unavailable'})) : null
     ]);
     return `<div class="page-h"><div><span class="kicker"><a href="#/agents">Agents & skills</a> / ${esc(s.name)}</span><h1>${esc(s.title)}</h1>
-      <p>${isAnalyst ? 'Track individual cases against the published journey policy and review cases flagged for the Supervisor.' : esc(s.description)}</p></div></div>
+      <p>${isAnalyst ? 'Track each escalation milestone against its approved deadline. Sub-node progress and historical timings determine whether the milestone is at risk.' : esc(s.description)}</p></div></div>
     ${isAnalyst ? analystMonitor(monitor) : ''}
     <div class="grid g-main"><div class="stack">
       ${skillWorkflow(s)}

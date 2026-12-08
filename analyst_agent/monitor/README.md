@@ -6,13 +6,21 @@ From the repository root, use Python 3.10+ to assess a batch of eligible S1 inst
 
 ```sh
 examples=analyst_agent/monitor/examples
-db=/tmp/owe-analyst-example-v2.sqlite
+db=/tmp/owe-analyst-example-v3.sqlite
 python3 -m analyst_agent.monitor assess --db "$db" --config "$examples/policy.json" \
   --cases "$examples/cases.json" --fixtures "$examples/observations.json" --at 2026-12-01T12:10:00Z
 python3 -m analyst_agent.monitor inbox --db "$db"
 ```
 
-At the fixture time (12:10 UTC) the capture step is on track for the first case, at risk for the second, and breached for the third. The inbox contains the latter two. The first escalation check is the issuance risk boundary, six minutes after initiation. The three next checks are 12:15:00, 12:14:30, and 12:12:00 UTC respectively. This example uses a fixed clock for a single replay.
+At 12:10 UTC the issuance checkpoint has a seven-minute SLA. Capture has a 100-second target. The fixture keeps all three captures pending.
+
+| Time since start | Projected issuance | Checkpoint deadline | Latest assessment | Next escalation check |
+| --- | --- | --- | --- | --- |
+| 115 s | 12:15:00 | 12:15:05 | On Track | 12:14:05 |
+| 150 s | 12:15:00 | 12:14:30 | SLA Breach Risk | 12:13:30 |
+| 450 s | 12:15:00 | 12:09:30 | SLA Breached | 12:12:00 |
+
+All three captures have passed their individual target. Only the last two cases enter the Supervisor inbox, both with `node_id=issued`.
 
 ## Mapper → Analyst
 
@@ -21,8 +29,9 @@ At the fixture time (12:10 UTC) the capture step is on track for the first case,
 - `journey_name`, immutable `version`, `activate`, and `approval` identify the published decision. Supply a reviewer and a timestamp with timezone. A run keeps its S1 timestamp and version across checks. Use a new version for policy edits.
 - `node_info` defines each destination node, its preceding milestone, and a Node API identifier, in path order. S1 comes from intake. An escalation rule spans two milestones. The customer rule always spans S1 to the goal. Each status adapter identifies inapplicable branches from source evidence.
 - Each rule has `p50_s` from the Mapper or an explicit `approved_sla_s` from the reviewer. The approved override takes precedence. A positive P50 can serve as the SLA when the reviewer approves the version as supplied. A missing or zero P50 needs a positive override. The Analyst consumes these values.
-- `risk_window_s` is the reviewer’s lead time before a deadline. At the risk boundary an open rule becomes **SLA Breach Risk**. At the deadline it becomes **SLA Breached** if the milestone is still pending. A milestone reached exactly at its deadline is on time. Earlier open rules are **On Track**. Across rules, breach takes precedence over risk. Each rule retains its scope and owner.
-- Only escalation spans supply `next_deadline_s`. Each span nominates its risk boundary, deadline, or (once overdue) next recheck. The earliest applicable span wins. The `next_check` object records its timestamp, escalation ID, destination node ID and reason. Node and customer SLAs contribute to classification at each assessment. An earlier intermediate deadline can first be detected at the next escalation check.
+- The Analyst forecasts each open escalation checkpoint from the last verified milestone on its path. The baseline is the Mapper’s historical median from that milestone to the checkpoint (`p50_s` for the whole span or optional `remaining_p50_s` by milestone). Older policies can use the sum of remaining transition P50s as an approximation. Elapsed time beyond the current transition P50 extends the projection. When available, `pending_after_p50_s` supplies the observed median total transition duration among completed transitions slower than their P50.
+- A projected completion strictly later than the approved checkpoint deadline is **SLA Breach Risk**. A pending checkpoint at or past its deadline is **SLA Breached**. A projection on or before the deadline is **On Track**. Missing timing history on an active span is recorded as `forecast_unavailable`; the next check stays scheduled. Fresh state evidence can establish a breach even without timing history. These estimates describe durations among observed completions and carry no calibrated probability.
+- Each span nominates its approved `risk_window_s` boundary for a forecast check, its deadline, or its `next_deadline_s` recheck after breach. The earliest span wins. Entering the warning window alone creates no work. Individual step clocks supply diagnostic context. The customer clock records late fulfilment.
 - Publish at least one escalation span. If evidence has yet to establish an anchor, the Analyst uses the first applicable span’s cadence. After the last reached escalation, it follows the case at that span’s cadence until the goal is verified. Older exports may still contain intermediate `next_deadline_s` and `probe_retry_s` values, which do not drive the scheduler.
 - `owner` is one of `Doer Agent`, `Doer + Human Ticket`, or `Human Ticket`. The Supervisor receives the owner for each applicable rule. Its assignment policy still governs actual actions.
 
@@ -78,7 +87,7 @@ Store the live database outside the checkout. Fixture and live runs use separate
 
 ## Analyst → Supervisor
 
-The Supervisor reads `python3 -m analyst_agent.monitor inbox --db "$db"` as **JSON Lines**, one current actionable case per line. The schema is `analyst.monitor.v1`. Each packet includes the stable `case_id`, `revision`, environment mode, journey/version, reviewer, case pseudonym, classification, source observations, original timestamps, applicable rules with SLA/owner/due time, and `next_check_at`. Use `journey_name`, `version` and the top-level `node_id` to look up recovery capabilities in the Mapper. This is the destination node of the actionable rule identified by `trigger_rule_id`. For example, an overdue capture can send `node_id=captured` while the timer for `issuance_escalation` points to `issued`. The first rule is the highest severity, then earliest due. `kind` distinguishes node, escalation, and customer clocks.
+The Supervisor reads `python3 -m analyst_agent.monitor inbox --db "$db"` as **JSON Lines**, one current actionable case per line. The schema is `analyst.monitor.v1`. Each packet includes the stable `case_id`, `revision`, environment mode, journey/version, reviewer, case pseudonym, classification, source observations, original timestamps, applicable rules with SLA/owner/due time, and `next_check_at`. Use `journey_name`, `version` and the top-level `node_id` to look up recovery capabilities in the Mapper. This is the destination node of the actionable rule identified by `trigger_rule_id`. Both the trigger and the next check identify escalation checkpoints. When spans overlap they can identify different checkpoints. The first deadline is the highest severity and then earliest due. Its `forecast` records the milestone, historical basis, and projected finish. The packet carries `assessment_policy=escalation_forecast.v1`. Older open assessments are rechecked once against their pinned Mapper policy before they can enter the inbox again.
 
 Persist the Supervisor task with `case_id` as its key and apply each revision idempotently. Then acknowledge that revision:
 

@@ -1,6 +1,6 @@
 ---
 name: supervision
-version: 1.1.0
+version: 1.2.0
 title: Supervision Agent
 role: agent
 hld_box: Supervision Agent
@@ -33,7 +33,7 @@ guardrails:
 
 ## Routing
 
-1. Candidates: runs that are overdue against their state SLA, or in an `exception` state, with no live assignment.
+1. Route runs with a current Analyst escalation milestone risk or breach and no live assignment. Withdraw pending recovery when the signal clears.
 2. Pick the playbook for the stuck state from [`playbooks.json`](playbooks.json).
 3. Apply the **guardrail tier locked in the published journey version** (approved by the Journey Manager):
    `autonomous` → Doer queue · `assisted` → Doer drafts, waits for human sign-off · `restricted` → human owner.

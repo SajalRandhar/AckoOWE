@@ -1,6 +1,6 @@
 {
   "journey_name": "example_issuance",
-  "version": "demo_v2",
+  "version": "demo_v3",
   "activate": true,
   "fixture_only": true,
   "approval": {
@@ -16,7 +16,7 @@
       "from_node": "initiated",
       "node_api": "capture_status",
       "p50_s": 90,
-      "approved_sla_s": 120,
+      "approved_sla_s": 100,
       "risk_window_s": 30,
       "owner": "Human Ticket"
     },

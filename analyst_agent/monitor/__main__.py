@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 from . import store
-from .policy import BREACH, RISK, Policy, instant, stamp
+from .policy import ASSESSMENT_POLICY, BREACH, RISK, Policy, instant, stamp
 from .probes import NodeAPIs, ProbeError, case_ref, observation
 
 
@@ -81,9 +81,11 @@ def assess(db, policy, instance, probe, clock, *, expected_generation=None):
     elif policy.goal in milestones:
         label = None
         state = "fulfilled_late" if "customer" in missed else "fulfilled"
+    elif label is None:
+        state = "forecast_unavailable"
     schedule = None if state == "closed" else policy.next_check({key: instant(val) for key, val in milestones.items()}, skipped, now)
     trigger = deadlines[0] if label in (RISK, BREACH) else None
-    result = dict(schema_version="analyst.monitor.v1", journey_name=policy.journey,
+    result = dict(schema_version="analyst.monitor.v1", assessment_policy=ASSESSMENT_POLICY, journey_name=policy.journey,
                   version=policy.version, approval=policy.approval, case_ref=ref, started_at=stamp(start),
                   checked_at=stamp(now), classified_at=stamp(now) if label else None,
                   classification=label, state=state, deadlines=deadlines,

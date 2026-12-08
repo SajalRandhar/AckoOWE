@@ -14,6 +14,7 @@ import hashlib
 import os
 import re
 import shutil
+from contextlib import closing
 import sqlite3
 import subprocess
 import sys
@@ -128,6 +129,12 @@ class Engine:
         self.series = defaultdict(lambda: defaultdict(int), {int(k): defaultdict(int, v) for k, v in d['series'].items()})
         self.runtime.deploy(self.deploys[-1]['sha'])
         self.world.load(d['world'])
+        db_path = self.dir / 'analyst_cases.sqlite3'
+        if db_path.exists():
+            self.monitor_source.ingest(self.world.events)
+            with closing(sqlite3.connect(db_path)) as db:
+                db.row_factory = sqlite3.Row
+                self.monitor_source.refresh_alerts(db, self.journey['id'])
         byid = {ev.id: ev for ev in self.world.events}
         self.pending = [(t, byid[i]) for t, i in self._pending_ids if i in byid]
 
@@ -611,17 +618,17 @@ class Engine:
             self.artifacts.update(draft['journeybook_id'], status='published', payload=draft, at=self.now)
             self.log('publish', f'Publisher activated {out["version"]["id"]} — monitoring {len(out["version"]["states"])} states.', ctx.decisions[-1]['id'])
             self._backfill()
-            try:
-                self.analyse(force=True)
-            except Exception as exc:
-                self.log('system', f'Post-publish analysis needs retry ({type(exc).__name__}).')
-                out['warnings'] = ['Journey published; post-publish analysis needs retry.']
             self.save()  # persist the activated version before pinning it in the case database
             try:
                 fixture_monitor.sweep(self)
             except (ValueError, OSError, sqlite3.Error) as exc:
                 self.log('system', f'Analyst case monitor needs retry: {exc}')
                 out.setdefault('warnings', []).append('SQLite monitoring needs retry on the next tick.')
+            try:
+                self.analyse(force=True)
+            except Exception as exc:
+                self.log('system', f'Post-publish analysis needs retry ({type(exc).__name__}).')
+                out['warnings'] = ['Journey published; post-publish analysis needs retry.']
             if not out['version'].get('analyst_policy'):
                 out.setdefault('warnings', []).append('No Analyst policy configured for this journey version.')
             return out
@@ -722,45 +729,43 @@ class Engine:
                 run['overdue_since'] = run['entered'] + sla
                 run['breaches'] += 1
                 self.series[int(self.now // 15)]['breached'] += 1
-            if run['overdue'] or run['status'] == 'exception':
+            if self.sla_attention(run):
                 order = self.world.orders[run['id']]
                 self.world.maybe_ticket(order, run['entered'], run['state'])
 
+    def sla_attention(self, run):
+        if run['status'] not in ('active', 'exception'):
+            return False
+        alert = self.monitor_source.alerts.get(run['id'])
+        if not alert:
+            return False
+        # Source progress since the assessment invalidates that routing decision.
+        checked = (fixture_monitor.instant(alert['checked_at']) - self.monitor_source.epoch).total_seconds()
+        return round(run['entered'] * 60, 6) <= checked and all(
+            event['state'] != alert['node_id'] for event in run['history'])
+
     def attention_runs(self):
-        return [r for r in self.runs.values() if r['status'] in ('active', 'exception') and (r['overdue'] or r['status'] == 'exception')]
+        return [run for run in self.runs.values() if self.sla_attention(run)]
 
     # ------------------------------------------------------------------ agents
-    def _recheck_due(self, run, version):
-        """Is this escalation-node run due for its own Analyst re-check?
-
-        Escalation nodes set their own cadence: the node's SLA first, then the
-        next-best SLA once the primary target is breached. Other nodes ride the
-        global analyst cadence and are never due on their own.
-        """
-        st = (version.get('index') or {}).get(run['state']) or {}
-        if not st.get('escalation_node'):
-            return False
-        interval = st.get('next_best_sla') or st.get('sla_min') or self.settings['analyst_every']
-        last = run.get('last_recheck') or run['entered']
-        return self.now - last >= float(interval or self.settings['analyst_every'])
-
     def analyse(self, force=False):
         if not self.active_version():
             return None
-        version = self.active_version()
         attention_runs = self.attention_runs()
-        due_escalations = [r for r in attention_runs if self._recheck_due(r, version)]
+        alerts = self.monitor_source.alerts
+        fresh = [r for r in attention_runs if alerts[r['id']]['generation'] != r.get('analysed_generation')]
         global_due = force or self.now - self._last_analyst >= self.settings['analyst_every']
-        if not force and not due_escalations and not global_due:
+        if not global_due and not fresh:
             return None
-        if global_due:  # the global clock advances only on a full sweep
+        if global_due:
             self._last_analyst = self.now
-        attention = [r['id'] for r in attention_runs] if global_due else [r['id'] for r in due_escalations]
-        for r in attention_runs:  # the cadence clock advances only for the runs actually re-checked
-            if r['id'] in set(attention):
-                r['last_recheck'] = self.now
-                r['rechecks'] = r.get('rechecks', 0) + 1
-        out, ctx = self.run_skill('analyst', attention=attention)
+        # Cohort diagnosis reads the current alert set. Only the SQLite worker
+        # probes case state and owns next-check scheduling.
+        attention = [r['id'] for r in attention_runs]
+        for r in fresh:
+            r['analysed_generation'] = alerts[r['id']]['generation']
+        out, ctx = self.run_skill('analyst', attention=attention,
+                                  next_checks={i: alerts[i]['next_check_at'] for i in attention})
         for p in out['problems']:
             existing = self.problems.get(p['id'])
             if not existing:
@@ -779,14 +784,16 @@ class Engine:
             prob.update(update)
         if self.settings['auto_code_fix']:
             for p in self.problems.values():
-                if p['class'] == 'code_defect' and not p.get('fix') and p['confidence']['score'] >= .7 and p['status'] != 'resolved':
+                if (p['class'] == 'code_defect' and not p.get('fix') and p['confidence']['score'] >= .7
+                        and any(self.sla_attention(self.runs[r]) for r in p['open_runs'] if r in self.runs)):
                     self.propose_fix(p['id'])
         return out
 
     def supervise(self):
         if not self.active_version():
             return
-        out, ctx = self.run_skill('supervision')
+        alerts = {r['id']: self.monitor_source.alerts[r['id']] for r in self.attention_runs()}
+        out, ctx = self.run_skill('supervision', alerts=alerts)
         for a in out['create']:
             self.assignments[a['id']] = a
             self.runs[a['run']]['assignment'] = a['id']
@@ -800,10 +807,10 @@ class Engine:
         for p in self.problems.values():  # withdraw drafts nobody needs any more
             c = p.get('comms')
             if c and c['status'] == 'awaiting_signoff':
-                still = [i for i in c['customers'] if i in p.get('open_runs', [])]
+                still = [i for i in c['customers'] if i in alerts and i in p.get('open_runs', [])]
                 if not still:
                     c.update(status='withdrawn', withdrawn_t=round(self.now, 3))
-                    self.log('comms', f'Withdrew the customer update for {p["id"]}: every customer recovered before sign-off.', p['id'])
+                    self.log('comms', f'Withdrew the customer update for {p["id"]}: no eligible cases remain.', p['id'])
                 else:
                     c['customers'] = still
         for msg in out['log']:
@@ -812,7 +819,8 @@ class Engine:
     def do(self):
         if not self.active_version():
             return
-        queued = [a for a in self.assignments.values() if a['executor'] == 'doer' and a['status'] == 'queued']
+        queued = [a for a in self.assignments.values() if a['executor'] == 'doer' and a['status'] == 'queued'
+                  and self.sla_attention(self.runs[a['run']])]
         if not queued:
             return
         out, ctx = self.run_skill('doer', assignments=[a['id'] for a in queued])
@@ -839,6 +847,8 @@ class Engine:
             a = self.assignments[aid]
             if a['executor'] != 'human' or a['status'] not in ('open', 'escalated'):
                 raise ValueError('Assignment is not awaiting a specialist')
+            if not self.sla_attention(self.runs[a['run']]):
+                raise ValueError('Escalation milestone no longer needs recovery')
             who = who or a.get('assignee')
             play = a['playbook']
             order = self.world.orders[a['run']]
@@ -865,6 +875,8 @@ class Engine:
             if a['status'] != 'awaiting_approval':
                 raise ValueError('Assignment is not awaiting approval')
             who = who or self.settings['journey_manager']
+            if not self.sla_attention(self.runs[a['run']]):
+                raise ValueError('Escalation milestone no longer needs recovery')
             a['status'] = 'queued'
             a['approved_by'] = who
             a['history'].append(dict(t=round(self.now, 3), what=f'{who} approved the Doer action.'))
@@ -878,6 +890,11 @@ class Engine:
             if not c or c['status'] != 'awaiting_signoff':
                 raise ValueError('No customer update awaiting sign-off')
             who = who or self.settings['journey_manager']
+            if approve:
+                c['customers'] = [i for i in c['customers'] if i in self.runs and self.sla_attention(self.runs[i])]
+                if not c['customers']:
+                    c.update(status='withdrawn', withdrawn_t=round(self.now, 3))
+                    return c
             if text:
                 c['text'] = text
             rec = self.ledger.human(self.now, f'{who} · Human Owner', kind='comms', title=('Approved' if approve else 'Rejected') + f' customer update for {pid}',
@@ -953,8 +970,8 @@ class Engine:
         with self.lock:
             self.world.advance(minutes)
             self.release_pending()
-            self.check_sla()
             fixture_monitor.sweep(self)
+            self.check_sla()
             self.analyse()
             self.supervise()
             self.do()

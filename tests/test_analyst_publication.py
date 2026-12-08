@@ -9,7 +9,7 @@ import unittest
 
 from analyst_agent.monitor import store
 from analyst_agent.monitor.__main__ import assess
-from analyst_agent.monitor.policy import BREACH, RISK, Policy, instant, stamp
+from analyst_agent.monitor.policy import BREACH, RISK, TRACK, Policy, instant, stamp
 from owe.engine import Engine
 from owe.journey_approval import journey_digest
 from owe.server import Views
@@ -35,6 +35,11 @@ class AnalystPublicationTests(unittest.TestCase):
             before = journey_digest(draft)
             changed = deepcopy(proposed)
             changed['customer_sla']['risk_window_s'] = changed['customer_sla']['approved_sla_s']
+            # Slower pending captures historically miss this checkpoint.
+            first = changed['escalation_nodes'][0]
+            capture = changed['node_info'][0]
+            first['approved_sla_s'] = capture['p50_s'] + 3
+            capture['pending_after_p50_s'] = capture['p50_s'] + 10
             engine.save_journey(changed, before)
             with self.assertRaisesRegex(ValueError, 'changed'):
                 engine.save_journey(proposed, before)
@@ -62,22 +67,25 @@ class AnalystPublicationTests(unittest.TestCase):
                 start = instant('2026-12-05T00:00:00Z')
                 ref = 'b' * 64
                 instance = dict(case_ref=ref, started_at=stamp(start))
-                for offset, expected in ((0, RISK), (policy.rules[-1].sla_s + 1, BREACH)):
+                for offset, expected in ((0, TRACK), (capture['p50_s'] + 1, RISK), (first['approved_sla_s'], BREACH)):
                     now = start + timedelta(seconds=offset)
                     def pending(api, case):
                         return dict(case_ref=case, node_id=api, observed_at=stamp(now), state='pending')
                     result = assess(db, policy, instance, pending, lambda: now)
                     self.assertEqual(result['classification'], expected)
+                    if expected == TRACK:
+                        self.assertIsNone(result['case_id'])
+                        continue
                     packet = next(p for p in store.inbox(db) if p['case_ref'] == ref)
                     self.assertEqual(packet['node_id'], result['node_id'])
                     self.assertIn(packet['node_id'], published['index'])
                 history = db.execute('select classification from assessment_history where case_ref=? order by generation',
                                      (ref,)).fetchall()
-                self.assertEqual([r[0] for r in history], [RISK, BREACH])
+                self.assertEqual([r[0] for r in history], [TRACK, RISK, BREACH])
                 monitor = Views(engine).analyst_monitor()
                 self.assertEqual(monitor['status'], 'monitoring')
                 self.assertEqual(monitor['policy'], published['analyst_policy'])
-                self.assertEqual(monitor['checks'], first_count + 2)
+                self.assertEqual(monitor['checks'], first_count + 3)
                 self.assertEqual(monitor['handoffs'], len(list(store.inbox(db))))
                 self.assertTrue(any(r['classification'] == BREACH and r['pending_handoff']
                                     for r in monitor['examples']))
@@ -86,6 +94,26 @@ class AnalystPublicationTests(unittest.TestCase):
                 restarted = Engine(root)
                 restarted.step(15)
                 self.assertGreater(db.execute('select max(generation) from history').fetchone()[0], 1)
+
+    def test_on_time_checkpoints_suppress_demo_recovery(self):
+        with TemporaryDirectory() as tmp:
+            engine = Engine(Path(tmp))
+            draft = engine.discover()
+            settings = deepcopy(draft['analyst_monitor'])
+            for span in settings['escalation_nodes']:
+                span['approved_sla_s'] = 86400
+            for state in draft['states']:
+                self.assertTrue(engine.approve_node(state['id'], checks=dict(evidence=1, timing=1, recovery=1))['ok'])
+            engine.save_journey(settings)
+            self.assertTrue(engine.approve()['ok'])
+            self.assertTrue(engine.publish()['ok'])
+            engine.step(1)
+            self.assertTrue(any(r['overdue'] for r in engine.runs.values()))
+            self.assertTrue(any(r['status'] == 'exception' for r in engine.runs.values()))
+            self.assertEqual(engine.attention_runs(), [])
+            self.assertFalse(engine.assignments)
+            self.assertFalse(engine.notifications)
+            self.assertEqual(Views(engine).analyst_monitor()['handoffs'], 0)
 
     def test_bad_handoff_cannot_enter_saved_draft(self):
         with TemporaryDirectory() as tmp:

@@ -23,17 +23,18 @@
     "node_info": {"type": "array", "minItems": 1, "items": {
       "allOf": [{"$ref": "#/$defs/rule"}], "unevaluatedProperties": false,
       "required": ["node_id", "node_api", "from_node"],
-      "properties": {"node_id": {"$ref": "#/$defs/id"}, "node_api": {"$ref": "#/$defs/id"}, "from_node": {"$ref": "#/$defs/id"}}
+      "properties": {"pending_after_p50_s": {"$ref": "#/$defs/nonnegative"}, "node_id": {"$ref": "#/$defs/id"}, "node_api": {"$ref": "#/$defs/id"}, "from_node": {"$ref": "#/$defs/id"}}
     }},
     "escalation_nodes": {"type": "array", "minItems": 1, "items": {
       "allOf": [{"$ref": "#/$defs/rule"}], "unevaluatedProperties": false,
       "required": ["id", "from_node", "to_node", "next_deadline_s"],
-      "properties": {"id": {"$ref": "#/$defs/id"}, "from_node": {"$ref": "#/$defs/id"}, "to_node": {"$ref": "#/$defs/id"}, "next_deadline_s": {"$ref": "#/$defs/seconds"}}
+      "properties": {"remaining_p50_s": {"type": "object", "propertyNames": {"$ref": "#/$defs/id"}, "additionalProperties": {"$ref": "#/$defs/nonnegative"}}, "id": {"$ref": "#/$defs/id"}, "from_node": {"$ref": "#/$defs/id"}, "to_node": {"$ref": "#/$defs/id"}, "next_deadline_s": {"$ref": "#/$defs/seconds"}}
     }},
     "customer_sla": {"allOf": [{"$ref": "#/$defs/rule"}], "unevaluatedProperties": false}
   },
   "$defs": {
     "id": {"type": "string", "pattern": "^[A-Za-z0-9_.-]{1,120}$"},
+    "nonnegative": {"type": "integer", "minimum": 0, "maximum": 315360000},
     "seconds": {"type": "integer", "minimum": 1, "maximum": 315360000},
     "rule": {
       "type": "object", "required": ["risk_window_s", "owner"],

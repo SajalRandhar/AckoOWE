@@ -13,11 +13,11 @@ def compile_policy(draft, settings, version, reviewer, approved_at):
         raise ValueError('node_info and escalation_nodes must be lists.')
     for node in settings['node_info']:
         if not isinstance(node, dict) or node.keys() - {'node_id', 'node_api', 'from_node', 'approved_sla_s',
-                                                        'p50_s', 'risk_window_s', 'owner'}:
+                                                        'p50_s', 'risk_window_s', 'owner', 'pending_after_p50_s'}:
             raise ValueError('Invalid node rule fields.')
     timing = {'approved_sla_s', 'p50_s', 'risk_window_s', 'owner'}
     for span in settings['escalation_nodes']:
-        if not isinstance(span, dict) or span.keys() - (timing | {'id', 'from_node', 'to_node', 'next_deadline_s'}):
+        if not isinstance(span, dict) or span.keys() - (timing | {'id', 'from_node', 'to_node', 'next_deadline_s', 'remaining_p50_s'}):
             raise ValueError('Invalid escalation rule fields.')
     customer = settings.get('customer_sla')
     if not isinstance(customer, dict) or customer.keys() - timing:

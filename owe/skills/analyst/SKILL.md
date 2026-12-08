@@ -1,10 +1,10 @@
 ---
 name: analyst
-version: 1.1.0
+version: 1.2.0
 title: Analyst Agent
 role: agent
 hld_box: Analyst Agent
-description: Find overdue and exception runs, identify the exact stuck step, isolate the customer segment that explains it, and tie it to code or business-rule evidence. Use on every monitoring cycle.
+description: Diagnose runs with a forecast or confirmed escalation milestone breach, identify the exact stuck step, isolate the customer segment that explains it, and tie it to code or business-rule evidence. Use on every monitoring cycle.
 maintainers:
   - Parth
   - Prabhat
@@ -21,7 +21,7 @@ outputs:
   - status updates (recovered counts, post-deploy verification, resolution)
   - decision record per new problem and per verification
 abstains_when:
-  - Fewer than 3 overdue runs share a state (single runs stay in the run list, not a problem)
+  - Fewer than 3 flagged runs share a state (single runs stay in the run list, not a problem)
   - No attribute or code path separates stuck from healthy runs (class unknown, routed to a human)
 guardrails:
   - Read-only. A problem is a hypothesis until recovery or a fix is verified by source evidence.
@@ -33,7 +33,7 @@ guardrails:
 
 ## Procedure
 
-1. Collect runs that need attention: overdue against the state SLA, or sitting in an `exception` state.
+1. Collect cases flagged by the SQLite monitor for forecast or confirmed escalation milestone breaches. Use the observed stuck state to diagnose each cohort.
 2. Group by stuck state. Baseline = runs that passed through the same state (for exceptions, the predecessor state) in the lookback window.
 3. For every dimension — payment method, add-ons, KYC, email, app version, city, vehicle, **emitting handler**, **error logged after entry** — compute
    `coverage` (share of stuck runs with the value), `baseline` share and `lift = coverage ÷ baseline`.

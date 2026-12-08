@@ -3,7 +3,7 @@ import json
 import sqlite3
 from uuid import uuid4
 
-from .policy import BREACH, RISK
+from .policy import ASSESSMENT_POLICY, BREACH, RISK
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS database_mode (id INTEGER PRIMARY KEY CHECK(id=1), mode TEXT NOT NULL);
@@ -67,11 +67,12 @@ def read_run(db, journey, ref):
 def scheduled(db, policy, *, due_at=None):
     """Read only the newest committed history entry for each pinned instance."""
     sql = """SELECT r.case_ref, r.started_at, h.generation,
-                    CASE WHEN h.escalation_node_id IS NULL THEN h.checked_at
+                    CASE WHEN h.escalation_node_id IS NULL
+                           OR json_extract(r.latest, '$.assessment_policy') IS NOT ? THEN h.checked_at
                          ELSE h.next_check_at END AS wake_at
              FROM assessment_history h JOIN runs r USING (journey, case_ref, generation)
              WHERE r.journey=? AND r.version=? AND h.next_check_at IS NOT NULL"""
-    params = [policy.journey, policy.version]
+    params = [ASSESSMENT_POLICY, policy.journey, policy.version]
     if due_at is not None:
         sql += " AND wake_at<=?"
         params.append(due_at)
@@ -101,7 +102,8 @@ def save(db, result, prior):
         if active and not case_id:
             case_id = "case_" + uuid4().hex
         revision = prior["revision"] if prior else 0
-        if active and (not prior or signature != prior["signature"]):
+        if active and (not prior or signature != prior["signature"] or
+                       json.loads(prior["latest"]).get("assessment_policy") != ASSESSMENT_POLICY):
             revision += 1
         result.update(case_id=case_id, revision=revision,
                       mode=db.execute("SELECT mode FROM database_mode").fetchone()[0])
@@ -119,9 +121,10 @@ def save(db, result, prior):
 
 def inbox(db):
     rows = db.execute("""SELECT latest FROM runs r WHERE case_id IS NOT NULL
+                         AND json_extract(r.latest, '$.assessment_policy') = ?
                          AND NOT EXISTS (SELECT 1 FROM supervisor_ack a
                          WHERE a.case_id=r.case_id AND a.revision=r.revision)
-                         ORDER BY next_check_at, case_id""")
+                         ORDER BY next_check_at, case_id""", (ASSESSMENT_POLICY,))
     for row in rows:
         result = json.loads(row[0])
         if result["classification"] in (BREACH, RISK) and result.get("node_id"):
@@ -132,12 +135,13 @@ def status(db, journey, version):
     """Summarize current case state and the newest example of each SLA classification."""
     rows = db.execute("""WITH cases AS (
         SELECT r.*,
-               json_extract(r.latest, '$.classification') AS classification,
+               CASE WHEN json_extract(r.latest, '$.state')='forecast_unavailable' THEN 'Forecast unavailable'
+                    ELSE json_extract(r.latest, '$.classification') END AS classification,
                (json_extract(r.latest, '$.classification') IN (?, ?)
                 AND r.case_id IS NOT NULL AND json_extract(r.latest, '$.node_id') IS NOT NULL
                 AND a.case_id IS NULL) AS pending
         FROM runs r LEFT JOIN supervisor_ack a USING (case_id, revision)
-        WHERE r.journey=? AND r.version=?
+        WHERE r.journey=? AND r.version=? AND json_extract(r.latest, '$.assessment_policy')=?
     ), ranked AS (
         SELECT *,
                COUNT(*) OVER (PARTITION BY classification) AS count,
@@ -147,7 +151,7 @@ def status(db, journey, version):
         FROM cases
     )
     SELECT classification, count, checks, handoffs, latest, generation, pending
-    FROM ranked WHERE rank=1""", (BREACH, RISK, journey, version))
+    FROM ranked WHERE rank=1""", (BREACH, RISK, journey, version, ASSESSMENT_POLICY))
     result = dict(counts={}, checks=0, handoffs=0, examples=[])
     for row in rows:
         result['checks'] += row['checks']
@@ -157,10 +161,11 @@ def status(db, journey, version):
             continue
         result['counts'][classification] = row['count']
         latest = json.loads(row['latest'])
-        trigger = next((d for d in latest['deadlines'] if d['rule_id'] == latest['trigger_rule_id']), {})
+        checkpoint = next(iter(latest['deadlines']), {})
         result['examples'].append(dict(
             classification=classification, case_id=latest['case_id'], case_ref=latest['case_ref'],
-            node_id=latest['node_id'], due_at=trigger.get('due_at'),
+            node_id=latest['node_id'], checkpoint_node_id=checkpoint.get('to_node'), due_at=checkpoint.get('due_at'),
+            projected_at=checkpoint.get('forecast', {}).get('projected_at'),
             checked_at=latest['checked_at'], next_check=latest['next_check'],
             generation=row['generation'], pending_handoff=bool(row['pending']),
             revision=latest['revision']))
@@ -172,6 +177,7 @@ def acknowledge(db, case_id, revision):
         db.execute("BEGIN IMMEDIATE")
         row = db.execute("SELECT latest FROM runs WHERE case_id=? AND revision=?",
                          (case_id, revision)).fetchone()
-        if not row or json.loads(row[0])["classification"] not in (BREACH, RISK):
+        latest = json.loads(row[0]) if row else {}
+        if latest.get("assessment_policy") != ASSESSMENT_POLICY or latest.get("classification") not in (BREACH, RISK):
             raise ValueError("handoff superseded or unknown")
         db.execute("INSERT OR IGNORE INTO supervisor_ack VALUES(?,?)", (case_id, revision))

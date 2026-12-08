@@ -71,7 +71,7 @@ class Views:
                          draft=(e.journey['draft'] or {}).get('status'), hash=v['hash'] if v else None),
             deploy=e.deploys[-1], repo=str(e.repo),
             kpi=dict(in_flight=sum(1 for r in runs if r['status'] in ('active', 'exception')),
-                     attention=len(att), overdue=sum(1 for r in att if r['overdue']),
+                     attention=len(att), overdue=sum(1 for r in att if e.monitor_source.alerts[r['id']]['classification'] == 'SLA Breached'),
                      premium_at_risk=sum(orders[r['id']].premium for r in att),
                      completed_6h=len(done), promise_kept=round(100 * len(ok_paid) / len(paid_ended), 1) if paid_ended else None,
                      auto_recovered=auto, human_recovered=human,
@@ -110,7 +110,7 @@ class Views:
         for r in e.runs.values():
             if r['status'] in ('active', 'exception'):
                 live[r['state']] += 1
-                if r['overdue'] or r['status'] == 'exception':
+                if e.sla_attention(r):
                     overdue[r['state']] += 1
             hs = [h['state'] for h in r['history']]
             for a, b in zip(hs, hs[1:]):
@@ -164,12 +164,12 @@ class Views:
         if prob:
             items = [r for r in items if r.get('problem') == prob or r['id'] in e.problems.get(prob, {}).get('affected', [])]
         if status == 'attention':
-            items = [r for r in items if r['status'] in ('active', 'exception') and (r['overdue'] or r['status'] == 'exception')]
+            items = [r for r in items if e.sla_attention(r)]
         elif status:
             items = [r for r in items if r['status'] == status]
         if text:
             items = [r for r in items if text in r['id'].lower() or text in e.world.orders[r['id']].customer.lower()]
-        items.sort(key=lambda r: (-(r['overdue'] or r['status'] == 'exception'), r['entered']))
+        items.sort(key=lambda r: (-e.sla_attention(r), r['entered']))
         out = []
         for r in items[:250]:
             o = e.world.orders[r['id']]

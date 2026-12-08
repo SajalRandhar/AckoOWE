@@ -15,8 +15,8 @@ def playbook_for(state):
 
 def run(ctx):
     journey = ctx.tool('journey.read')
-    version = next(v for v in journey['versions'] if v['id'] == journey['active'])
-    states = version['index']
+    versions = {v['id']: v for v in journey['versions']}
+    alerts = ctx.input.get('alerts', {})
     runs, problems = ctx.tool('runs.read'), ctx.tool('problems.read')
     assignments, settings = ctx.tool('assignments.read'), ctx.tool('settings.read')
     now = ctx.now
@@ -36,6 +36,12 @@ def run(ctx):
         r = runs.get(a['run'])
         if not r or r['state'] != a['state'] or r['status'] in ('completed', 'closed'):
             update[a['id']] = dict(status='cancelled', cancelled_reason='Run moved on without this assignment.')
+            continue
+        if r['id'] not in alerts:
+            if a['status'] == 'awaiting_proof':
+                # An action already happened. Keep listening for evidence without escalating.
+                continue
+            update[a['id']] = dict(status='cancelled', cancelled_reason='No current actionable escalation milestone.')
             continue
         if now <= a['due_t'] or a['status'] == 'awaiting_approval':
             continue
@@ -75,9 +81,12 @@ def run(ctx):
     for r in runs.values():
         if r['status'] not in ('active', 'exception') or r['id'] in live:
             continue
-        if not (r['overdue'] or r['status'] == 'exception'):
+        if r['id'] not in alerts:
             continue
-        st = states[r['state']]
+        version = versions[alerts[r['id']]['version']]
+        st = version['index'].get(r['state'])
+        if st is None:
+            continue
         play = playbook_for(r['state'])
         prior = history[(r['id'], r['state'])]
         since = (problems.get(r.get('problem')) or {}).get('fix_deployed_t', -1)  # a released fix resets the budget
@@ -112,7 +121,8 @@ def run(ctx):
         seq += 1
         a = dict(id=aid, run=r['id'], problem=r.get('problem'), state=r['state'], state_label=st['label'],
                  executor=executor, action=play['id'], title=play['title'], playbook=play, team=team, assignee=who,
-                 level=0, created_t=round(now, 3), due_t=round(due, 3), status=status,
+                 escalation_rule_id=alerts[r['id']]['span_id'], escalation_node_id=alerts[r['id']]['node_id'],
+                 policy_version=version['id'], level=0, created_t=round(now, 3), due_t=round(due, 3), status=status,
                  attempt=sum(1 for x in prior if x['executor'] == executor) + 1, receipts=[], reason=reason,
                  history=[dict(t=round(now, 3), what=f'Assigned to {who} via {play["title"]} ({reason}).')])
         create.append(a)
@@ -134,7 +144,7 @@ def run(ctx):
                      f'Recovery SLA {round(items[0]["due_t"] - now)} min.'),
             reasoning=[f'Stuck at “{items[0]["state_label"]}”' + (f'; problem {pid} ({prob["class"].replace("_", " ")}).' if prob else '.'),
                        f'Playbook {play["id"]}: executor {play["executor"]}. Reason: {reason}.',
-                       f'Guardrail tier locked in {version["id"]}: {(states[items[0]["state"]].get("guardrail") or {}).get("tier", "restricted")} → {mode}.'] + [f'Guard: {g}' for g in play.get('guards', [])]
+                       f'Approved guardrail in {items[0]["policy_version"]} permits routing to {mode}.'] + [f'Guard: {g}' for g in play.get('guards', [])]
                       + ([play['why']] if play.get('why') else []),
             evidence=[dict(type='playbook', label=play['title'], ref='owe/skills/supervision/playbooks.json')],
             confidence=0.95 if reason == 'playbook' else 0.75,
@@ -150,7 +160,7 @@ def run(ctx):
     for pid, p in problems.items():
         if p.get('comms') or p['status'] == 'resolved' or p['oldest_min'] < 30:
             continue
-        paid = [i for i in p['open_runs'] if any('captured' in h['state'] for h in runs[i]['history'])]
+        paid = [i for i in p['open_runs'] if i in alerts and any('captured' in h['state'] for h in runs[i]['history'])]
         if not paid:
             continue
         eta = settings.get('comms_eta_min', 90)

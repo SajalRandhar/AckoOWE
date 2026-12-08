@@ -7,7 +7,7 @@ import json
 
 from analyst_agent.monitor import store
 from analyst_agent.monitor.__main__ import assess
-from analyst_agent.monitor.policy import Policy, instant, stamp
+from analyst_agent.monitor.policy import ASSESSMENT_POLICY, BREACH, RISK, Policy, instant, stamp
 
 
 class FixtureSource:
@@ -17,16 +17,32 @@ class FixtureSource:
         self.position = 0
         self.by_node = defaultdict(dict)
         self.entries = defaultdict(list)
+        self.order_ids = {}
+        self.alerts = {}
 
     def ingest(self, events):
         for event in events[self.position:]:
             ref = sha256(event.order_id.encode()).hexdigest()
+            self.order_ids[ref] = event.order_id
             key = (event.name, event.source)
             if ref not in self.by_node[key]:
                 at = stamp(self.epoch + timedelta(minutes=event.t))
                 self.by_node[key][ref] = at
                 self.entries[key].append(dict(case_ref=ref, started_at=at))
         self.position = len(events)
+
+    def refresh_alerts(self, db, journey_id):
+        # Recovery eligibility follows the latest decision, including acknowledged cases
+        # whose recovery SLA is still running. A newer observation can withdraw it.
+        rows = db.execute("""SELECT case_ref, version, generation, checked_at, next_check_at,
+                                    json_extract(latest, '$.classification') AS classification,
+                                    json_extract(latest, '$.trigger_rule_id') AS span_id,
+                                    json_extract(latest, '$.node_id') AS node_id
+                             FROM runs WHERE journey=? AND case_id IS NOT NULL
+                             AND json_extract(latest, '$.assessment_policy')=?
+                             AND json_extract(latest, '$.classification') IN (?, ?)""",
+                          (journey_id, ASSESSMENT_POLICY, BREACH, RISK))
+        self.alerts = {self.order_ids[r['case_ref']]: dict(r) for r in rows if r['case_ref'] in self.order_ids}
 
 
 class FixtureNodeAPIs:
@@ -54,6 +70,7 @@ class FixtureNodeAPIs:
 def sweep(engine):
     versions = [v for v in engine.journey['versions'] if (v.get('analyst_policy') or {}).get('fixture_only')]
     if not versions:
+        engine.monitor_source.alerts.clear()
         return
     source = engine.monitor_source
     source.ingest(engine.world.events)
@@ -79,3 +96,4 @@ def sweep(engine):
             if after != cursor:
                 with db:
                     db.execute('INSERT OR REPLACE INTO intake_cursor VALUES(?,?,?)', (*key, str(after)))
+        source.refresh_alerts(db, engine.journey['id'])
